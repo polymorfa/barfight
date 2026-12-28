@@ -49,7 +49,8 @@ class Diagnose(unittest.TestCase):
         rows = ["prime\t7\tG\t3\tg2\t5\t10.0\t11.0\t12.0\t13.0\t14.0\t1\t", "prime\t7\tG\t3\tg2\t6\t10.0\t11.0\t12.0\t13.0\t14.0\t1\t20.0", "prime\t8\tD\t3\td2\t2\t10.0\t11.0\t!other\t\t\t0\t"]
         r = {"errors": [{"text": "error | send failed | the connection bound to this operation has retired", "n": 1}, {"text": "warn | secret words | more", "n": 3}, {"text": "warn | retry outbound store at capacity, evicting oldest | ", "n": 2}], "records": base64.b64encode(gzip.compress("\n".join(rows).encode())).decode()}
         d = bench.diagnose(r); self.assertEqual(d["lines"], {"send failed | the connection bound to this operation has retired": 1, "other": 3, "retry outbound store at capacity, evicting oldest": 2})
-        self.assertEqual([(x["id"], x["receiver"], x["receivers"], x["times"], x["accepted"]) for x in d["missing"]], [(7, 5, 2, 1, 12.0), (8, 2, 1, 0, None)]); self.assertNotIn("secret", json.dumps(d)); self.assertEqual(bench.diagnose({}), {"lines": {}, "missing": []})
+        self.assertEqual([(x["id"], x["receiver"], x["receivers"], x["times"], x["accepted"]) for x in d["missing"]], [(7, 5, 2, 1, 12.0), (8, 2, 1, 0, None)]); self.assertNotIn("secret", json.dumps(d)); self.assertEqual(bench.diagnose({}), {"lines": {}, "missing": [], "confirmed": {}})
+        self.assertEqual(d["confirmed"], {"prime 2-31": {"messages": 1, "receivers": 2, "early": 0, "again": 0, "hand": [1.0, 1.0], "confirm": [-1.0, -1.0]}})
 
 
 class Schedule(unittest.TestCase):

@@ -273,7 +273,23 @@ def diagnose(r):
         ms = lambda v: float(v) if re.fullmatch(r"-?\d+\.\d", v) else None
         for p in table:
             if len(p) == 13 and not p[12] and p[0] in PHASES: rows.append({"phase": p[0], "id": int(p[1]), "kind": p[2][:1], "sender": int(p[3]), "chat": p[4][:8], "receivers": size[p[1]], "receiver": int(p[5]), "planned": ms(p[6]), "started": ms(p[7]), "accepted": ms(p[8]), "reached": ms(p[9]), "handedOut": ms(p[10]), "times": int(p[11])})
-    return {"lines": lines, "missing": rows[:2000]}
+    return {"lines": lines, "missing": rows[:2000], "confirmed": confirmed(table) if isinstance(r.get("records"), str) else {}}
+
+
+def confirmed(table):
+    """When sends were confirmed, by phase and number of receivers: ms from the arrival at the test server to the last hand-out and to the confirmation (median, p95),
+    and how many receivers had the message before its sender had the confirmation. `again` counts receivers that got it more than once."""
+    ms, by, out = lambda v: float(v) if re.fullmatch(r"-?\d+\.\d", v) else None, {}, {}
+    for p in table:
+        if len(p) == 13 and p[0] in PHASES: by.setdefault((p[0], p[1]), []).append(p)
+    for (phase, _), ps in by.items():
+        at, done = ms(ps[0][9]), ms(ps[0][8]); handed = [x for p in ps if (x := ms(p[10])) is not None]
+        if at is None or done is None or not handed: continue
+        n = len(ps); o = out.setdefault(f"{phase} {'1' if n == 1 else '2-31' if n < 32 else '32+'}", {"messages": 0, "receivers": 0, "early": 0, "again": 0, "hand": [], "confirm": []})
+        o["messages"] += 1; o["receivers"] += n; o["hand"].append(max(handed) - at); o["confirm"].append(done - at)
+        o["early"] += sum(1 for p in ps if (x := ms(p[12])) is not None and x < done); o["again"] += sum(1 for p in ps if int(p[11]) > 1)
+    q = lambda v: [round(sorted(v)[int(f * (len(v) - 1))], 1) for f in (0.5, 0.95)]
+    return {k: {**o, "hand": q(o["hand"]), "confirm": q(o["confirm"])} for k, o in out.items()}
 
 
 # ---- judge ------------------------------------------------------------------
