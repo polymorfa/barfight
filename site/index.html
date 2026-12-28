@@ -254,7 +254,8 @@ function fill(){for(const s of["a","b"])$(s).innerHTML=L.map((l,i)=>`<option val
 fillEx()}
 // counts of all rounds: messages, lost, failed, not finished, twice, unreadable at first, out of order, downloads failed, wrong content
 const PART={group:"Group",direct:"Direct",first:"First message",cpu:"Mixed"};
-function rel(){$("review").hidden=D.n!=500;$("rel").innerHTML=L.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small></th>${l.rel.map((n,i)=>n==null?`<td>–</td>`:`<td class="${n&&i?"bad":""}">${num(n,0)}</td>`).join("")}</tr>`).join("");
+function rel(){$("review").hidden=D.n!=500||!L.some(l=>/^(Zapo|whatsapp-rust)/.test(l.lib)&&(l.rel[1]||l.rel[2])); // only while the results show them
+$("rel").innerHTML=L.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small></th>${l.rel.map((n,i)=>n==null?`<td>–</td>`:`<td class="${n&&i?"bad":""}">${num(n,0)}</td>`).join("")}</tr>`).join("");
 $("reln").innerHTML=L.flatMap(l=>[...(l.rel[5]==null?[T("{l}: “Unreadable at first” was not measured in this run.",{l:label(l)})]:[]),...Object.keys(PART).filter(k=>l.over[k]).map(k=>T("{l}: overloaded in the part “{t}” in {k} of {m} runs.",{l:label(l),t:T(PART[k]),k:l.over[k],m:l.runs})),...(l.noisy?[T("{l}: {k} of {r} rounds disturbed by other load on the machine.",{l:label(l),k:l.noisy})]:[]),...(l.stopped?[T("{l}: {k} of {m} runs stopped early.",{l:label(l),k:l.stopped,m:l.runs})]:[])]).map(s=>`<li>${s}</li>`).join("");
 $("cpus").textContent=D.cpus.map(c=>c.replace(/ cores$/,T(" cores"))).join("; ")}
 const vers=()=>{$("vers").innerHTML=RAW.versions.map(v=>`<tr><th scope="row"><a href="${v.home}">${v.lib}</a></th><td><a href="${v.url}">${v.ver}</a></td><td>${v.rts.join(", ")}</td><td><a href="${v.run}"><time datetime="${v.date}">${new Date(v.date).toLocaleDateString(lang,{day:"numeric",month:"short",year:"numeric"})}</time></a></td></tr>`).join("")};
