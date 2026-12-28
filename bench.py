@@ -9,18 +9,26 @@
 
 `round` needs the local image `test-server`. Clients share its network, which has no interface but loopback.
 """
-import argparse, glob, json, math, os, re, statistics, subprocess, sys, time
+import argparse, base64, glob, json, math, os, re, statistics, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(f"{HERE}/bench.json"))
 PINS = json.load(open(f"{HERE}/versions.json"))
+WORK = json.load(open(f"{HERE}/harness/workload.json"))
 SERVER, IMAGE = "test-server", f"{CFG['name']}-clients"
 STATUS = ("ok", "timeout", "client-died", "outside-host", "out-of-memory", "server-error", "server-stalled", "run-killed")
-FAULTS = ("lost", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "mediaMissing")
+sys.path.insert(0, f"{HERE}/harness")
+import analyze
+
+PHASES = ("prime", "mixed", "dm", "group-32", "first-256")
+COUNTS, REASONS = tuple(analyze.COUNTS), tuple(analyze.REASON_NAMES)
+STAGES = ("send", "way to the server", "server", "receiver")
 METRICS = {  # key: (title, unit, digits)
     "dmP50": ("Direct p50", "ms", 2), "dmP99": ("Direct p99", "ms", 1), "groupP50": ("Group of 32 p50", "ms", 2), "groupP99": ("Group of 32 p99", "ms", 1),
     "firstP50": ("First to new group of 256, p50", "ms", 0), "cpuMixed": ("CPU per message, mixed", "ms", 2), "cpuDm": ("CPU per message, direct", "ms", 2),
     "cpuGroup": ("CPU per message, group", "ms", 3), "peakMB": ("Peak memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
+FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
+PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "groupP99": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32"}
 
 
 def docker(*a, **k): return subprocess.run(["docker", *a], text=True, **k)
@@ -72,12 +80,26 @@ def clean(r):
     out = {"status": r.get("status") if r.get("status") in STATUS else "client-died", "correct": r.get("correct") is True,
            "metrics": {"dmP50": p("dm", "latency", "p50"), "dmP99": p("dm", "latency", "p99"), "groupP50": p("group-32", "latency", "p50"), "groupP99": p("group-32", "latency", "p99"), "firstP50": p("first-256", "latency", "p50"),
                        "cpuMixed": p("mixed", "cpuMsPerMessage"), "cpuDm": p("dm", "cpuMsPerMessage"), "cpuGroup": p("group-32", "cpuMsPerMessage"), "peakMB": number(r.get("peakMB")), "connectS": number(ms / 1000) if number(ms) else None},
-           "faults": {k: sum(int(number(c.get(k)) or 0) for c in (r.get("correctness") or {}).values()) for k in FAULTS}, "expected": sum(int(number(c.get("expected")) or 0) for c in (r.get("correctness") or {}).values()),
-           "retries": number(r.get("retries")), "leaveAttempts": number(r.get("leaveAttempts")), "idleMB": number(r.get("idleMB")), "peakRssMB": number(r.get("peakRssMB")), "swapMB": number(r.get("swapMB")),
+           "retries": number(r.get("retries")), "leaveAttempts": number(r.get("leaveAttempts")), "idleMB": number(r.get("idleMB")), "peakRssMB": number(r.get("peakRssMB")), "swapMB": number(r.get("swapMB")), "tmpPeakMB": number(r.get("tmpPeakMB")),
            "calibrationMs": number(r.get("calibrationMs")), "wallS": number(r.get("wallS")), "probeMaxMs": number(get("watchdog", "maxMs")), "serverLimited": [x for x in r.get("serverLimited") or [] if x in ("probe", "mixed", "dm", "group-32", "first-256")]}
+    count = lambda *path: max(0, int(number(get(*path)) or 0))
+    out["phases"] = {}
+    for name in PHASES if isinstance(r.get("correctness"), dict) else ():
+        out["phases"][name] = {"overloaded": get("prime", "empty") is False if name == "prime" else get("phases", name, "overloaded") is True, "waitedS": number(get("prime", "waitedS")) if name == "prime" else p(name, "waitedS"), "lateStartMs": p(name, "lateStartMs"), "counts": {k: count("correctness", name, k) for k in COUNTS},
+                               "failedWhy": {k: v for k in REASONS if (v := count("correctness", name, "failedWhy", k))}}
+    word = lambda v, known: v if v in known else None
+    out["disorder"] = [{"phase": name, "stage": word(x.get("stage"), STAGES), "kind": word(x.get("kind"), analyze.KIND), "overtakenByKind": word(x.get("overtakenByKind"), analyze.KIND), "retry": x.get("retry") is True,
+                        "group": str(x.get("chat"))[:1] == "g", "chat": int(number(int(str(x.get("chat"))[1:])) if str(x.get("chat"))[1:].isdigit() else 0), **{k: int(number(x.get(k)) or 0) for k in ("sender", "receiver", "planned", "arrived")}}
+                       for name in PHASES for x in (get("correctness", name, "disorder") or [])[:20] if isinstance(x, dict)][:50]
+    for k, name in PHASE_OF.items():
+        if out["phases"].get(name, {}).get("overloaded") and not k.startswith("cpu"): out["metrics"][k] = None  # the latency of a queue says nothing about a library
     keep = ("clientCores", "serverCores", "harnessCores", "irqCores", "stealCores", "otherCores", "longestBlockMs", "peakMB", "deliveries")
     out["load"] = {name: {k: p(name, k) for k in keep} for name in ("mixed", "dm", "group-32", "first-256")}
     return out
+
+
+def total(run, *keys): return sum(p["counts"][k] for p in run["phases"].values() for k in keys)
+def overloaded(run, metric=None): return [n for n, p in run.get("phases", {}).items() if p["overloaded"] and metric in (None, *(k for k, v in PHASE_OF.items() if v == n))]
 
 
 def one(key, cell, a):
@@ -85,11 +107,11 @@ def one(key, cell, a):
     names = ("bench-server", "bench-client"); docker("rm", "-f", *names, capture_output=True)
     hard = ["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--ulimit", "nofile=65536:65536", "--pids-limit", "4096"]
     pin = CFG["cpus"] if a.pin else None
-    spec = {**CFG["configs"][key], "n": CFG["cells"][cell]["n"]}
+    spec = {**CFG["configs"][key], "n": CFG["cells"][cell]["n"], "records": a.explain}
     try:
         s = docker("run", "-d", "--name", names[0], "--network", "none", "--dns", "192.0.2.1", "--log-driver", "none", *hard, *(["--cpuset-cpus", pin["harness"]] if pin else []), SERVER, capture_output=True)
         if s.returncode: return {"status": "server-error"}  # its message could name the image, so it is not printed
-        cmd = ["run", "--name", names[1], "--network", f"container:{names[0]}", "--log-driver", "none", "--tmpfs", "/work:size=3g,mode=1777", "--tmpfs", "/tmp:size=64m", *hard, IMAGE, json.dumps(spec)]
+        cmd = ["run", "--name", names[1], "--network", f"container:{names[0]}", "--log-driver", "none", "--tmpfs", "/work:size=3g,mode=1777", "--tmpfs", f"/tmp:size={getattr(a, 'tmp_mb', None) or CFG['tmpMB']}m,mode=1777", *hard, IMAGE, json.dumps(spec)]
         if pin: cmd += ["--harness-cpus", pin["harness"], "--client-cpus", pin["client"]]
         try: c = docker(*cmd, stdout=subprocess.PIPE, stderr=None if a.explain else subprocess.DEVNULL, timeout=CFG["cells"][cell]["runTimeoutMinutes"] * 60)
         except subprocess.TimeoutExpired: return {"status": "run-killed"}
@@ -110,13 +132,14 @@ def machine():
 def round_(a):
     if a.cell not in CFG["cells"] or "notReady" in CFG["cells"][a.cell]: sys.exit("this cell cannot run")
     names = order(configs(a.cell), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
-    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 1, "cell": a.cell, "round": a.round, "pinned": a.pin, "machine": machine(), "runs": []}
+    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "pinned": a.pin, "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
         r = one(key, a.cell, a)
+        if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
         if a.explain: json.dump(r, open(f"{a.out}/raw-{a.cell}-{a.round}-{at}-{key}.json", "w"), indent=1)
         c = clean(r); res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
-        m = c["metrics"]; bad = {k: v for k, v in c["faults"].items() if v}
-        print(f"{at + 1:>2}/{len(names)} {key:<24} {c['status'] if c['status'] != 'ok' else 'ok' if c['correct'] else 'WRONG'} {bad or ''} dm {m['dmP50']} group {m['groupP50']} first {m['firstP50']} cpu {m['cpuMixed']} peak {m['peakMB']} {c['wallS']} s", flush=True)
+        m = c["metrics"]; bad = {k: v for k in FAULTS if (v := total(c, k))}; over = overloaded(c)
+        print(f"{at + 1:>2}/{len(names)} {key:<24} {c['status'] if c['status'] != 'ok' else 'ok' if c['correct'] else 'WRONG'} {bad or ''} {'OVERLOADED ' + ','.join(over) if over else ''} dm {m['dmP50']} group {m['groupP50']} first {m['firstP50']} cpu {m['cpuMixed']} peak {m['peakMB']} {c['wallS']} s", flush=True)
         if a.explain and r.get("why"): print("   ", r["why"][:600], flush=True)
     if len(res["runs"]) == len(names): res["noise"] = noise(res); json.dump(res, open(path, "w"), indent=1); print("noise:", "; ".join(map(words, res["noise"])) or "none")
 
@@ -135,12 +158,14 @@ def noise(res):
             if top > lim[k]: add(k, r["config"], top)
         if r["serverLimited"]: add("serverBusy", r["config"])
         if r["status"].startswith("server-"): add("serverFault", r["config"])
+        if n := total(r, "lostInServer"): add("lostInServer", r["config"], n)
     cal = [r["calibrationMs"] for r in res["runs"] if r["calibrationMs"]]
     if cal and max(cal) / min(cal) > lim["calibrationSpread"]: add("coreSpeed", value=max(cal) / min(cal))
     refs = ref_runs(res)
     if len(refs) < 2: add("referenceMissing")
     else:
         for k, limit in (("cpuMixed", lim["referenceCpu"]), ("dmP50", lim["referenceLatency"]), ("groupP50", lim["referenceLatency"])):
+            if any(overloaded(r, k) or r["metrics"][k] is None for r in refs): continue  # shown as overloaded, not as noise
             x = sorted(r["metrics"][k] for r in refs)
             if x[1] / x[0] > limit: add("reference:" + k, value=x[1] / x[0])
     return why
@@ -148,18 +173,19 @@ def noise(res):
 
 def words(x):
     """One reason of noise() in words."""
-    text = {"stealCores": "the host gave {v} cores to others", "otherCores": "other programs used {v} cores", "serverBusy": "the test server was busy", "serverFault": "the test server failed", "coreSpeed": "the speed of a core varied by a factor of {v}",
+    text = {"stealCores": "the host gave {v} cores to others", "otherCores": "other programs used {v} cores", "serverBusy": "the test server was busy", "serverFault": "the test server failed", "lostInServer": "{v} messages reached the test server and were not handed out", "coreSpeed": "the speed of a core varied by a factor of {v}",
             "referenceMissing": "the reference did not finish twice", **{f"reference:{k}": f"the two reference runs differ by a factor of {{v}} in \"{METRICS[k][0]}\"" for k in METRICS}}[x["code"]].format(v=x["value"])
     return f"{x['config']}: {text}" if x["config"] else text
 
 
 def ratios(res):
-    """{config: {metric: value / mean of the reference runs of the same round}}"""
+    """{config: {metric: value / mean of the reference runs of the same round}}. Without the metrics of a phase in which either was overloaded."""
     refs, out = ref_runs(res), {}
     if not refs: return {}
-    base = {k: statistics.geometric_mean([r["metrics"][k] for r in refs]) for k in METRICS}
+    good = lambda r, k: r["metrics"][k] is not None and not overloaded(r, k)
+    base = {k: statistics.geometric_mean([r["metrics"][k] for r in refs]) for k in METRICS if all(good(r, k) for r in refs)}
     for r in res["runs"]:
-        if r["status"] == "ok" and r["config"] != CFG["reference"]: out[r["config"]] = {k: r["metrics"][k] / base[k] for k in METRICS if r["metrics"][k] is not None}
+        if r["status"] == "ok" and r["config"] != CFG["reference"]: out[r["config"]] = {k: r["metrics"][k] / base[k] for k in base if good(r, k)}
     return out
 
 
@@ -171,20 +197,22 @@ def spread(v, digits=2):
 
 def table(rounds, names):
     rs = [ratios(r) for r in rounds]
+    def cell(c, k):
+        over = sum(any(overloaded(x, k) for x in r["runs"] if x["config"] == c) for r in rounds); v = [r[c][k] for r in rs if k in r.get(c, {})]
+        text = "1" if c == CFG["reference"] else spread(v)
+        return text if not over else "overloaded" if over == len(rounds) or not v and c != CFG["reference"] else f"{text}, overloaded in {over} of {len(rounds)}"
     out = ["| | " + " | ".join(t for t, _, _ in METRICS.values()) + " |", "|---|" + "---|" * len(METRICS)]
-    for c in names:
-        out.append(f"| {c} | " + " | ".join("1" if c == CFG["reference"] else spread([r[c][k] for r in rs if k in r.get(c, {})]) for k in METRICS) + " |")
-    return out
+    return out + [f"| {c} | " + " | ".join(cell(c, k) for k in METRICS) + " |" for c in names]
 
 
 def load(d):
     rounds = [json.load(open(f)) for f in sorted(glob.glob(f"{d}/**/*.json", recursive=True)) if not os.path.basename(f).startswith("raw-")]
-    return sorted((r for r in rounds if r.get("schema") == 1 and "noise" in r), key=lambda r: r["round"])
+    return sorted((r for r in rounds if r.get("schema") == 2 and "noise" in r), key=lambda r: r["round"])
 
 
 def reference_gap(rounds):
     """How far the two reference runs of a round lie apart, as (median, highest) factor over rounds and main metrics."""
-    x = [max(p) / min(p) for q in rounds if len(ref_runs(q)) == 2 for k in ("cpuMixed", "dmP50", "groupP50", "peakMB") for p in [[r["metrics"][k] for r in ref_runs(q)]]]
+    x = [max(p) / min(p) for q in rounds if len(ref_runs(q)) == 2 for k in ("cpuMixed", "dmP50", "groupP50", "peakMB") for p in [[r["metrics"][k] for r in ref_runs(q)]] if None not in p and not any(overloaded(r, k) for r in ref_runs(q))]
     return (statistics.median(x), max(x)) if x else None
 
 
@@ -197,10 +225,16 @@ def report(a):
         text += [f"## {CFG['cells'][cell]['n']} connections", "", f"{len(rs)} complete rounds, {len(rs) - len(quiet)} of them marked noisy. Machines: " + ", ".join(sorted({r['machine']['cpu'] + ' x' + str(r['machine']['cores']) for r in rs})) + ".", "",
                  f"**Compared with {ref} in the same round.** Below 1 is less time, CPU or memory. Median over all rounds, lowest and highest in brackets.", "", *table(rs, names), ""]
         if quiet and len(quiet) < len(rs): text += ["The same, from the quiet rounds only:", "", *table(quiet, names), ""]
-        text += ["**Messages**, all rounds together:", "", "| | Runs | Not finished | Expected | " + " | ".join(("Lost", "Doubled", "Unreadable", "Out of order", "Wrong content")) + " |", "|---|" + "---|" * 8]
+        text += ["**Messages**, all rounds together. A message counts once per receiver. These counts are complete, also for overloaded phases.", "",
+                 "| | Runs | Runs that broke off | Expected | Received | after a retry | Lost | Not sent: the library gave an error | Not finished | Doubled | Unreadable at first | Out of order | Wrong content |", "|---|" + "---|" * 12]
         for c in names:
-            x = [r for q in rs for r in q["runs"] if r["config"] == c]; f = lambda *k: sum(r["faults"][q] for r in x for q in k); bad = [r["status"] for r in x if r["status"] != "ok"]
-            text.append(f"| {c} | {len(x)} | {', '.join(bad) or 0} | {sum(r['expected'] for r in x):,} | {f('lost')} | {f('duplicated')} | {f('undecryptable')} | {f('outOfOrder')} | {f('wrongPayload', 'wrongHash', 'mediaMissing')} |")
+            x = [r for q in rs for r in q["runs"] if r["config"] == c]; f = lambda *k: f"{sum(total(r, *k) for r in x):,}"; bad = [r["status"] for r in x if r["status"] != "ok"]
+            text.append(f"| {c} | {len(x)} | {', '.join(bad) or 0} | {f('expected')} | {f('received')} | {f('receivedAfterRetry')} | {f('lost')} | {f('notSent')} | {f('notFinished')} | {f('duplicated')} | {f('undecryptable')} | {f('outOfOrder')} | {f('wrongPayload', 'wrongHash', 'mediaMissing', 'mediaUnfinished', 'unexpectedReceiver')} |")
+        for c in names:
+            for name in PHASES:
+                x = [r["phases"][name] for q in rs for r in q["runs"] if r["config"] == c and name in r["phases"]]; why = {k: n for k in REASONS if (n := sum(p["failedWhy"].get(k, 0) for p in x))}; over = sum(p["overloaded"] for p in x)
+                if over: text += ["" , f"{c} was **overloaded** in the phase {name} in {over} of {len(x)} runs: its queue was not empty after {WORK['overload']['drainLimitS']} s, or sends started more than {WORK['overload']['lateStartMs'] / 1000:g} s late. No latency and no ratio is shown for it."]
+                if why: text += ["", f"{c}, phase {name}: sends that failed, by reason: " + ", ".join(f"{k} {n:,}" for k, n in why.items()) + "."]
         text += ["", "<details><summary>Absolute values. They depend on the machine of each job; compare the ratios instead.</summary>", "", "| | " + " | ".join(f"{t}, {u}" for t, u, _ in METRICS.values()) + " |", "|---|" + "---|" * len(METRICS)]
         for c in names:
             x = [r["metrics"] for q in rs for r in q["runs"] if r["config"] == c and r["status"] == "ok"]
@@ -247,6 +281,6 @@ if __name__ == "__main__":
     q = s.add_parser("check"); q.set_defaults(f=check)
     q = s.add_parser("plan"); q.set_defaults(f=plan); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default="main"); q.add_argument("--rounds", type=int, default=CFG["rounds"]["default"]); q.add_argument("--first", type=int, default=0, help="number of this run, so that later runs go on with the rotation")
     q = s.add_parser("build"); q.set_defaults(f=build)
-    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--cell", default="main"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and print errors; for your own machine only")
+    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--cell", default="main"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
     q = s.add_parser("report"); q.set_defaults(f=report); q.add_argument("dir"); q.add_argument("--out")
     a = p.parse_args(); a.f(a)

@@ -247,7 +247,7 @@ async fn run_chat(st: Arc<State>, key: String, i: usize) {
                         if same { tokio::time::sleep(Duration::from_millis(250 * attempt)).await } // the library has not reported the loss (yet)
                         continue
                     }
-                    st.line(format_args!("K {} {:.2} {attempt} fail", e.id, now())); if !member { inc(&st.c.failed) }
+                    st.line(format_args!("K {} {:.2} {attempt} fail {}", e.id, now(), err.to_string().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect::<String>())); if !member { inc(&st.c.failed) }
                     break;
                 }
             }

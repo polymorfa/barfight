@@ -7,10 +7,14 @@ import bench, publish
 LOAD = {p: {k: 0 for k in ("stealCores", "otherCores")} for p in ("mixed", "dm", "group-32", "first-256")}
 
 
+def phase(overloaded=False, why=None, **counts):
+    return {"overloaded": overloaded, "waitedS": 1, "lateStartMs": 0, "counts": {**dict.fromkeys(bench.COUNTS, 0), "planned": 10, "started": 10, "accepted": 10, "expected": 20, "received": 20, **counts}, "failedWhy": why or {}}
+
+
 def round_(n, **over):
-    runs = [{"config": c, "at": i, "status": "ok", "correct": True, "metrics": {k: 10.0 if c == bench.CFG["reference"] else 5.0 for k in bench.METRICS}, "faults": dict.fromkeys(bench.FAULTS, 0), "expected": 100,
+    runs = [{"config": c, "at": i, "status": "ok", "correct": True, "metrics": {k: 10.0 if c == bench.CFG["reference"] else 5.0 for k in bench.METRICS}, "phases": {p: phase() for p in bench.PHASES},
              "load": LOAD, "serverLimited": [], "calibrationMs": 20} for i, c in enumerate(bench.order(bench.configs("main"), n))]
-    r = {"schema": 1, "cell": "main", "round": n, "pinned": True, "machine": {"cpu": "Neoverse N2", "cores": 4}, "runs": runs}
+    r = {"schema": 2, "cell": "main", "round": n, "pinned": True, "machine": {"cpu": "Neoverse N2", "cores": 4}, "runs": runs}
     return {**r, "noise": bench.noise(r), **over}
 
 
@@ -37,7 +41,20 @@ class Publish(unittest.TestCase):
         r = round_(1)
         for x in r["runs"]:
             if x["config"] == "zapo-bun": x.update(status="timeout", metrics=dict.fromkeys(bench.METRICS))
-        p = page(None, 1, [round_(0), r]); publish.PAGE(p, "p"); self.assertEqual(p["history"][0]["configs"]["zapo-bun"]["messages"]["unfinished"], 1)
+        p = page(None, 1, [round_(0), r]); publish.PAGE(p, "p"); self.assertEqual(p["history"][0]["configs"]["zapo-bun"]["messages"]["brokeOff"], 1)
+
+    def test_overloaded_hides_no_count(self):
+        r = round_(1); x = next(x for x in r["runs"] if x["config"] == "zapo-bun")
+        x["phases"]["dm"] = phase(True, {"timeout": 2}, accepted=8, failed=2, received=15, notSent=2, notFinished=2, lost=1, lostAfterServer=1, outOfOrder=3); x["metrics"].update(dmP50=None, dmP99=None)
+        p = page(None, 1, [round_(0), r]); publish.PAGE(p, "p"); m = p["history"][0]["configs"]["zapo-bun"]["messages"]
+        self.assertEqual((m["overloaded"], m["counts"]["lost"], m["counts"]["notSent"], m["counts"]["outOfOrder"]), ({"dm": 1}, 1, 2, 3)); self.assertEqual(p["latest"]["main"]["phases"]["zapo-bun"]["dm"]["failedWhy"], {"timeout": 2})
+
+    def test_counts_that_do_not_add_up_are_refused(self):
+        r = round_(1); r["runs"][0]["phases"]["dm"] = phase(received=19); self.refused(page, None, 1, [round_(0), r])
+
+    def test_rounds_from_before_the_overload_rule_are_not_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({**round_(0), "schema": 1}, open(f"{d}/main-0.json", "w")); self.assertEqual(bench.load(d), [])
 
     def test_everything_unknown_is_refused(self):
         def bad(change):

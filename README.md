@@ -40,7 +40,22 @@ Reported are the latency from the scheduled time to the arrival (p50 and p99), C
 - Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is.
 - barback and the harness share core 0, the client has cores 1 to 3.
 - Every run records the CPU model, time taken by other guests of the host (steal), other load and the speed of a core. A round over the limits in [bench.json](bench.json) is marked as noisy and stays in the report. The limits were set before the first round.
+- `/tmp` is in memory, 2 GB for every library. That is more than three times the media of the largest phase. The highest use is recorded.
 - Clients have no network except loopback. Any attempt to leave the machine fails the run.
+
+### Lost, failed, not finished, overloaded
+
+Every message is followed from its planned time to its arrival: planned, started, accepted by the library, reached barback, handed out, received. These counts are kept apart and add up:
+
+- **Lost**: the library reported the send as done, the queue ran empty, and the message never arrived.
+- **Not sent**: the library gave an error. The reasons are counted.
+- **Not finished**: still on its way when the wait ended.
+- **After a retry**: the message arrived, but only after the receiver asked for it again or barback handed it out a second time.
+- **Out of order**: a message arrived after a later one of the same sender in the same chat. Different chats and senders are not compared.
+
+After each phase the harness waits until the queue is empty, for at most 180 seconds. A phase is **overloaded** when that is not enough, when the queue of the phase before it was not empty, or when sends still start more than 1 second late in its last 5 seconds (median). For an overloaded phase no latency and no ratio is shown, because they would describe the queue. All counts of messages stay visible.
+
+These limits are the same for every library and every size. They were set after a trial run at 1,000 connections, in which some clients could not keep up. That run and all rounds before the rule are not used as results.
 
 ## Limits of this benchmark
 
@@ -48,6 +63,7 @@ Reported are the latency from the scheduled time to the arrival (p50 and p99), C
 - Go and Rust can use all three client cores. Node.js and Bun run a library's code on one thread. Compare CPU per message, not only latency.
 - All libraries keep their keys in memory. A database costs more, in each library a different amount. The two Go libraries ship only SQL stores, so they use [an in-memory store of this repository](clients/go/memstore.go).
 - Defaults are used wherever possible. Baileys has the cache for keys that its README recommends and no cache for group data. Baileys logs warnings only.
+- barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.
 - Every client writes one line per message and checks the hash of each file. This is a larger share of the work for the cheaper libraries.
 - 200 connections in one process at a steady, moderate rate. Other loads can give another order.
 - A difference smaller than the one between the two reference runs means nothing.
@@ -65,7 +81,7 @@ for r in 0 1 2; do python3 bench.py round --round $r --out out; done
 python3 bench.py report out
 ```
 
-`--cell conns-500` and `--cell conns-1000` use more connections. Two more comparisons are planned and refused for now: Bun compiled ahead of time with its experimental flag `--aot`, and SQLite against Postgres.
+`--cell conns-500` uses 500 connections. 1,000 are too many for a runner with four cores, so this repository refuses them; results for that size come from another setup and are marked as such. Two more comparisons are planned and refused for now: Bun compiled ahead of time with its experimental flag `--aot`, and SQLite against Postgres.
 
 ## Add or update a library
 

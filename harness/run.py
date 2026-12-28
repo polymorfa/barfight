@@ -4,7 +4,7 @@ Runs inside the client container (see bench.py) and prints one JSON object, the 
 
 usage: run.py '{"lib": "zapo", "runtime": "node", "n": 200}' [--harness-cpus 0 --client-cpus 1-3]
 """
-import argparse, json, os, shutil, socket, subprocess, sys, threading, time, urllib.request
+import argparse, base64, gzip, json, os, shutil, socket, subprocess, sys, threading, time, urllib.request
 
 import analyze, probe, procstat, schedule
 
@@ -37,7 +37,7 @@ def server(op, timeout=60, **o):
 class Client:
     def __init__(self, run):
         cell, info = run.cell, run.info
-        self.events, self.cond, self.count, self.log = [], threading.Condition(), {}, f"{run.dir}/client.log"
+        self.events, self.cond, self.count, self.beats, self.log = [], threading.Condition(), {}, 0, f"{run.dir}/client.log"
         cfg = {"lib": cell["lib"], "url": info["chat"], "control": CONTROL, "host": info["chat"].split("/")[2], "key": info["key"], "mediaPort": info["media"], "caPem": f"{run.dir}/ca.pem",
                "n": cell["n"], "offset": 0, "count": cell["n"], "concurrency": W["connectConcurrency"], "prime": f"{run.dir}/prime.tsv", "main": f"{run.dir}/main.tsv",
                "log": self.log, "pool": f"{APP}/pool", "readShare": W["readShare"], "opts": cell.get("opts", []), "tmp": f"{run.dir}/store", "leak": cell.get("leak", False)}
@@ -59,7 +59,7 @@ class Client:
             try: o = json.loads(l)
             except ValueError: continue
             with self.cond:
-                if o["ev"] == "count": self.count = o
+                if o["ev"] == "count": self.count = o; self.beats += 1
                 else: self.events.append(o)
                 self.cond.notify_all()
         with self.cond: self.events.append({"ev": "exit"}); self.cond.notify_all()
@@ -87,7 +87,7 @@ class Client:
 class Run:
     def __init__(self, cell, client_cpus):
         self.cell, self.client_cpus, self.dir = cell, client_cpus, "/work"
-        self.abort, self.samples, self.sampling, self.client, self.watch, self.oldest = None, [], True, None, None, 0
+        self.abort, self.samples, self.sampling, self.client, self.watch, self.oldest, self.tmp = None, [], True, None, None, 0, 0
 
     def stop(self, status, why=""): self.abort = self.abort or (status, why)
 
@@ -111,6 +111,7 @@ class Run:
         while self.sampling:
             t, u, m = time.time(), procstat.usage(self.client.pid), procstat.memory()
             if u: self.samples.append((t * 1000, u["privateMB"], u["rssMB"]))
+            disk = os.statvfs("/tmp"); self.tmp = max(self.tmp, (disk.f_blocks - disk.f_bfree) * disk.f_frsize / 1048576)
             low = low + 1 if m["freePct"] < W["minFreeMemoryPct"] else 0
             if low >= 4: self.stop("out-of-memory", f"{m['freePct']:.0f} % of memory left")
             time.sleep(max(0.02, 0.25 - (time.time() - t)))
@@ -126,17 +127,13 @@ class Run:
     def sleep_until(self, epoch_ms):
         while (left := epoch_ms / 1000 - time.time()) > 0: self.check(); time.sleep(min(left, 0.2))
 
-    def drain(self, expected, limit=90, stall=15):
-        """Waits for the last deliveries: until all arrived or nothing moved for a while."""
-        start = changed = time.time(); last = None
-        while time.time() - start < limit:
-            self.check(); c = self.client.count
-            now = (c.get("recv", 0), c.get("queued", 0) + c.get("mediaDue", 0) - c.get("media", 0))
-            if now[0] >= expected and now[1] == 0: break
-            if now != last: last, changed = now, time.time()
-            if time.time() - changed > stall: break
-            time.sleep(0.1)
-        time.sleep(1.2)  # one more counter line, late duplicates and the log flush
+    def drain(self, queue):
+        """Waits until the queue is empty, at most the fixed limit of workload.json. The limit is the same for every library and size."""
+        time.sleep(1); start = time.time() - 1; limit = W["overload"]["drainLimitS"]
+        while not (done := queue.empty(self.client.beats)) and time.time() - start < limit: self.check(); time.sleep(0.5)
+        took = time.time() - start
+        time.sleep(1.2)  # late duplicates and the log flush
+        return {"empty": done, "waitedS": round(took, 1)}
 
     def collect(self):
         self.client.send(op="gc"); self.client.wait("gc", 60, self); time.sleep(0.5)
@@ -160,38 +157,45 @@ class Run:
         jids = server("groups", groups=[{"name": f"bench {j}", "members": [phones[m] for m in x["members"]], "extra": x["synthetic"]} for j, x in enumerate(groups)])["groups"]
         if len(set(jids)) != len(groups): raise Stop("server-error", "two groups with one address")
         client.send(op="plan", ids=ids, groups=jids, extra=server("extra", count=len(groups))["accounts"]); client.wait("planned", 30, self); time.sleep(1)
-        want = lambda ev: sum(len(analyze.receivers(e, groups)) for e in {e[0]: e for e in ev if e[2] in analyze.MESSAGES}.values())
+        log = analyze.Log([client.log]); queue = analyze.Queue(log, W["overload"]["stallBeats"])
 
-        def mark(name): client.send(op="mark", name=name); return client.wait("mark", 90, self)
-        t0 = time.time() * 1000 + 500
-        client.send(op="go", phase="prime", t0=t0); self.sleep_until(t0 + prime[-1][1]); expected = want(prime); self.drain(expected); self.collect()
+        def mark(name): client.send(op="mark", name=name); return client.wait("mark", 90 + W["overload"]["drainLimitS"], self)
+        t0 = prime0 = time.time() * 1000 + 500
+        client.send(op="go", phase="prime", t0=t0); self.sleep_until(t0 + prime[-1][1]); queue.expect(prime, groups); before = primed = self.drain(queue); self.collect()
         retries, spans = server("usage", reset=True)["retries"], []
         for name, warm, length, ev in phases:
             shutil.copy(f"{self.dir}/main-{name}.tsv", f"{self.dir}/main.new"); os.replace(f"{self.dir}/main.new", f"{self.dir}/main.tsv")
             t0 = time.time() * 1000 + 1000
             client.send(op="go", phase="main", t0=t0)
             self.sleep_until(t0 + warm); mark("start"); retries += server("usage", reset=True)["retries"]; w0 = self.snap()
-            self.sleep_until(t0 + warm + length); expected += want(ev)
-            if name == "first-256": self.drain(expected)  # few and large sends: all their work belongs to them
+            self.sleep_until(t0 + warm + length); queue.expect(ev, groups)
+            if name == "first-256": wait = self.drain(queue)  # few and large sends: all their work belongs to them
             w1 = self.snap(); load = server("usage", reset=True); retries += load["retries"]; m = mark("end")
-            if name != "first-256": self.drain(expected)
-            spans.append((name, t0, warm, warm + length, ev, w0, w1, m, load))
+            if name != "first-256": wait = self.drain(queue)
+            spans.append((name, t0, warm, warm + length, ev, w0, w1, m, load, {**wait, "carried": not before["empty"]})); before = wait
         client.send(op="finish"); f = client.wait("finished", 120, self); self.sampling = False
         res["runtime"], res["retries"], res["problems"] = f["runtime"], retries, sum(p["n"] for p in f["problems"] if p["k"].startswith(("error", "un")))
+        res["errors"] = [{"text": analyze.tidy(p["k"]), "n": p["n"]} for p in f["problems"][:40]]
         blocked = f["network"].get("blocked") or 0
-        log = analyze.Log([client.log]); log.read()
-        res["correctness"] = {"prime": analyze.judge(prime, groups, log)}; res["phases"] = {}; limited, lim = [], W["serverLimits"]
-        for name, t0, a_ms, b_ms, ev, w0, w1, m, load in spans:
-            res["correctness"][name] = analyze.judge(ev, groups, log)
+        log.read(); log.server(server("records", timeout=60)["records"], {p: i for i, p in enumerate(phones)})
+        waits = [primed] + [x[-1] for x in spans]; quiet = [any(w["empty"] for w in waits[k:]) for k in range(len(waits))]  # a later empty queue settles the earlier phases too
+        res["correctness"] = {"prime": analyze.judge(prime, groups, log, quiet[0])}; res["prime"], res["phases"] = primed, {}; limited, lim = [], W["serverLimits"]
+        table = list(analyze.rows("prime", prime, groups, log, prime0))
+        for (name, t0, a_ms, b_ms, ev, w0, w1, m, load, wait), calm in zip(spans, quiet[1:]):
+            table += analyze.rows(name, ev, groups, log, t0)
+            res["correctness"][name] = analyze.judge(ev, groups, log, calm)
+            late = min(analyze.late_start(ev, log, t0, b_ms), 1e9)
             wall = w1["t"] - w0["t"]; got = max(1, analyze.rates(log, t0, a_ms, w1["t"] - t0 if name == "first-256" else b_ms)["deliveries"])
             d = lambda part, key: w1[part][key] - w0[part][key]
             cpu, srv, own = d("client", "cpuMs"), d("server", "cpuMs"), w1["ownMs"] - w0["ownMs"]
-            x = res["phases"][name] = {"deliveries": got, "cpuMsPerMessage": cpu / got, "clientCores": cpu / wall, "serverCores": srv / wall, "harnessCores": own / wall, "irqCores": d("machine", "irq") * 1000 / wall,
+            x = res["phases"][name] = {"overloaded": wait["carried"] or not wait["empty"] or late > W["overload"]["lateStartMs"], **wait, "lateStartMs": round(late, 1),
+                "deliveries": got, "cpuMsPerMessage": cpu / got, "clientCores": cpu / wall, "serverCores": srv / wall, "harnessCores": own / wall, "irqCores": d("machine", "irq") * 1000 / wall,
                 "stealCores": d("machine", "steal") * 1000 / wall, "otherCores": max(0, (d("machine", "busy") * 1000 - cpu - srv - own) / wall), "peakMB": max((s[1] for s in self.samples if w0["t"] <= s[0] <= w1["t"]), default=None),
                 "longestBlockMs": m.get("longestTimerGapMs"), "server": {"timerLateP99Ms": load["timerLateP99Ms"], "requestP99Ms": load["requestP99Ms"]}, "latency": analyze.latency(ev, groups, log, t0, a_ms, b_ms)["messages"]}
             if load["timerLateP99Ms"] > lim["timerLateP99Ms"] or load["requestP99Ms"] > lim["requestP99Ms"] or x["serverCores"] > lim["coresShare"]: limited.append(name)
+        if cell.get("records"): res["records"] = base64.b64encode(gzip.compress("\n".join(table).encode())).decode()
         res["peakMB"], res["peakRssMB"] = max(s[1] for s in self.samples), max(s[2] for s in self.samples)
-        res["serverLimited"] = limited
+        res["serverLimited"] = limited; res["tmpPeakMB"] = round(self.tmp, 1)
         return blocked
 
     def close(self):

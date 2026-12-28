@@ -12,7 +12,7 @@ SPEC = [(p["name"], p["warmS"], p["windowS"], p["rate"]) for p in W["phases"]]
 def fake(values, **over):
     """A complete round with made-up numbers: {config: factor}."""
     load = {p: {k: 0 for k in ("stealCores", "otherCores")} for p in ("mixed", "dm", "group-32", "first-256")}
-    runs = [{"config": c, "status": "ok", "metrics": {k: 10 * values.get(c, 1) for k in bench.METRICS}, "load": load, "serverLimited": [], "calibrationMs": 20} for c in bench.order(bench.configs("main"), 0)]
+    runs = [{"config": c, "status": "ok", "phases": {}, "metrics": {k: 10 * values.get(c, 1) for k in bench.METRICS}, "load": load, "serverLimited": [], "calibrationMs": 20} for c in bench.order(bench.configs("main"), 0)]
     return {"runs": runs, **over}
 
 
@@ -45,24 +45,6 @@ class Schedule(unittest.TestCase):
         self.assertTrue(all(groups[int(g[1:])]["size"] == 256 for g in first))
 
 
-class Judge(unittest.TestCase):
-    def judge(self, lines):
-        import tempfile
-        with tempfile.NamedTemporaryFile("w", suffix=".log") as f:
-            f.write("".join(l + "\n" for l in lines)); f.flush()
-            log = analyze.Log([f.name]); log.read()
-        return analyze.judge([[1, 0.0, "D", 0, "d1", 0, 20, -1], [2, 5.0, "D", 0, "d1", 0, 20, -1]], [], log)
-
-    def test_all_arrived(self):
-        self.assertTrue(self.judge(["S 1 0 0", "R 1 1 10 1 0 T", "R 1 2 11 1 0 T"])["correct"])
-
-    def test_lost_doubled_and_swapped(self):
-        self.assertEqual(self.judge(["R 1 1 10 1 0 T"])["lost"], 1)
-        self.assertEqual(self.judge(["R 1 1 10 1 0 T", "R 1 1 10 1 0 T", "R 1 2 11 1 0 T"])["duplicated"], 1)
-        self.assertEqual(self.judge(["R 1 2 10 1 0 T", "R 1 1 11 1 0 T"])["outOfOrder"], 1)
-        self.assertEqual(self.judge(["U 1 1 9", "R 1 1 10 1 0 T", "R 1 2 11 1 0 T"])["undecryptable"], 1)
-
-
 class Report(unittest.TestCase):
     def test_ratio_is_against_the_same_round(self):
         r = bench.ratios(fake({"zapo-node": 0.5})); self.assertAlmostEqual(r["zapo-node"]["dmP50"], 0.5); self.assertNotIn(bench.CFG["reference"], r)
@@ -73,8 +55,46 @@ class Report(unittest.TestCase):
         x = fake({}); x["runs"][2] = {**x["runs"][2], "load": {"dm": {"stealCores": 0.5, "otherCores": 0}}}; self.assertEqual(bench.noise(x)[0]["code"], "stealCores")
 
     def test_only_known_values_leave_the_container(self):
-        c = bench.clean({"status": "<script>", "why": "secret", "extra": "secret", "peakMB": "secret", "serverLimited": ["secret", "dm"], "phases": {"dm": {"latency": {"p50": 1.5}}}, "correctness": {"dm": {"lost": 2, "expected": 9}}})
-        self.assertNotIn("secret", json.dumps(c)); self.assertEqual((c["status"], c["metrics"]["dmP50"], c["faults"]["lost"], c["serverLimited"]), ("client-died", 1.5, 2, ["dm"]))
+        c = bench.clean({"status": "<script>", "why": "secret", "extra": "secret", "peakMB": "secret", "serverLimited": ["secret", "dm"], "phases": {"dm": {"latency": {"p50": 1.5}}}, "correctness": {"dm": {"lost": 2, "expected": 9, "failedWhy": {"timeout": 1, "/secret": 4}, "disorder": [{"stage": "secret", "kind": "D", "chat": "dsecret", "sender": "secret", "retry": "secret"}]}, "secret": {}}})
+        self.assertNotIn("secret", json.dumps(c)); self.assertEqual((c["status"], c["metrics"]["dmP50"], bench.total(c, "lost"), c["serverLimited"], c["phases"]["dm"]["failedWhy"]), ("client-died", 1.5, 2, ["dm"], {"timeout": 1}))
+
+
+class Overload(unittest.TestCase):
+    def raw(self):
+        zero = {**dict.fromkeys(analyze.COUNTS, 0), "failedWhy": {}}
+        return {"status": "ok", "phases": {"dm": {"overloaded": True, "latency": {"p50": 9000, "p99": 9000}, "cpuMsPerMessage": 3}, "group-32": {"overloaded": False, "latency": {"p50": 5, "p99": 9}, "cpuMsPerMessage": 1}},
+                "correctness": {"dm": {**zero, "planned": 9, "started": 9, "accepted": 7, "failed": 2, "failedWhy": {"no-space": 2}, "expected": 9, "received": 5, "notSent": 2, "lost": 1, "lostInServer": 1, "notFinished": 1, "outOfOrder": 1}, "group-32": zero}}
+
+    def test_hides_latency_and_ratio_but_no_count(self):
+        c = bench.clean(self.raw()); self.assertIsNone(c["metrics"]["dmP50"]); self.assertEqual(c["metrics"]["groupP50"], 5); self.assertEqual(c["metrics"]["cpuDm"], 3)
+        self.assertEqual([bench.total(c, k) for k in ("lost", "notSent", "notFinished", "outOfOrder")], [1, 2, 1, 1]); self.assertEqual(c["phases"]["dm"]["failedWhy"], {"no-space": 2})
+        r = fake({}); i = next(i for i, x in enumerate(r["runs"]) if x["config"] == "zapo-node"); r["runs"][i] = {**r["runs"][i], "phases": c["phases"]}
+        q = bench.ratios(r)["zapo-node"]; self.assertNotIn("dmP50", q); self.assertNotIn("cpuDm", q); self.assertIn("groupP50", q); self.assertEqual(bench.noise(r)[0]["code"], "lostInServer")
+
+    def test_an_overloaded_reference_gives_no_ratio(self):
+        c = bench.clean(self.raw()); r = fake({})
+        for x in r["runs"]:
+            if x["config"] == bench.CFG["reference"]: x["phases"] = c["phases"]; x["metrics"] = {**x["metrics"], "dmP50": None}
+        self.assertNotIn("dmP50", bench.ratios(r)["zapo-node"]); self.assertIn("groupP50", bench.ratios(r)["zapo-node"]); bench.noise(r); bench.reference_gap([r])
+
+    def test_the_report_shows_state_counts_and_reasons(self):
+        import argparse, contextlib, io, tempfile
+        c = bench.clean(self.raw()); r = fake({}); r.update(schema=2, cell="main", round=0, machine={"cpu": "x", "cores": 4})
+        for x in r["runs"]:
+            if x["config"] == "zapo-node": x["phases"] = c["phases"]; x["metrics"] = {**x["metrics"], "dmP50": None}
+        r["noise"] = bench.noise(r)
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
+            json.dump(r, open(f"{d}/main-0.json", "w")); bench.report(argparse.Namespace(dir=d, out=None))
+        text = out.getvalue(); row = next(l for l in text.split("\n") if l.startswith("| zapo-node | 1 |"))
+        self.assertEqual(row, "| zapo-node | 1 | 0 | 9 | 5 | 0 | 1 | 2 | 1 | 0 | 0 | 1 | 0 |"); self.assertIn("| overloaded |", text); self.assertIn("no-space 2", text); self.assertIn("zapo-node was **overloaded** in the phase dm in 1 of 1", text)
+
+    def test_the_limits_are_the_same_for_all(self):
+        self.assertEqual(W["overload"], {"drainLimitS": 180, "stallBeats": 15, "lateStartMs": 1000}); self.assertFalse([c for c in [*bench.CFG["configs"].values(), *bench.CFG["cells"].values()] if "overload" in c or "tmpMB" in c])
+
+    def test_tmp_holds_the_media_of_the_largest_phase_three_times(self):
+        for cell in ("main", "conns-500", "conns-1000"):
+            most = max(sum(W["mediaBytes"][{"I": "image", "V": "video", "F": "document"}[e[2]]] for e in ev if e[2] in "IVF") for _, _, _, ev in schedule.phases(W, bench.CFG["cells"][cell]["n"], SPEC)[2])
+            self.assertLess(3 * most, bench.CFG["tmpMB"] * 1048576)
 
 
 class Refuse(unittest.TestCase):

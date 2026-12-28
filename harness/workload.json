@@ -22,6 +22,7 @@
   "settleSeconds": 8,
   "connectConcurrency": 16,
   "watchdog": { "everyMs": 5000, "limitMs": 10000, "slowMs": 2000 },
+  "overload": { "drainLimitS": 180, "stallBeats": 15, "lateStartMs": 1000 },
   "serverLimits": { "timerLateP99Ms": 50, "requestP99Ms": 100, "coresShare": 0.6 },
   "minFreeMemoryPct": 8
 }

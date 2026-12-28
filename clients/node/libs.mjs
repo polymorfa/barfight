@@ -14,7 +14,7 @@ function makeLogger(h) {
 	const note = (level, a, b) => {
 		const [o, m] = typeof a === 'string' ? [b, a] : [a, b]
 		const d = o?.err ?? o?.error ?? o
-		h.onLog(level, m ?? '', typeof d === 'string' ? d : (d?.message ?? o?.message ?? o?.reason ?? ''))
+		h.onLog(level, m ?? '', typeof d === 'string' ? d : (d?.message ?? o?.message ?? o?.reason ?? o?.trace?.split?.('\n')[0] ?? ''))
 	}
 	const l = { level: 'warn', trace() {}, debug() {}, info() {}, warn: (o, m) => note('warn', o, m), error: (o, m) => note('error', o, m), fatal: (o, m) => note('error', o, m) }
 	l.child = () => l

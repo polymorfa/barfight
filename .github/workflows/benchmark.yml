@@ -12,7 +12,7 @@ on:
       cell:
         description: What to compare
         type: choice
-        options: [main, conns-500, conns-1000]
+        options: [main, conns-500]
         default: main
       rounds:
         description: Complete rounds, one job each (1 to 16)

@@ -422,7 +422,7 @@ func runChat(key string, i int) {
 				}
 				continue
 			}
-			line("K %d %.2f %d fail\n", j.e.id, now(), attempt)
+			line("K %d %.2f %d fail %s\n", j.e.id, now(), attempt, clip(strings.Join(strings.Fields(err.Error()), " "), 300))
 			if !member {
 				c.Failed.Add(1)
 			}

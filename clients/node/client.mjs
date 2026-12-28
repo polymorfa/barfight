@@ -36,8 +36,10 @@ const remember = (id, size) => { if (id >= sizes.length) { const b = new Uint16A
 // ---- counters ------------------------------------------------------------
 const c = { due: 0, sent: 0, done: 0, failed: 0, recv: 0, bad: 0, media: 0, mediaBad: 0, mediaDue: 0, undecryptable: 0, reads: 0, typing: 0, other: 0, opens: 0, closes: 0 }
 const problems = new Map()
+const short = (s, n) => String(s ?? '').replace(/\/[\w./-]{8,}/g, '/N').replace(/[\w+=-]*\d[\w+=-]{11,}|\d{4,}/g, 'N').slice(0, n) // ids and paths would make every line unique
+const why = e => [e?.code, e?.message ?? e, e?.cause?.code, e?.cause?.message].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 300)
 const problem = (level, msg, detail) => {
-	const k = `${level} | ${String(msg).slice(0, 120)} | ${String(detail ?? '').replace(/\d{4,}/g, 'N').slice(0, 160)}`
+	const k = `${level} | ${short(msg, 120)} | ${short(detail, 200)}`
 	if (problems.has(k) || problems.size < 300) problems.set(k, (problems.get(k) ?? 0) + 1)
 }
 process.on('unhandledRejection', e => problem('unhandledRejection', e?.message ?? e, e?.stack?.split('\n')[1]?.trim()))
@@ -75,7 +77,7 @@ async function fetchMedia(i, id, caption, raw) {
 			log(`M ${offset + i} ${id} ${t1.toFixed(2)} ${(t1 - t0).toFixed(2)} ${data.length} ${ok}`)
 			return
 		} catch (e) {
-			problem('error', 'download failed', e?.message)
+			problem('error', 'download failed', why(e))
 			if (attempt === 2) { c.media++; c.mediaBad++; log(`M ${offset + i} ${id} ${now().toFixed(2)} 0 0 0`); return }
 			await sleep(500)
 		}
@@ -120,9 +122,9 @@ async function runChat(queue, i) {
 			} catch (err) {
 				// only a send that a lost connection interrupted is tried again, with the same id
 				const lost = epoch[i] !== at || !isOpen[i] || NOT_CONNECTED.test(err?.message)
-				problem(lost ? 'warn' : 'error', `${member ? 'member change' : 'send'} failed${lost ? ' (connection lost)' : ''}`, err?.message)
+				problem(lost ? 'warn' : 'error', `${member ? 'member change' : 'send'} failed${lost ? ' (connection lost)' : ''}`, why(err))
 				if (lost && attempt < 8) { if (epoch[i] === at) await sleep(250 * attempt); continue }
-				log(`K ${id} ${now().toFixed(2)} ${attempt} fail`)
+				log(`K ${id} ${now().toFixed(2)} ${attempt} fail ${why(err)}`)
 				if (!member) c.failed++
 				break
 			}

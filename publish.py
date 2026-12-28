@@ -15,7 +15,6 @@ HERE, CFG, METRICS = bench.HERE, bench.CFG, list(bench.METRICS)
 MAX_BYTES, MAX_HISTORY = 3_000_000, 250
 LIBRARIES = list(dict.fromkeys([*bench.PINS["libraries"], *(c["lib"] for c in CFG["configs"].values())])) + CFG.get("retiredLibraries", [])
 CONFIGS = list(CFG["configs"]) + CFG.get("retiredConfigs", [])
-FAULTS = [*bench.FAULTS]
 
 
 class Refused(Exception): pass
@@ -60,16 +59,17 @@ def table(keys, rule):
 
 
 RATIO, COUNT = number(0, 10000), whole(0, 10**10)
-NOISE = many(fields(code=one_of("stealCores", "otherCores", "serverBusy", "serverFault", "coreSpeed", "referenceMissing", *(f"reference:{k}" for k in METRICS)), config=maybe(one_of(*CONFIGS)), value=maybe(number(0, 10000))), 0, 100)
+NOISE = many(fields(code=one_of("stealCores", "otherCores", "serverBusy", "serverFault", "lostInServer", "coreSpeed", "referenceMissing", *(f"reference:{k}" for k in METRICS)), config=maybe(one_of(*CONFIGS)), value=maybe(number(0, 10000))), 0, 100)
 ENTRY = dict(cell=one_of(*CFG["cells"]), connections=whole(1, 10000), date=text(r"20\d\d-[01]\d-[0-3]\d"), runId=whole(), runner=one_of(*CFG["runners"]["allowed"]), cpus=many(text(r"[A-Za-z0-9 ()@.,+_-]{1,64}"), 1, 16),
              rounds=whole(1, 64), noisyRounds=whole(0, 64), reference=one_of(*CONFIGS), referenceGap=maybe(many(number(1, 10000), 2, 2)), versions=table(LIBRARIES, text(r"[0-9A-Za-z.+-]{1,64}")),
              configs=table(CONFIGS, fields(library=one_of(*LIBRARIES), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
-                                           messages=fields(runs=COUNT, unfinished=COUNT, expected=COUNT, **{k: COUNT for k in FAULTS}))))
+                                           messages=fields(runs=COUNT, brokeOff=COUNT, overloaded=table(bench.PHASES, COUNT), counts=table(bench.COUNTS, COUNT)))))
+PHASE = fields(overloaded=COUNT, counts=table(bench.COUNTS, COUNT), failedWhy=table(bench.REASONS, COUNT))
 ROUND = fields(round=whole(0, 10**7), cpu=ENTRY["cpus"], noise=NOISE, ratios=table(CONFIGS, table(METRICS, RATIO)),
-               runs=many(fields(config=one_of(*CONFIGS), status=one_of(*bench.STATUS), correct=yes_no, metrics=table(METRICS, maybe(number()))), 1, 40))
+               runs=many(fields(config=one_of(*CONFIGS), status=one_of(*bench.STATUS), correct=yes_no, overloaded=many(one_of(*bench.PHASES), 0, 5), metrics=table(METRICS, maybe(number()))), 1, 40))
 PAGE = fields(schema=lambda v, at: None if v == 1 and v is not True else fail(at, "another schema"), name=one_of(CFG["name"]), repository=one_of(CFG["repository"]),
               metrics=table(METRICS, fields(title=one_of(*(m[0] for m in bench.METRICS.values())), unit=one_of("ms", "MB", "s"), digits=whole(0, 4))),
-              cells=table(CFG["cells"], whole(1, 10000)), configs=many(one_of(*CONFIGS), 1, 40), history=many(fields(**ENTRY), 0, MAX_HISTORY), latest=table(CFG["cells"], fields(runId=whole(), rounds=many(ROUND, 1, 64))))
+              cells=table(CFG["cells"], whole(1, 10000)), configs=many(one_of(*CONFIGS), 1, 40), history=many(fields(**ENTRY), 0, MAX_HISTORY), latest=table(CFG["cells"], fields(runId=whole(), rounds=many(ROUND, 1, 64), phases=table(CONFIGS, table(bench.PHASES, PHASE)))))
 
 
 # ---- one comparison -----------------------------------------------------------
@@ -80,19 +80,22 @@ def comparison(rounds, expected, runner, run_id, date):
         if sorted(x["config"] for x in r["runs"]) != sorted(names + [ref]): raise Refused(f"round {r['round']} is not complete")
         if any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in r["runs"]): raise Refused(f"round {r['round']}: a run failed for a reason outside the libraries")
         if len(bench.ref_runs(r)) != 2: raise Refused(f"round {r['round']}: the reference did not finish twice")
+        if not all(bench.analyze.adds_up({**p["counts"], "failedWhy": p["failedWhy"]}) for x in r["runs"] for p in x["phases"].values()): raise Refused(f"round {r['round']}: the counts of messages do not add up")
     ratios = [bench.ratios(r) for r in rounds]
-    for q in ratios: q[ref] = {k: 1 for k in METRICS}
-    configs = {}
+    for r, q in zip(rounds, ratios): q[ref] = {k: 1 for k in METRICS if not any(bench.overloaded(x, k) for x in bench.ref_runs(r))}
+    configs, phases = {}, {}
+    def add(parts, names): return {k: n for k in names if (n := sum(p.get(k, 0) for p in parts))}  # zeros are left out
     for c in names:
         runs = [x for r in rounds for x in r["runs"] if x["config"] == c]; done = [x for x in runs if x["status"] == "ok"]
         series = {k: [q[c][k] for q in ratios if k in q.get(c, {})] for k in METRICS}; values = {k: [x["metrics"][k] for x in done if x["metrics"][k] is not None] for k in METRICS}
         configs[c] = {"library": CFG["configs"][c]["lib"], "runtime": CFG["configs"][c]["runtime"], "upcoming": CFG["configs"][c].get("upcoming", False), "ratio": {k: [round(f(v), 4) for f in (statistics.median, min, max)] for k, v in series.items() if v}, "value": {k: round(statistics.median(v), 4) for k, v in values.items() if v},
-                      "messages": {"runs": len(runs), "unfinished": len(runs) - len(done), "expected": sum(x["expected"] for x in runs), **{k: sum(x["faults"][k] for x in runs) for k in FAULTS}}}
+                      "messages": {"runs": len(runs), "brokeOff": len(runs) - len(done), "overloaded": {n: k for n in bench.PHASES if (k := sum(n in bench.overloaded(x) for x in runs))}, "counts": add([p["counts"] for x in runs for p in x["phases"].values()], bench.COUNTS)}}
+        phases[c] = {n: {"overloaded": sum(p["overloaded"] for p in x), "counts": add([p["counts"] for p in x], bench.COUNTS), "failedWhy": add([p["failedWhy"] for p in x], bench.REASONS)} for n in bench.PHASES if (x := [r["phases"][n] for r in runs if n in r["phases"]])}
     cpu = lambda r: f"{r['machine']['cpu']}, {r['machine']['cores']} cores"; gap = bench.reference_gap(rounds)
     entry = {"cell": cell, "connections": CFG["cells"][cell]["n"], "date": date, "runId": run_id, "runner": runner, "cpus": sorted({cpu(r) for r in rounds}), "rounds": len(rounds), "noisyRounds": sum(bool(r["noise"]) for r in rounds),
              "reference": ref, "referenceGap": gap and [round(x, 4) for x in gap], "versions": {k: v["version"] for k, v in bench.PINS["libraries"].items()}, "configs": configs}
-    detail = {"runId": run_id, "rounds": [{"round": r["round"], "cpu": [cpu(r)], "noise": [{k: x[k] for k in ("code", "config", "value")} for x in r["noise"]], "ratios": {c: {k: round(v, 4) for k, v in m.items()} for c, m in q.items()},
-              "runs": [{"config": x["config"], "status": x["status"], "correct": x["correct"], "metrics": {k: x["metrics"][k] for k in METRICS}} for x in r["runs"]]} for r, q in zip(rounds, ratios)]}
+    detail = {"runId": run_id, "phases": phases, "rounds": [{"round": r["round"], "cpu": [cpu(r)], "noise": [{k: x[k] for k in ("code", "config", "value")} for x in r["noise"]], "ratios": {c: {k: round(v, 4) for k, v in m.items()} for c, m in q.items()},
+              "runs": [{"config": x["config"], "status": x["status"], "correct": x["correct"], "overloaded": bench.overloaded(x), "metrics": {k: x["metrics"][k] for k in METRICS}} for x in r["runs"]]} for r, q in zip(rounds, ratios)]}
     return entry, detail
 
 
