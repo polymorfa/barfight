@@ -77,7 +77,7 @@ class Page(unittest.TestCase):
 
     def test_overloaded_in_half_of_the_rounds_has_no_value_but_all_counts(self):
         rounds = everything(); overload(rounds[2], "zapo-bun"); z = self.sizes(rounds)[250]["Zapo 1.14.0", "Bun"]
-        self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (1, 2)); self.assertEqual(z["rel"], [200, 1, 2, 2, 0, 0, 3, 0])
+        self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (1, 2)); self.assertEqual(z["rel"], [200, 1, 2, 2, 0, 0, 3, 0, 0])
 
     def test_a_lost_message_is_shown(self):
         rounds = everything(); lose(rounds[2], "hypermeow"); self.assertEqual([r["rel"][1] for (n, _), r in self.sizes(rounds)[250].items() if n.startswith("HyperMeow")], [1])

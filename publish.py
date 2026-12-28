@@ -155,7 +155,7 @@ def shown(entry, detail):
                 if key in values and k in ref["value"] and far: values[key][1:] = [round(ref["value"][k] * f(far), 4) for f in (min, max)]
         n = m["counts"]
         rows.append({"lib": name(x["library"], entry["versions"][x["library"]]), "rt": RUNTIME[x["runtime"]], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"],
-                     "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "wrongPayload", "wrongHash", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")]})
+                     "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
     gap = (entry["referenceGap"] or [1])[0]
     return {"n": entry["connections"], "rounds": entry["rounds"], "noisy": entry["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": entry["cpus"], "rows": rows}
 

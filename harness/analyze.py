@@ -118,7 +118,7 @@ def messages(events):
 COUNTS = ("planned started notStarted accepted failed unfinished "                      # sends
           "expected received lost notSent notFinished "                                 # deliveries: one per message and receiver
           "receivedAfterRetry lostBeforeServer lostInServer lostAfterServer "           # parts of the ones above
-          "duplicated undecryptable outOfOrder outOfOrderAfterRetry wrongPayload wrongHash mediaMissing mediaUnfinished unexpectedReceiver sentAgainAfterReconnect").split()
+          "duplicated undecryptable outOfOrder outOfOrderAfterRetry wrongPayload wrongHash downloadFailed mediaMissing mediaUnfinished unexpectedReceiver sentAgainAfterReconnect").split()
 
 
 def judge(events, groups, log, quiet=True):
@@ -148,7 +148,7 @@ def judge(events, groups, log, quiet=True):
             if e[2] in "IVF":
                 m = log.media.get(key)
                 if not m: c["mediaMissing" if quiet else "mediaUnfinished"] += 1
-                elif not m[3]: c["wrongHash" if m[2] else "mediaMissing"] += 1
+                elif not m[3]: c["wrongHash" if m[2] else "downloadFailed"] += 1  # the message arrived, but the library could not fetch its file in three attempts
     c["wrongPayload"] += sum(i in sent for i, _ in log.wrong)
     c["undecryptable"] = sum(i in sent for i, _, _ in log.undecryptable)
     c["unexpectedReceiver"] = sum(i in sent and r not in receivers(sent[i], groups) for i, r, _ in log.received)
@@ -156,7 +156,7 @@ def judge(events, groups, log, quiet=True):
     c["outOfOrder"], c["outOfOrderAfterRetry"] = len(swaps), sum(x["retry"] for x in swaps)
     out = {k: c[k] for k in COUNTS}
     out["failedWhy"] = dict(why)
-    out["correct"] = out["received"] == out["expected"] and not any(out[k] for k in ("failed", "duplicated", "outOfOrder", "wrongPayload", "wrongHash", "mediaMissing", "mediaUnfinished", "unexpectedReceiver"))
+    out["correct"] = out["received"] == out["expected"] and not any(out[k] for k in ("failed", "duplicated", "outOfOrder", "wrongPayload", "wrongHash", "downloadFailed", "mediaMissing", "mediaUnfinished", "unexpectedReceiver"))
     out["disorder"] = swaps[:50]
     return out
 

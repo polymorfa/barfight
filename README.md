@@ -53,6 +53,7 @@ Every message is followed from its planned time to its arrival: planned, started
 - **Not sent**: the library gave an error. The reasons are counted.
 - **Not finished**: still on its way when the wait ended.
 - **After a retry**: the message arrived, but only after the receiver asked for it again or barback handed it out a second time.
+- **Downloads failed**: the message arrived, but the library could not fetch its image, video or document. The message is not counted as lost.
 - **Out of order**: a message arrived after a later one of the same sender in the same chat. Different chats and senders are not compared.
 
 After each phase the harness waits until the queue is empty, for at most 180 seconds. A phase is **overloaded** when that is not enough, when the queue of the phase before it was not empty, or when sends still start more than 1 second late in its last 5 seconds (median). For an overloaded phase no latency and no ratio is shown, because they would describe the queue. All counts of messages stay visible.

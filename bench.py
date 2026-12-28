@@ -27,7 +27,7 @@ METRICS = {  # key: (title, unit, digits)
     "dmP50": ("Direct p50", "ms", 2), "dmP99": ("Direct p99", "ms", 1), "groupP50": ("Group of 32 p50", "ms", 2),
     "firstP50": ("First to new group of 256, p50", "ms", 0), "cpuMixed": ("CPU per message, mixed", "ms", 2), "cpuDm": ("CPU per message, direct", "ms", 2),
     "cpuGroup": ("CPU per message, group", "ms", 3), "cpuFirst": ("CPU per message, first to new groups", "ms", 2), "peakMB": ("Peak memory", "MB", 0), "idleMB": ("Idle memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
-FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
+FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "downloadFailed", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
 PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32", "cpuFirst": "first-256"}
 
 
@@ -232,10 +232,10 @@ def report(a):
         if all(x["metrics"]["dmP99"] is None for r in rs for x in ref_runs(r)): text += [f"No p99 at this size: the direct phase has fewer than {CFG['p99MinSends']:,} messages, so the slowest 1 % would be chance.", ""]
         if quiet and len(quiet) < len(rs): text += ["The same, from the quiet rounds only:", "", *table(quiet, names), ""]
         text += ["**Messages**, all rounds together. A message counts once per receiver. These counts are complete, also for overloaded phases.", "",
-                 "| | Runs | Runs that broke off | Expected | Received | after a retry | Lost | Not sent: the library gave an error | Not finished | Doubled | Unreadable at first | Out of order | Wrong content |", "|---|" + "---|" * 12]
+                 "| | Runs | Runs that broke off | Expected | Received | after a retry | Lost | Not sent: the library gave an error | Not finished | Doubled | Unreadable at first | Out of order | Downloads failed | Wrong content |", "|---|" + "---|" * 13]
         for c in names:
             x = [r for q in rs for r in q["runs"] if r["config"] == c]; f = lambda *k: f"{sum(total(r, *k) for r in x):,}"; bad = [r["status"] for r in x if r["status"] != "ok"]
-            text.append(f"| {c} | {len(x)} | {', '.join(bad) or 0} | {f('expected')} | {f('received')} | {f('receivedAfterRetry')} | {f('lost')} | {f('notSent')} | {f('notFinished')} | {f('duplicated')} | {f('undecryptable')} | {f('outOfOrder')} | {f('wrongPayload', 'wrongHash', 'mediaMissing', 'mediaUnfinished', 'unexpectedReceiver')} |")
+            text.append(f"| {c} | {len(x)} | {', '.join(bad) or 0} | {f('expected')} | {f('received')} | {f('receivedAfterRetry')} | {f('lost')} | {f('notSent')} | {f('notFinished')} | {f('duplicated')} | {f('undecryptable')} | {f('outOfOrder')} | {f('downloadFailed', 'mediaMissing', 'mediaUnfinished')} | {f('wrongPayload', 'wrongHash', 'unexpectedReceiver')} |")
         for c in names:
             for name in PHASES:
                 x = [r["phases"][name] for q in rs for r in q["runs"] if r["config"] == c and name in r["phases"]]; why = {k: n for k in REASONS if (n := sum(p["failedWhy"].get(k, 0) for p in x))}; over = sum(p["overloaded"] for p in x)

@@ -16,7 +16,7 @@ class FakeClient:
     """Delivers everything in order, 1 ms per step. The sets name the messages with which something goes wrong."""
 
     def __init__(self, events, **faults):
-        self.lines, self.notes, f = [], [], {k: faults.get(k, {}) for k in ("lose", "drop_in_server", "never_reach", "fail", "hang", "skip", "double", "hold", "retry", "no_file")}
+        self.lines, self.notes, f = [], [], {k: faults.get(k, {}) for k in ("lose", "drop_in_server", "never_reach", "fail", "hang", "skip", "double", "hold", "retry", "no_file", "bad_file")}
         held = {}
         for i, e in analyze.messages(events).items():
             t = e[1]
@@ -34,7 +34,7 @@ class FakeClient:
                 about = e[5] if e[2] in "RQE" else 0
                 got = [f"R {r} {i} {t + 2:.2f} 1 {about} {analyze.KIND[e[2]]}"] * (2 if i in f["double"] else 1)
                 if i in f["retry"]: got = [f"U {r} {i} {t + 1.5:.2f}", *got]; self.notes.append(f"O {stanza(i)} s{r} {t + 1.8:.3f}")
-                if e[2] in "IVF" and i not in f["no_file"]: got.append(f"M {r} {i} {t + 3:.2f} 1 100 1")
+                if e[2] in "IVF" and i not in f["no_file"]: got.append(f"M {r} {i} {t + 3:.2f} 0 0 0" if i in f["bad_file"] else f"M {r} {i} {t + 3:.2f} 1 100 1")
                 if i in f["hold"]: held[f["hold"][i]] = got  # arrives right after the message named there
                 else: self.lines += got
             if i in held: self.lines += held.pop(i)
@@ -107,6 +107,7 @@ class Judge(unittest.TestCase):
 
     def test_file_that_never_came(self):
         i = pick("mixed", "I"); self.only(self.judge("mixed", no_file=i), mediaMissing=1); self.only(self.judge("mixed", quiet=False, no_file=i), mediaUnfinished=1)
+        self.only(self.judge("mixed", bad_file=i), downloadFailed=1)  # the message itself is not lost
 
     def test_sums_hold_for_any_mixture(self):
         rng = random.Random(1); kinds = ("lose", "drop_in_server", "never_reach", "hang", "skip", "double", "retry")

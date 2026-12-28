@@ -86,7 +86,7 @@ class Overload(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
             json.dump(r, open(f"{d}/x-0.json", "w")); bench.report(argparse.Namespace(dir=d, out=None))
         text = out.getvalue(); row = next(l for l in text.split("\n") if l.startswith("| zapo-node | 1 |"))
-        self.assertEqual(row, "| zapo-node | 1 | 0 | 9 | 5 | 0 | 1 | 2 | 1 | 0 | 0 | 1 | 0 |"); self.assertIn("| overloaded |", text); self.assertIn("no-space 2", text); self.assertIn("zapo-node was **overloaded** in the phase dm in 1 of 1", text)
+        self.assertEqual(row, "| zapo-node | 1 | 0 | 9 | 5 | 0 | 1 | 2 | 1 | 0 | 0 | 1 | 0 | 0 |"); self.assertIn("| overloaded |", text); self.assertIn("no-space 2", text); self.assertIn("zapo-node was **overloaded** in the phase dm in 1 of 1", text)
 
     def test_the_limits_are_the_same_for_all(self):
         self.assertEqual(W["overload"], {"drainLimitS": 180, "stallBeats": 15, "lateStartMs": 1000}); self.assertFalse([c for c in [*bench.CFG["configs"].values(), *bench.CFG["cells"].values()] if "overload" in c or "tmpMB" in c])
