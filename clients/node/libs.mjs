@@ -22,6 +22,37 @@ function makeLogger(h, more) {
 	return l
 }
 
+/**
+ * Only with --diagnose: puts zapo's refused repeats, missing keys and unreadable
+ * messages into a few fixed groups, by when things happened. Writes no ids.
+ */
+export function zapoDiagnosis(base, now = Date.now) {
+	const sent = new Map(), keys = new Set(), skipped = new Set(), who = new Map() // message -> time of confirmation, clients with uploaded keys, devices a sender left out, address -> client
+	const user = j => String(j ?? '').split('@')[0].split(':')[0]
+	const phone = j => !/:[1-9]/.test(String(j ?? '').split('@')[0])
+	const of = (i, bound = {}) => {
+		const see = (level, m, o = {}) => {
+			const x = { ...bound, ...o }
+			if (m === 'uploaded prekeys to server') keys.add(i)
+			else if (m === 'message publish attempt') { if (!sent.has(x.id)) sent.set(x.id, 0) }
+			else if (m === 'message publish acknowledged' || m === 'message publish acknowledged after retry') sent.set(x.id, now())
+			else if (m === 'retry request ignored: outbound message not found') {
+				const t = sent.get(x.originalMsgId)
+				return base.warn(m, { message: t === undefined ? 'case: never sent' : !t ? 'case: before the confirmation' : now() - t < 60000 ? 'case: within 60 s of the confirmation' : 'case: over 60 s after the confirmation' })
+			} else if (m === 'signal batch key fetch returned targets without bundle') {
+				for (const { jid } of x.sample ?? []) { skipped.add(user(jid)); const k = who.get(user(jid)); base.warn(m, { message: phone(jid) ? 'case: phone' : k === undefined ? 'case: unknown device' : keys.has(k) ? 'case: keys were uploaded' : 'case: keys were not uploaded yet' }) }
+				return
+			} else if (m === 'failed to decrypt incoming message') base.warn('decrypt', { message: [...who].some(([u, k]) => k === i && skipped.has(u)) ? 'case: device was left out before' : 'case: device was never left out' })
+			if (level === 'warn' || level === 'error') base[level](m, o)
+			else if (/retry|resend/i.test(m)) base.debug(m, o)
+		}
+		const l = { level: 'trace', child: b => of(i, { ...bound, ...b }) }
+		for (const level of ['trace', 'debug', 'info', 'warn', 'error']) l[level] = (m, o) => see(level, m, o)
+		return l
+	}
+	return { of, known: (i, ...jids) => { for (const j of jids) if (j) who.set(user(j), i) } }
+}
+
 /** The parts of a decrypted message the harness looks at, from the shared protobuf shape. */
 function read(id, message, out) {
 	const m = message.ephemeralMessage?.message ?? message.deviceSentMessage?.message ?? message
@@ -54,8 +85,9 @@ async function zapo(cfg, h, log, scan) {
 		mk = () => store
 	}
 	const root = Buffer.from(cfg.key, 'hex') // the test server signs with its own key
+	const diag = cfg.opts.includes('diagnose') ? zapoDiagnosis(log) : null
 	return i => new Promise((ok, bad) => {
-		const c = new m.WaClient({ store: mk(), sessionId: 's' + i, chatSocketUrls: [cfg.url], testHooks: { noiseRootCa: { publicKey: new Uint8Array(root), serial: 0 } } }, log)
+		const c = new m.WaClient({ store: mk(), sessionId: 's' + i, chatSocketUrls: [cfg.url], testHooks: { noiseRootCa: { publicKey: new Uint8Array(root), serial: 0 } } }, diag ? diag.of(i) : log)
 		let scanned, first = true, dead = false
 		const connect = () => { if (!dead) c.connect().catch(e => { if (first) bad(e); else { h.onLog('warn', 'reconnect', e?.message); setTimeout(connect, 500) } }) }
 		c.on('auth_qr', ({ qr }) => { if (scanned !== qr) { scanned = qr; scan(qr).catch(bad) } })
@@ -63,6 +95,7 @@ async function zapo(cfg, h, log, scan) {
 			if (e.status === 'open') {
 				c.presence.send('available').catch(e => h.onLog('warn', 'presence', e?.message))
 				h.onOpen(i)
+				diag?.known(i, c.getCredentials()?.meJid, c.getCredentials()?.meLid)
 				if (first) {
 					first = false
 					ok({ raw: c, pn: c.getCredentials()?.meJid, ...ops })

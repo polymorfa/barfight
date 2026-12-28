@@ -225,8 +225,8 @@ async fn perform(st: &State, client: &Client, e: &Item) -> Result<(), AnyError> 
     client.send(SendRequest::new(to, msg).with_options(SendOptions::default().with_message_id(MessageId::try_from(sid)?))).await?;
     Ok(())
 }
-/// The same words in all three clients.
-const NOT_CONNECTED: [&str; 6] = ["not connected", "websocket disconnected", "connection closed", "connection lost", "connection was closed", "connection was lost"];
+/// The same words in all three clients, and last the one whatsapp-rust uses for a send whose connection was replaced.
+const NOT_CONNECTED: [&str; 7] = ["not connected", "websocket disconnected", "connection closed", "connection lost", "connection was closed", "connection was lost", "the connection bound to this operation has retired"];
 async fn run_chat(st: Arc<State>, key: String, i: usize) {
     let s = &st.sessions[i];
     loop {
