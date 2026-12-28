@@ -30,7 +30,11 @@ METRICS = {  # key: (title, unit, digits)
     "firstP50": ("First to new group of 256, p50", "ms", 0), "cpuMixed": ("CPU per message, mixed", "ms", 2), "cpuDm": ("CPU per message, direct", "ms", 2),
     "cpuGroup": ("CPU per message, group", "ms", 3), "cpuFirst": ("CPU per message, first to new groups", "ms", 2), "peakMB": ("Peak memory", "MB", 0), "idleMB": ("Idle memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
 FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "downloadFailed", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
-LOG_LINES = ("stream errored out", "Invalid LID-PN mapping", "no name present, ignoring presence update request", "download failed", "send failed", "member change failed", "read receipt failed", "typing failed", "reconnect", "presence")  # lines a library may log; all others are only counted
+LOG_LINES = ("stream errored out", "Invalid LID-PN mapping", "no name present, ignoring presence update request", "Buffer timeout reached, auto-flushing", "Timeout in AwaitingInitialSync",
+             "Skipping deletion of non-existent", "failed to decrypt message", "MAC error detected", "Failed to encrypt for recipient", "Failed to send retry", "could not send message again", "error in handling message",
+             "received error in ack", "transaction failed", "Failed to check/upload pre-keys", "Failed to store LID", "failed to prune expired tctokens", "failed to run digest after login", "USync fetch yielded no results",
+             "failed to store user device lists", "failed to assert sessions", "failed to ack", "error in sending keep alive",
+             "download failed", "send failed", "member change failed", "read receipt failed", "typing failed", "reconnect", "presence")  # lines a library may log; all others are only counted
 PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32", "cpuFirst": "first-256"}
 
 
@@ -229,7 +233,7 @@ def memory_peak(container):
 
 def machine():
     f = {l.split(":")[0].strip(): l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if ":" in l}
-    part = {"0xd49": "Neoverse N2", "0xd0c": "Neoverse N1", "0xd40": "Neoverse V1", "0xd4f": "Neoverse V2"}.get(f.get("CPU part"), f"arm part {f.get('CPU part')}")
+    part = {"0xd49": "Neoverse N2", "0xd0c": "Neoverse N1", "0xd40": "Neoverse V1", "0xd4f": "Neoverse V2", "0xd84": "Neoverse V3"}.get(f.get("CPU part"), f"arm part {f.get('CPU part')}")
     mem = int(open("/proc/meminfo").readline().split()[1]) / 1048576
     return {"cpu": f.get("model name") or part, "cores": os.cpu_count(), "memoryGB": round(mem, 1), "arch": os.uname().machine, "kernel": os.uname().release}
 
