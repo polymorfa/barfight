@@ -1,5 +1,5 @@
 """python3 -m unittest discover tests"""
-import json, os, sys, unittest
+import base64, gzip, json, os, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/harness"]
@@ -42,6 +42,14 @@ class Choice(unittest.TestCase):
             names = bench.configs("conns-250", libs)
             for r in range(8):
                 o = bench.order(names, r); self.assertEqual(sorted(o), sorted(names + [bench.CFG["reference"]])); a, b = [i for i, x in enumerate(o) if x == bench.CFG["reference"]]; self.assertGreater(b - a, 1)
+
+
+class Diagnose(unittest.TestCase):
+    def test_only_known_texts_and_numbers(self):
+        rows = ["prime\t7\tG\t3\tg2\t5\t10.0\t11.0\t12.0\t13.0\t14.0\t1\t", "prime\t7\tG\t3\tg2\t6\t10.0\t11.0\t12.0\t13.0\t14.0\t1\t20.0", "prime\t8\tD\t3\td2\t2\t10.0\t11.0\t!other\t\t\t0\t"]
+        r = {"errors": [{"text": "error | send failed | the connection bound to this operation has retired", "n": 1}, {"text": "warn | secret words | more", "n": 3}, {"text": "warn | retry outbound store at capacity, evicting oldest | ", "n": 2}], "records": base64.b64encode(gzip.compress("\n".join(rows).encode())).decode()}
+        d = bench.diagnose(r); self.assertEqual(d["lines"], {"send failed | the connection bound to this operation has retired": 1, "other": 3, "retry outbound store at capacity, evicting oldest": 2})
+        self.assertEqual([(x["id"], x["receiver"], x["receivers"], x["times"], x["accepted"]) for x in d["missing"]], [(7, 5, 2, 1, 12.0), (8, 2, 1, 0, None)]); self.assertNotIn("secret", json.dumps(d)); self.assertEqual(bench.diagnose({}), {"lines": {}, "missing": []})
 
 
 class Schedule(unittest.TestCase):

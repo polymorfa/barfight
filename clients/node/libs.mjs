@@ -9,7 +9,7 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms))
 const MIME = { I: 'image/jpeg', V: 'video/mp4', F: 'application/pdf' }
 const TYPE = { I: 'image', V: 'video', F: 'document' }
 
-function makeLogger(h) {
+function makeLogger(h, more) {
 	// Baileys logs (object, text), zapo logs (text, object)
 	const note = (level, a, b) => {
 		const [o, m] = typeof a === 'string' ? [b, a] : [a, b]
@@ -17,6 +17,7 @@ function makeLogger(h) {
 		h.onLog(level, m ?? '', typeof d === 'string' ? d : (d?.message ?? o?.message ?? o?.reason ?? o?.trace?.split?.('\n')[0] ?? ''))
 	}
 	const l = { level: 'warn', trace() {}, debug() {}, info() {}, warn: (o, m) => note('warn', o, m), error: (o, m) => note('error', o, m), fatal: (o, m) => note('error', o, m) }
+	if (more) l.debug = (a, b) => { const m = typeof a === 'string' ? a : b; if (/retry|resend/i.test(m ?? '')) { const o = typeof a === 'string' ? b : a; h.onLog('debug', m, o?.reason ?? o?.message ?? '') } } // only with --diagnose
 	l.child = () => l
 	return l
 }
@@ -36,7 +37,7 @@ function read(id, message, out) {
 }
 
 export async function load(cfg, h) {
-	const log = makeLogger(h)
+	const log = makeLogger(h, cfg.opts.includes('diagnose'))
 	const scan = code => fetch(cfg.control, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'link', code }) }).then(r => { if (!r.ok) throw new Error('link ' + r.status) })
 	return cfg.kind === 'zapo' ? zapo(cfg, h, log, scan) : baileys(cfg, h, log, scan)
 }
@@ -73,6 +74,7 @@ async function zapo(cfg, h, log, scan) {
 		})
 		c.on('message', e => { if (!e.key.fromMe && e.message) read(e.key.id, e.message, x => h.onMessage(i, x, e)) })
 		c.on('message_unavailable', e => h.onUndecryptable(i, e.key?.id ?? e.stanzaId))
+		c.on('debug_unhandled_stanza', e => { if (e.reason?.startsWith('message.decrypt_failed')) h.onUndecryptable(i, e.stanzaId) }) // the only event for a message it could not decrypt
 		const key = (chat, ref, author, fromMe) => ({ remoteJid: chat, id: ref, fromMe, ...(chat.endsWith('@g.us') ? { participant: author } : {}) })
 		const ops = {
 			text: (chat, text, id) => c.message.send(chat, { type: 'text', text }, { id }),

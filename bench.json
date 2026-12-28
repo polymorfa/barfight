@@ -18,7 +18,7 @@
   "cpus": { "harness": "0", "client": "1-3" },
   "tmpMB": 2048,
   "noise": { "stealCores": 0.1, "otherCores": 0.3, "calibrationSpread": 1.1, "referenceCpu": 1.15, "referenceLatency": 1.3 },
-  "referenceTolerance": 1.05,
+  "single": { "minRoundsPerProcessor": 2, "tolerance": { "default": 1.15, "dmP99": 2 } },
   "p99MinSends": 1000,
   "defaultCell": "conns-250",
   "runTimeouts": "estimates: the time of a run on a local 4-core machine (2.5 to 5 minutes) plus the longest possible wait of 5 x 180 s; to be confirmed on a GitHub runner",

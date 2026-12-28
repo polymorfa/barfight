@@ -43,7 +43,7 @@ Before you ever turn Pages off, remove the custom domain or delete the repositor
 
 A run of all three sizes with 8 rounds has 24 jobs, at most 8 at the same time. If a few jobs fail, use "Re-run failed jobs" within 5 days: the finished rounds are kept, and the page follows when all are there. The time limits in `bench.json` are estimates from another machine. Check them against the first real run.
 
-The weekly run is switched off in `benchmark.yml` until the first complete page is online. Remove the two `#` there to switch it on.
+The weekly run starts on Sundays at 03:23 UTC. All runs share one concurrency group: a run waits until the one before it has ended. GitHub keeps only one waiting run and cancels it when another one is started, so don't start a third. GitHub also switches off the schedule of a public repository after 60 days without a commit; Actions → Benchmark → Enable workflow turns it on again.
 
 The history lives in `data/results.json` on the page itself, so no job needs write access to the repository. The job `page` reads that file, checks it, adds the new results and builds the site. A run of some libraries whose reference is out of line ends in this job with the word FLAGGED and the values on the summary page of the run. Nothing is published then. Run it again, or run all libraries. The job `deploy` publishes it; it is the only one with `pages: write` and `id-token: write`, and it runs only GitHub's action. An incomplete comparison, a value that [`publish.py`](../publish.py) doesn't know, or a published file that is missing or broken stops the job, and the page stays as it was. To recover the history after a loss, commit a saved copy as `site/saved-results.json` and start with "new page". Download a copy now and then.
 

@@ -1,4 +1,4 @@
-import copy, json, os, re, subprocess, sys, tempfile, unittest, unittest.mock
+import copy, json, os, re, statistics, subprocess, sys, tempfile, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/tests"]
@@ -121,7 +121,7 @@ class OneLibrary(unittest.TestCase):
         for r in rounds:
             for x in r["runs"]:
                 if x["config"] == REF: x["metrics"] = {k: v and v * (1 + 0.1 * r["round"]) for k, v in x["metrics"].items()}
-        old = page(rounds); self.add(old, factor=lambda c, at: 1.35); self.assertIsInstance(self.refused(self.add, old, factor=lambda c, at: 1.5), publish.Flagged)
+        old = page(rounds); self.add(old, factor=lambda c, at: 1.55); self.assertIsInstance(self.refused(self.add, old, factor=lambda c, at: 1.7), publish.Flagged)
 
     def test_one_size_with_a_bad_reference_is_enough(self):
         rounds = everything(libs=["hypermeow"])
@@ -172,6 +172,82 @@ class OneLibrary(unittest.TestCase):
         self.assertIn("only the rows of: zapo", publish.look(old, ["zapo"], r, 5)); self.refused(publish.look, old, ["zapo"], r, 8, say="Start with the same number"); self.refused(publish.look, None, ["zapo"], r, 8); self.refused(publish.look, old, None, r, 1)
         with self.other(server="a" * 12): text = publish.look(old, ["zapo"], r, 5)
         self.assertIn("the test server. All libraries have to run again", text); self.assertIn("complete results of 2026-12-28 until", text); self.assertIn("whatsmeow", text.split("Still missing")[1]); self.assertNotIn("zapo", text.split("Still missing")[1])
+
+
+class Processors(unittest.TestCase):
+    """The check of single libraries on real rounds: the first published run, on two kinds of processors."""
+    refused = Publish.refused
+
+    def setUp(self):
+        self.old = json.load(open(f"{ROOT}/tests/data/run-52361285099.json")); publish.PAGE(self.old, "page"); self.key = self.old["current"]; self.detail = self.old["runs"]["52361285099"]
+        self.others = [c for c in publish.need() if c != REF]
+
+    def again(self, config, choose):
+        """A run of one library made of published rounds. `choose` takes {processor: rounds} and gives eight rounds."""
+        detail = {}
+        for cell, rounds in self.detail.items():
+            detail[cell] = [{**r, "ratios": {c: v for c, v in r["ratios"].items() if c in (config, REF)}, "runs": [x for x in r["runs"] if x["config"] in (config, REF)]} for r in choose(publish.types(rounds))]
+            self.assertEqual(len(detail[cell]), 8)
+        now = publish.rows(self.old, self.key); entries = [{**copy.deepcopy(now[c]), "runId": 2} for c in (config, REF)]
+        return {"id": self.key, "entries": entries, "set": {**self.old["sets"][self.key], "runId": 2}, "detail": detail}
+
+    def without(self, config):
+        p = copy.deepcopy(self.old); p["history"] = [e for e in p["history"] if e["config"] != config]; return p
+
+    def merged(self, config, choose): return publish.rows(publish.merge(self.without(config), self.again(config, choose)), self.key)[config]
+
+    def test_rounds_of_one_processor_are_refused_for_every_library(self):
+        for one in ("Neoverse N2, 4 cores", "Neoverse V3, 4 cores"):
+            for c in self.others:
+                e = self.refused(self.merged, c, lambda t: (t[one] * 8)[:8], say="the processors of this run do not match"); self.assertNotIsInstance(e, publish.Flagged)
+
+    def test_they_would_have_moved_the_row(self):
+        for one, low, high in (("Neoverse N2, 4 cores", 0.2, 0.3), ("Neoverse V3, 4 cores", 0.5, 0.6)):
+            q = [r["ratios"]["whatsmeow"]["dmP50"] for r in publish.types(self.detail["conns-250"])[one]]; self.assertTrue(low < sorted(q)[len(q) // 2] < high)
+
+    def test_one_round_on_a_processor_is_not_enough(self):
+        self.refused(self.merged, "whatsmeow", lambda t: t["Neoverse V3, 4 cores"][:1] + (t["Neoverse N2, 4 cores"] * 2)[:7], say="1 on Neoverse V3, 4 cores, needed 2")
+
+    def test_an_unknown_processor_is_refused(self):
+        def other(t): r = copy.deepcopy(t["Neoverse N2, 4 cores"][0]); r["cpu"] = ["Neoverse V2, 4 cores"]; return (t["Neoverse V3, 4 cores"][:2] + t["Neoverse N2, 4 cores"] * 2)[:7] + [r]
+        self.refused(self.merged, "whatsmeow", other, say="which the published run never had")
+
+    def test_the_same_rounds_give_the_same_row(self):
+        for c in self.others:
+            a, b = publish.rows(self.old, self.key)[c]["sizes"], self.merged(c, lambda t: [r for x in t.values() for r in x])["sizes"]
+            for cell in a:
+                for k, v in b[cell]["ratio"].items():
+                    for x, y in zip(v, a[cell]["ratio"][k]): self.assertAlmostEqual(x, y, 3)
+                self.assertEqual(set(a[cell]["ratio"]) - set(b[cell]["ratio"]), {k for k in a[cell]["ratio"] if 2 * sum(k in r["ratios"].get(c, {}) for r in self.detail[cell]) <= 8})
+
+    def test_another_mix_is_weighted_back(self):
+        """Half of the rounds on each processor. Unweighted, the direct messages of whatsmeow would move far from the published value."""
+        half = lambda t: [r for x in t.values() for r in (x * 4)[:4]]; run = self.again("whatsmeow", half); plain = sorted(r["ratios"]["whatsmeow"]["dmP50"] for r in run["detail"]["conns-250"]); plain = (plain[3] + plain[4]) / 2
+        was, now = (x["sizes"]["conns-250"]["ratio"]["dmP50"][0] for x in (publish.rows(self.old, self.key)["whatsmeow"], self.merged("whatsmeow", half)))
+        self.assertLess(abs(now / was - 1), 0.1); self.assertGreater(plain / was, 1.3)
+
+    def test_a_reference_that_is_off_on_one_processor_only_is_flagged(self):
+        def slow(t):
+            t = copy.deepcopy(t)
+            for r in t["Neoverse V3, 4 cores"]:
+                for x in r["runs"]:
+                    if x["config"] == REF: x["metrics"]["cpuMixed"] *= 1.4  # still inside the range of both processors together
+            return [r for x in t.values() for r in x]
+        e = self.refused(self.merged, "whatsmeow", slow, say="on Neoverse V3"); self.assertIsInstance(e, publish.Flagged); self.assertNotIn("N2", str(e)); self.assertNotIn("Direct", str(e))
+
+    def test_a_published_run_with_one_round_on_a_processor_takes_no_single_library(self):
+        old = copy.deepcopy(self.old); rounds = old["runs"]["52361285099"]["conns-250"]; next(r for r in rounds if "V3" in r["cpu"][0])["cpu"] = ["Neoverse N2, 4 cores"]
+        with unittest.mock.patch.object(bench, "basis", lambda *a: old["sets"][self.key]["basis"]):
+            self.refused(publish.look, old, ["whatsmeow"], "ubuntu-24.04-arm", 8, say="only 1 round on Neoverse V3"); self.assertIn("2 rounds on Neoverse V3", publish.look(self.old, ["whatsmeow"], "ubuntu-24.04-arm", 8))
+
+    def test_building_the_page_again_changes_no_result(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = f"{ROOT}/tests/data/run-52361285099.json"; r = subprocess.run([sys.executable, "-B", f"{ROOT}/publish.py", "--rebuild", "--runner", "ubuntu-24.04-arm", "--previous", f, "--out", f"{d}/site"], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(json.load(open(f"{d}/site/data/results.json")), json.load(open(f))); self.assertEqual(subprocess.run([sys.executable, "-B", f"{ROOT}/publish.py", "--rebuild", "--runner", "ubuntu-24.04-arm", "--previous", f"{d}/none", "--out", f"{d}/x"], capture_output=True).returncode, 1); self.assertFalse(os.path.exists(f"{d}/x"))
+
+    def test_the_weighted_median(self):
+        for v in ([3, 1, 2], [4, 1, 3, 2], [5], [1, 9]): self.assertEqual(publish.middle([(x, 1) for x in v]), statistics.median(v))
+        self.assertEqual(publish.middle([(1, 3), (2, 1), (3, 1)]), 1)
 
 
 class Page(unittest.TestCase):

@@ -165,7 +165,7 @@ table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-s
 <div><dt>Relay</dt><dd>Our relay, barback, passes the messages between the accounts. It is written in Rust and optimized to add as little time as possible.</dd></div><div><dt>Margin of error</dt><dd>Allow about {p}% either way. Group messages and the slowest 1% change more from round to round; the thin lines in the charts show how much. Your results may vary with your hardware, network and traffic. The slowest 1% is not shown for 50 accounts, because there are too few messages.</dd></div>
 <div><dt>Settings</dt><dd>Defaults wherever possible. All libraries keep their keys in memory, and all versions are pinned.</dd></div>
 <div><dt>Correctness</dt><dd>One script checks every library’s log for lost, doubled, unreadable and out-of-order messages, and checks the content of every file.</dd></div>
-<div><dt>Updates</dt><dd>A library can be measured again on its own, on the same kind of machine and with the same number of rounds. Baileys 7.3.0 on Node runs next to it, and the new result counts only if Baileys performs as it did before. If the test itself changes, all libraries run again.</dd></div>
+<div><dt>Updates</dt><dd>A library can be measured again on its own, on the same kind of machine and with the same number of rounds. Baileys 7.3.0 on Node runs next to it in every round. The new result counts only if it got the same types of processor as the published results, at least two rounds on each, and if Baileys performed as before on each. If the test itself changes, all libraries run again.</dd></div>
 <div><dt>Overloaded</dt><dd>After each part we wait up to three minutes until everything has arrived. If that is not enough, or if messages still start more than a second late at the end of a part, the library was overloaded. Then the page shows no speed for that part, but still counts every message. These limits are the same for every library and were set after a trial run.</dd></div>
 <div><dt>Processor</dt><dd>The relay and the measuring program share one core. The library gets the other three. Go and Rust can use all three, while Node and Bun run a library’s code on one thread, so compare CPU per message too.</dd></div></dl>
 <p class="soft wide">The test server is not WhatsApp: there is no internet delay, no rate limit and no old chat history.</p></section>
@@ -199,10 +199,12 @@ const label=l=>["Go","Rust"].includes(l.rt)?l.lib:l.lib+" "+l.rt;
 const has=(l,k)=>l[k]!=null;let A=0,B=4;
 // why a library has no value: the part was overloaded in half of the rounds or more, or nothing was measured
 const none=(l,k)=>T(l.over[k]?"overloaded":l.stopped?"stopped early":"no value");
+// no library has a value where the reference was overloaded: there is nothing to compare with
+const refOver=k=>{const r=L.find(l=>label(l)==D.ref);return r&&!has(r,k)&&r.over[k]},WHY="No values here: {w}, the reference for all comparisons, was overloaded in this part.",why=()=>T(WHY,{w:D.ref});
 function tape(){const a=L[A],b=L[B];for(const[s,i]of[["a",A],["b",B]]){$(s).value=i}const colB=a.lib==b.lib?`color-mix(in srgb,${col(b)} 50%,var(--rest))`:col(b);document.querySelector(".corner.a").style.setProperty("--c",col(a));document.querySelector(".corner.b").style.setProperty("--c",colB);let wa=0,wb=0;
 const side=(l,k,u,mx,c,win)=>`<div class="side ${win?"win":""}" style="--c:${c}"><span>${label(l)}</span><div class="run">${has(l,k)?`<i style="width:${l[k]/mx*100}%"></i><em>${f(l[k],k)} ${u}</em>`:`<b class="over">${none(l,k)}</b>`}</div></div>`;let known=0;
 $("rounds").innerHTML=M.map(([k,n,,u,c])=>{const x=a[k],y=b[k],both=x!=null&&y!=null,mx=Math.max(x??0,y??0),eq=both&&same(x,y);if(both){known++;if(!eq)x<y?wa++:wb++}
-return`<li><div class="what"><b>${T(n,{n:N})}</b><small>${T(c,{n:N})}</small><span>${!both?T("No comparison"):eq?T("About equal"):verdict(k,x<y?a:b,x<y?b:a)}</span></div><div class="duel">${side(a,k,u,mx,col(a),both&&(eq||x<y))}${side(b,k,u,mx,colB,both&&(eq||y<x))}</div></li>`}).join("");
+return`<li><div class="what"><b>${T(n,{n:N})}</b><small>${T(c,{n:N})}</small><span>${!both?refOver(k)?why():T("No comparison"):eq?T("About equal"):verdict(k,x<y?a:b,x<y?b:a)}</span></div><div class="duel">${side(a,k,u,mx,col(a),both&&(eq||x<y))}${side(b,k,u,mx,colB,both&&(eq||y<x))}</div></li>`}).join("");
 $("sc").textContent=T("{n} WhatsApp accounts at once.",{n:N});$("sd").textContent=T("One program runs them all, and they keep writing to each other.");
 const t=n=>T("Better in {n} of {m}",{n,m:known});$("as").textContent=t(wa);$("bs").textContent=t(wb)}
 // when the results were last updated, in the reader's own time zone
@@ -238,6 +240,7 @@ $("ctl").onchange=e=>{sub[tab]=e.target.value;show()};
 function show(){lastW=$("plot").clientWidth;const[name,c]=TABS[tab],k=c?at(tab):null;
 $("vt").textContent=k?T(Q[k][0],{n:N}):T(name);$("vd").textContent=k?T(Q[k][1],{n:N})+", "+Q[k][2]:"";
 $("vf").textContent=T("Measured with {n} accounts at once.",{n:N})+" "+T(k?"Shorter bars are better. The thin line runs from the lowest to the highest of {r} rounds.":"Median of {r} rounds. Choose a column to sort by it. The lowest value is marked.");
+const gone=k?[]:COLS().filter(refOver);if(k&&refOver(k))$("vf").textContent=T("Measured with {n} accounts at once.",{n:N})+" "+why();else if(gone.length)$("vf").textContent+=" "+T("No values for {t}: {w}, the reference for all comparisons, was overloaded in that part.",{t:gone.map(x=>T(Q[x][0],{n:N}).toLowerCase()).join("; "),w:D.ref});
 if(!vis().length)$("plot").textContent=T("Choose at least one library.");else k?bars(k):table()}
 function fillEx(){$("tabs").innerHTML=TABS.map(([n],i)=>`<button type="button" role="tab" aria-controls="view" aria-selected="${i==tab}" tabindex="${i==tab?0:-1}">${T(n)}</button>`).join("");
 const go=(i,fo)=>{tab=i;[...$("tabs").children].forEach((b,j)=>{b.setAttribute("aria-selected",j==i);b.tabIndex=j==i?0:-1});if(fo)$("tabs").children[i].focus();const b=$("tabs").children[i];$("tabs").scrollTo({left:b.offsetLeft-$("tabs").offsetLeft-40,behavior:"smooth"});controls();show()};

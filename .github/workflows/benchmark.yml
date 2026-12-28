@@ -10,9 +10,9 @@ on:
         options: [ubuntu-24.04-arm]
         default: ubuntu-24.04-arm
       cell:
-        description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page
+        description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page. "page" measures nothing and builds the page again
         type: choice
-        options: [all, small, conns-50, conns-250, conns-500]
+        options: [all, small, conns-50, conns-250, conns-500, page]
         default: all
       libraries:
         description: all, or names from versions.json with commas, such as "zapo" or "zapo@1.14.0, hypermeow". The reference always runs too
@@ -26,9 +26,13 @@ on:
         description: Start a new results page (only for the first one, or after the published results were lost)
         type: boolean
         default: false
-  # The weekly run is off until the first complete results page is online. Then remove the two #.
-  # schedule:
-  #   - cron: '23 3 * * 0'
+      diagnose:
+        description: Name the reasons for lost and failed messages. Such a run never updates the results page
+        type: boolean
+        default: false
+  # Every Sunday: all libraries, 50, 250 and 500 connections, 8 rounds. It never runs beside another run (see concurrency).
+  schedule:
+    - cron: '23 3 * * 0'
 
 permissions:
   contents: read
@@ -75,7 +79,7 @@ jobs:
   # Compiles the clients once. This job has no secret.
   clients:
     needs: plan
-    if: contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
+    if: needs.plan.outputs.cell != 'page' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
     runs-on: ${{ needs.plan.outputs.runner }}
     timeout-minutes: 45
     outputs:
@@ -131,7 +135,8 @@ jobs:
           ROUND: ${{ matrix.round }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
           LIBRARIES: ${{ needs.plan.outputs.libraries }}
-        run: python3 bench.py round --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --cell "$CELL" --round "$ROUND" --out out
+          DIAGNOSE: ${{ inputs.diagnose && '--diagnose' || '' }}
+        run: python3 bench.py round $DIAGNOSE --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --cell "$CELL" --round "$ROUND" --out out
       - name: Remove the test server
         if: always()
         run: docker rmi -f "$(docker image inspect -f '{{.Id}}' test-server)" >/dev/null 2>&1 || true
@@ -168,18 +173,24 @@ jobs:
   # Adds a complete run of all sizes to the results page, once. Reads only; anything missing, unknown or out of line stops it, and the page stays as it is.
   page:
     needs: [plan, round]
-    if: github.ref == 'refs/heads/main' && needs.plan.outputs.cell == 'all' && needs.round.result == 'success'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.round.result == 'success' || needs.plan.outputs.cell == 'page') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: needs.plan.outputs.cell == 'page'
+        env:
+          RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
+        run: python3 publish.py --rebuild --runner "$RUNNER_LABEL" --out _site
+      - if: needs.plan.outputs.cell == 'all'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: round-*
           path: rounds
-      - env:
+      - if: needs.plan.outputs.cell == 'all'
+        env:
           EXPECTED: ${{ needs.plan.outputs.jobs }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
           LIBRARIES: ${{ needs.plan.outputs.libraries }}
@@ -193,7 +204,7 @@ jobs:
   # The only job that may write anything, and it runs nothing but GitHub's own action.
   deploy:
     needs: page
-    if: github.ref == 'refs/heads/main' && needs.page.result == 'success'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.page.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

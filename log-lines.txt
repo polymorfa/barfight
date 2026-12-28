@@ -1,0 +1,3964 @@
+Backend does not support durable WASA active-root persistence; keeping cache-onl
+Channel reactions require the original server ID (server_id). Wait for the ACK o
+Connection dropped without being read; nothing will be decoded from it. Drive it
+End-of-drain commit failed; staying in drain mode until a durable flush complete
+FATAL: Failed to re-decode self-signed identity for event, pairing cannot comple
+Illegal no-jid profile update. Please specify either your ID or the ID of the ch
+Poll add-option requires the poll message key and an option name up to 255 chara
+STORE_MAX_PAGE_SIZE} messages at one timestamp: the store cannot read past it, s
+Status reaction requires the status participant in key.participant or statusJidL
+Status-session props unavailable; leaving incoming sessions untouched and reques
+Timed out committing the inbound drain batch during teardown; leaving entries fo
+Unexpected xfb_whatsapp_catalog_delete_product response, deleted_count is missin
+auth client: server requested passkey prologue but no signPasskeyAssertion confi
+buttonsMessage is not supported: send an interactiveMessage with native flow but
+catalog product response is missing xwa_product_catalog_get_product.product_cata
+catalog response is missing xwa_product_catalog_get_product_catalog.product_cata
+cleanup_connection_state: dropping unflushed Signal state along with late uncomm
+cleanup_connection_state: self_weak upgrade failed; dropping uncommitted drain e
+cleanup_connection_state: signal cache flush failed, keeping cache to avoid drop
+collection response is missing xwa_product_catalog_get_single_collection.collect
+companion_finish went unanswered; leaving the pair-success timer to write the co
+companion_platform_display OS is not a recognized OS; coerced to "Linux" for pai
+companion_reg_refresh carries neither companion_reg_refresh nor pair-device-rota
+complete_offline_sync: self_weak upgrade failed; dropping the drain tail and swi
+connect: dropping unflushed Signal state along with late uncommitted drain entri
+finish_offline_sync: tail commit not durable; dropping buffered offline receipts
+group sender-key distribution session sync failed, continuing with available ses
+native flow buttons break WhatsApp grouping rules; recipients may not see this m
+no companionHost.persistence: a restart during this transition cannot be resumed
+no pending companion; a companion must request a pairing code for this account f
+patchMessageBeforeSending returned no message for the device that asked for a re
+path} must be a proxy transport instance (dispatcher with dispatch(...) or agent
+post-quantum noise is enforced but ML-KEM-512 is unavailable in this runtime (ne
+product list response is missing xwa_product_catalog_get_product_list.product_li
+publishSignalMessage currently supports only direct chats; use sender-key flow f
+shadow client does not process group (sender-key) traffic; the relay covers dire
+the credentials lost the account type; a hosted device is tracked, so it is host
+the reconnect option only applies to sockets created with autoConnect: false; ig
+user_jid} has companion devices but no signedKeyIndexBytes; keeping only the pri
+wa rejected the connect with client_too_old: the zapo default WA version is outd
+} uncommitted inbound messages on forced drain exit; the server will redeliver t
+}. This typically means the sender re-installed WhatsApp or changed their device
+Channel deletes require the original server ID (server_id). Wait for the ACK or
+Scheduled message reveal notification missing rkid or invalid reveal key length
+Timed out settling the inbound drain during teardown; dropping the dirty Signal
+a wrapped text-only cta_copy message is hidden on consumer Android in 1:1 chats
+buttonsMessage is no longer sent; use replyButtons or interactive (native flow)
+cleanup_connection_state: dropping unflushed Signal state for uncommitted drain
+pollVote.selectedOptions must be an array; pass an empty one to remove the vote
+post-quantum noise requires ML-KEM-512, unavailable in this runtime (needs Node
+An interactive header can carry only one of image, video, document or location
+Got 429 stream error (rate limited). Will auto-reconnect with extended backoff
+shutdown_signal: no stop signal could be installed; graceful shutdown disabled
+} stale client lifecycle callback(s) under queue pressure or terminal shutdown
+} uncommitted inbound messages to the batch after a failed or cancelled commit
+GetQRChannel can only be called when there's no user ID in the client's Store
+no active app-state sync key to share; the primary session is not initialized
+Companion prekey message with an unverifiable ADV identity; requesting retry
+Not restoring a peer snapshot without a snapshot-compatible app-state policy
+app-state refusing to share malformed sync keys: keyId byte length must be 6
+createStore: when backends is set, every persistence domain must be assigned
+Failed to parse chat state update: unexpected number of children in element
+New history sync notifications appeared after loop stopped, restarting loop
+Timeout in AwaitingInitialSync, forcing state to Online and flushing buffer
+newsletter uploadMedia requires mediaTransfer and getMediaConn dependencies
+shadow client cannot open a socket; outbound traffic goes through the relay
+Unexpected non-hosted device JID with device 99. This ID seems invalid. ID
+device registry kept changing while an authoritative refresh was in flight
+newsletter media send requires mediaTransfer and getMediaConn dependencies
+shareGroupHistory is disabled for this account (group_history_send is off)
+shareGroupHistory recipients are not members of the group (addressing mode
+Business access token response is missing access_token or business_person
+Inbound queue overloaded; draining before reconnect (chat bytes available
+Invalid username key, expected 4 digits or 6 uppercase letters and digits
+Own device-list query failed; requesting app-state keys from primary only
+PortableCache::invalidate_all: could not acquire write lock after retries
+invalid username key: expected 4 digits or 6 uppercase letters and digits
+registration profile, keys or environment differs from the stored binding
+A channel operation is already awaiting acknowledgement for this message
+Cannot proceed: socket is not authenticated yet (creds.me.id is missing)
+app state sync key id shared again with different key data, keeping both
+blocklist fetch superseded by an account, connection or blocklist change
+group history bundle no longer fits current count and time-window limits
+invalid custom code: must be 8 characters from Crockford Base32 alphabet
+}] failed to read pending inbound buffer; suppressing ack for redelivery
+Failed to create sender key distribution message to include in retry of
+Invalid QR code format: expected at least 4 comma-separated fields, got
+ack id collided with a pending streaming IQ waiter; dropping the waiter
+clear stored state aborted: write-behind did not fully drain (remaining
+mobile session requires a 4-part numeric version (e.g. 2.26.27.70), got
+sticker pack send requires coverThumbnail for non-newsletter recipients
+the consent answer is for an earlier prompt or another registration run
+Mobile-bound devices require an explicitly configured mobile handshake
+Retained live write is still unavailable; leaving ciphertext untouched
+connecting the business platform needs a registered session (no meJid)
+direct fanout dropping primary recipient device without signal session
+membership_requests_action requires at least one approve or reject jid
+noisePq on a companion: the web client does not use post-quantum noise
+sticker pack preview upload returned no directPath, sending without it
+the sticker pack cover must be a PNG unless sharp or jimp is installed
+Ignoring link_code_companion_reg notification with unrecognized stage
+LTHash verification failed on snapshot, continuing with partial state
+Sender-key deletion stays pending after committing the outgoing chain
+Skipping label_message mutation: missing or empty message id in index
+no app state keys found, creating app state keys is not yet supported
+received forced login stream error; reconnecting, keeping credentials
+} consecutive frames failed AEAD decryption; recycling the connection
+Invalid QR code format: all comma-separated fields must be non-empty
+Skipping registry discovery migration after ownership lookup failure
+business product sale price must be an integer amount in thousandths
+chat references cannot address newsletters; use NewsletterMessageRef
+client dropping while inbound drain is active; skipping Signal flush
+event.reminderOffsetSec must be a whole number of seconds, 0 or more
+mobile session belongs to another environment or trust configuration
+registration verification omitted a valid canonical account identity
+remote Signal store returned a device signature that does not verify
+signal store operation is not supported by the WhatsApp device store
+the companion did not complete the code exchange before its deadline
+the host did not complete the approval challenge before its deadline
+unexpected length of link_code_pairing_wrapped_primary_ephemeral_pub
+user_jid} has no signedKeyIndexBytes and no primary device, skipping
+0} consecutive frames failed AEAD decryption; read counter desynced
+Cannot derive chat id: broadcast message key is missing participant
+Rejected native companion pairing with malformed device identifiers
+This chat already has as many scheduled messages as WhatsApp allows
+business native-flow quick replies cannot be mixed with CTA buttons
+coex pairing string must have at least 6 comma-separated parts, got
+collections response is missing xwa_product_catalog_get_collections
+could not fetch every session, sending to the devices that have one
+group history retransmission account does not match original sender
+group-bound offer requires self and at least one remote participant
+history retransmission requester is outside the authorized audience
+history sharing is disabled by both account and group AB properties
+noise sender disabled after a transport failure; reconnect to rekey
+post-quantum noise unavailable on this runtime, using classic noise
+security codes require at least one public identity key per account
+snapshot LT-hash verification failed, continuing with partial state
+business access token response contains an invalid business person
+catalog owner authentication requires account recovery in WhatsApp
+dirty resync work could not be retained before the client finished
+guest: device is missing noise, identity or signed prekey material
+index} is not a WebP image; install sharp to convert other formats
+primary_hello ref does not match the outstanding request; ignoring
+received passkey continuation notification without a linking cache
+visitor catalog reads require a WhatsApp catalog application token
+A header can carry only one of image, video, document or location
+Failed to send IQ response to waiter. Receiver was likely dropped
+Got 503 stream error, assuming automatic reconnect will handle it
+Set exactly one of interactive.nativeFlow or interactive.carousel
+collection_name} has empty ltHash and a non-genesis first patch v
+connection or processing permit changed during Signal maintenance
+device registry kept changing while a group refresh was in flight
+group history retransmission payload does not match recorded kind
+incoming app-state key request ignored: sender is not own account
+incoming app-state key request received but no sendKeyShare wired
+message}; further occurrences for this client are logged at DEBUG
+newsletter deletion response is missing xwa2_newsletter_delete_v2
+refresh_code ref does not match the outstanding request; ignoring
+spawned task did not produce a result (panic or runtime shutdown)
+timed out waiting for group routing during history retransmission
+transaction context is sealed; ignoring detached write (M5 guard)
+0} is not a known collection, so its conflict cannot be resolved
+Business access token recovery is required on the primary device
+Each poll vote option must be an option name or its 32 byte hash
+Encrypted payload too short: need at least 16 bytes for tag, got
+Missing or invalid primary wrapped ephemeral pub in notification
+Stickers with sound cannot be sent to channels, statuses or bots
+authoritative primary app-state cannot restore a server snapshot
+business access token recovery is required on the primary device
+cannot generate an identity verification code for the local user
+contextual contract returned a rejection outside an error stanza
+group share history mode notification missing or invalid payload
+link preview thumbnail dropped: truncated without content-length
+newsletter sendMessage requires sendNewsletterMessage dependency
+noise resume handshake failed, next attempt may fallback to full
+picture data cannot be empty; use remove_profile_picture instead
+process auth challenge answer has no companion_pairing_info list
+publication of this prepared schedule has already been attempted
+received server_sync notification without app-state sync runtime
+remainder() called with unread conversations still in the stream
+retry outbound record skipped: publish returned empty message id
+scheduled message reveal notification missing rkid or a valid rk
+signed prekey signature does not verify against the identity key
+A sent-frame observer panicked; the send pipeline is unaffected
+ADV recovery cannot replace our paired primary through an alias
+BackgroundQueue flushTimeoutMs must be a positive finite number
+Handler queue is full, message ordering is no longer guaranteed
+Server returned different participant list hash when sending to
+business product currency must be a three-letter uppercase code
+business product price must be an integer amount in thousandths
+can't encrypt message for device: no signal session established
+companion-host requires a registered primary session (no meJid)
+connect failed with routing info, retrying without routing info
+direct fanout dropping secondary devices without signal session
+disappearing_mode notification missing or invalid 't' attribute
+dropping spoofed self-only protocolMessage from non-self origin
+eventResponse.extraGuestCount must be a whole number, 0 or more
+failed to import app-state sync key share from protocol message
+frame handler queue is full, resuming socket to preserve bounds
+full history request dropped: no request metadata or request id
+incoming app-state key request protocol message without payload
+message sent but sender-key delivery markers could not be saved
+opName} argo response has no known wire type; register one with
+participant retry destination must be a group or broadcast list
+pollVote and eventResponse can only be sent through sendMessage
+prekey upload acknowledgement does not match the prepared batch
+shareGroupHistory cannot share history with this account itself
+shortcake: get-passkey-request-options response missing options
+tagged WireEnum tuple variants require #[wire(content = "...")]
+the primary connection that received the invitation has retired
+}] Decryption failed even after clearing untrusted identity for
+Ignoring passkey continuation notification from non-server JID
+The unrequested snapshot recovery drainer ended early; dropped
+account AB properties have not been applied in this connection
+action_type} stanza has no routable id; leaving it uncommitted
+business merchant compliance response is missing merchant_info
+cannot seed setting_pushName: primary has no pushName or meJid
+contextual IQ contracts require execute, not execute_streaming
+group invite device orientation must be quarter turns in 0..=3
+group offer requires self and at least two remote participants
+retry authorization failed while syncing requester device list
+retry request forcing session refresh due to repeated base key
+retry request rejected: offline retry missing existing session
+retry request rejected: offline retry registration id mismatch
+scheduled photo and video sending is disabled for this account
+shortcake: PrimaryEphemeralIdentity.publicKey must be 32 bytes
+the account that prepared this schedule is no longer logged in
+}] invalid pending journal; preserving row and suppressing ACK
+Cannot send a LID-addressed DM before the device LID is known
+Edits, deletes, associations and statuses cannot be scheduled
+Exceeded max primary_hello attempts for this code; abandoning
+Failed to un-mark sender key devices after a rejected send to
+Messages can only be scheduled in individual chats and groups
+Session-establishment task did not deliver a result; skipping
+Skipping call_log mutation: missing call creator JID in index
+Stored app-state key fingerprint is invalid; returning orphan
+Unable to verify the label projection after an accepted patch
+app-state sync key request skipped: no peer devices available
+business product image upload response is missing a valid URL
+device registry repeatedly refilled during ADV cache eviction
+incoming app-state key share protocol message without payload
+invalid stored Signal address during hosted identity recovery
+message-secret queue dropped mid-backpressure; force-buffered
+newsletter fetchInsights requires at least one metric request
+newsletter thumbnail-link upload response missing direct_path
+phone number must not start with 0 (use international format)
+placeholder resend: in-flight set saturated, dropping enqueue
+regular_high replay did not complete; WASA root still missing
+remote store returned a prepared upload key for a fresh retry
+requestMediaReupload event is missing key.remoteJid or key.id
+restoring checked-out session after pairwise retry pre-flight
+security codes require a numeric phone-number or LID user JID
+signal pqxdh message requires a pre-key store with pq support
+that business message link does not exist or has been revoked
+the pair-code flow was cancelled while it was being requested
+thumbnail must be uploaded with the same media_key as the zip
+Edge routing info provided but not used (possibly too large)
+Failed to load tctoken while persisting sender timestamp for
+Failed to load the Kyber last-resort key for a retry receipt
+Failed to upload Kyber prekeys after prekey_low notification
+Snapshot requested but 'debug-snapshots' feature is disabled
+cancel_membership_requests requires at least one participant
+companion qr must have at least 5 comma-separated parts, got
+connect failure, assuming automatic reconnect will handle it
+counter exhausted: nonce would be reused after 2^32 messages
+data-exchange flow messages cannot include an action payload
+device registry migration cache confirmation read failed for
+dropping a hosted transition cut before its identity rotated
+error 463: account restricted or missing tctoken for contact
+failed to decrypt scheduled message with an early reveal key
+failed to mark sender key as stale for group retry requester
+failed to parse injected message for Signal-disabled handoff
+failed to request placeholder resend for unavailable message
+failed to resolve outbound requester status from retry store
+group history device resolution omitted a requested identity
+history notice retransmission requires current group members
+invalid stored Signal device during hosted identity recovery
+only bundles received from others in a group can be imported
+remote Signal store signed different device identity details
+requestMediaReupload is not supported on newsletter messages
+scheduled time is outside the supported Unix timestamp range
+signal identity mismatch on fetched batch bundle vs expected
+the refreshed media route names no hosts after CDN rejection
+you don't have the permission to get the group's invite link
+Failed to encode the PQ last-resort key for a retry receipt
+Failed to persist LID companion retirement during migration
+Ignoring a pairwise stanza with mixed Signal session scopes
+Owned ordinary device sync failed after caller cancellation
+Skipping discovery migration after ownership lookup failure
+Static media URL is outside the permitted HTTPS CDN origins
+business collection product list must contain between 1 and
+business commerce settings response is missing cart_enabled
+community.fetchSubgroupSuggestions requires a mex transport
+group direct fanout dropping devices without signal session
+history notification does not belong to this Client account
+international phone number required (must not start with 0)
+no passkey registered for this account on the authenticator
+noise pq resume handshake missing server extendedCiphertext
+persisted session role does not match the configured client
+plugin event endpoint selector count exceeds the maximum of
+primary identity changed during hosted ADV verification for
+publishBroadcastListMessage requires at least one recipient
+registration response does not establish a known transition
+scheduledTimestamp must be a Date or a time in unix seconds
+shadow client does not support version-3 message encryption
+signal pqxdh session requires a kyber pre-key in the bundle
+the code request is unavailable, expired or already claimed
+webp.length} bytes; WhatsApp takes at most 1 MB per sticker
+}] Dropping app_state_sync_key_request from non-self sender
+}] Dropping lid_migration_mapping_sync from non-self sender
+A message with this ID is already awaiting acknowledgement
+Failed to check canonical device registry during migration
+Failed to enumerate LID companion orphans during migration
+Failed to persist PN companion retirement during migration
+Failed to read the PQ primary session for stale retirement
+Owned ADV bootstrap batch failed after caller cancellation
+Scheduled message post notification missing rkid or status
+business product delete must contain between 1 and 100 IDs
+device registry cache eviction after failed set failed for
+failed to unmarshal notification (invalid encryption key?)
+group AB properties are not a complete, versioned response
+group epoch ciphertext target does not match stanza target
+group history notice failed after the bundle was delivered
+incoming newsletter message missing required attrs for ack
+newsletter deletion response did not confirm DELETED state
+noise pq handshake failed, next attempt uses classic noise
+pairwise retry encryption target must be a user device JID
+privacy_token notification contained unexpected token type
+registration checkpoint belongs to different identity keys
+registration operation is not allowed in the current stage
+scheduled message post notification missing rkid or status
+sending to non-status broadcast lists is not yet supported
+setChatMute requires muteEndTimestampMs when muted is true
+shortcake: PrimaryEphemeralIdentity.nonce must be 32 bytes
+timed out waiting for an authenticated recovery connection
+timestamp is required to handle device remove notification
+value blob too short (need at least 48 bytes for IV + MAC)
+}] Dropping history_sync_notification from non-self sender
+}] secret_encrypted_message alternate secret lookup failed
+Channel edits and deletes require the original message ID
+Could not set contextInfo.expiration on this message type
+Didn't get number of OTKs left in encryption notification
+Failed to delete PN-keyed device row during LID migration
+Failed to enumerate PN companion orphans during migration
+Failed to load the PQ last-resort key for a retry receipt
+Failed to read the PQ migration state for a retry receipt
+Pending device sync finished after its connection retired
+Primary startup cannot initialize authoritative app-state
+Skipping hosted user after orphan cleanup recovery failed
+Transport ACK byte budget exhausted; recycling connection
+USync key-index-list contains non-binary signed key bytes
+an instance clock requires the instance-clock SDK feature
+business access token response is missing business_person
+business commerce settings response returned cart_enabled
+business native-flow message must contain 1 to 10 buttons
+business product delete response is missing deleted_count
+companion_reg_refresh without an expected child, ignoring
+conditional reveal message is missing encIv or encPayload
+conflicting hosted identities in one device-list response
+connection changed while preparing history retransmission
+ctx.core.end - ctx.core.pos} trailing byte(s) in the core
+digestKey: no record found for current user, re-uploading
+event creation message not found, cannot decrypt response
+failed to marshal sender key distribution message to send
+full history request ignored: sender is not an own device
+graph doc id must be a positive integer written as digits
+group history receivers missing from the participant list
+group message publish acknowledged with mismatch metadata
+group refresh aborted: connection scope no longer current
+invalid message history: missing oldest message timestamp
+invalid recentMessageCache.maxMessages, using the default
+mobile session clock returned an invalid calendar reading
+newsletter subscribeLiveUpdates requires queryWithContext
+newsletter subscribeLiveUpdates returned invalid duration
+node content must be an array of nodes or a base64 string
+parent message original sender must be a non-empty string
+passkey linking cache does not have an encryption key yet
+plugin_id}` is not registered as a custom-event publisher
+pq prekey upload outcome unknown, keeping the stored keys
+received code pair notification without a pending pairing
+requestPlaceholderResend called with undefined message id
+scheduled messages are not available for a hosted account
+signal session ensure completed without persisted session
+skipping deletion of non-existent record (in transaction)
+the connection bound to the app-state request has retired
+unreadable device registry entry after ADV cache eviction
+}] Dropping app_state_sync_key_share from non-self sender
+A message can only be scheduled for a time in the future
+Failed to flush consumed Kyber keys before PQ SET resume
+Failed to persist group metadata on modify; ACK withheld
+Failed to resolve alternate JID for identity change from
+Failed to send offline peer delivery receipt for message
+Group ID is required for sender key distribution message
+Initial App State Sync incomplete; bootstrap stays armed
+Initial connection failed but reconnecting in background
+MAC error detected, forcing immediate session recreation
+No sender key for status broadcast, forcing distribution
+Not asking a primary session to recover its own snapshot
+Poll add-option key must belong to the destination group
+This scheduled message was already posted or unscheduled
+Transport event stream closed before handshake completed
+a VoIP media backend is already installed on this client
+bounded media downloads require a streaming HTTP adapter
+business access token response contains an invalid token
+business product currency and sale price require a price
+cannot apply contextInfo: no compatible submessage found
+companion hello response missing link_code_companion_reg
+connection changed twice while sending snapshot recovery
+failed to create sender key distribution message to send
+failed to re-register pairing code on the new connection
+failed to remove deleted mutation MACs from the database
+failed to resolve peer devices for app-state key request
+field}.key requires the participant who sent the message
+group direct publish acknowledged with mismatch metadata
+identity store does not support batch identity-key reads
+message recipient must be a user JID with no device part
+migrate_device_registry: cannot enter Signal maintenance
+mobile device number does not match the selected session
+newsletter fetchMessageUpdates requires queryWithContext
+picture data cannot be empty; use remove_picture instead
+presence task panicked; restoring before transport close
+primary identity absent from the identity query response
+retry request missing signed identity for pkmsg envelope
+signal identity mismatch on existing session vs expected
+the USync feature protocol requires at least one feature
+}] backend error reading secret_encrypted_message secret
+Cannot derive chat id: message key is missing remoteJid
+Channel mutation key must match the destination channel
+Channel reaction key must match the destination channel
+Deferring primary PQ receive after anchor store failure
+Failed to store LID mappings for community participants
+Failed to store message secret key for outgoing message
+Failed to store redacted phones from group notification
+Failed to upload pre-keys after prekey_low notification
+History sync chunk was not durable; withholding receipt
+Missing or invalid primary identity pub in notification
+Notification token node has no binary content, skipping
+Plugin API panicked while being dropped during rollback
+Upstream lifecycle synchronous shutdown signal panicked
+a primary mobile session cannot request companion login
+app-state patch response collection mismatch: requested
+cannot retransmit a status to the sending device itself
+chunkMessages must be a whole number of at least 1, got
+client ownership unavailable during mapping persistence
+comms restart requires an active, registered connection
+direct message fanout requires at least one participant
+disconnect continuing with pending write-behind entries
+eventResponse.response must be going, notGoing or maybe
+failed to query media connections: unexpected child tag
+failed to sync app-state after server_sync notification
+field} is only supported in individual chats and groups
+group history bundle resolved no receivers in the group
+group notification facts provider is already registered
+guarded device write cache confirmation read failed for
+incoming app-state key request has malformed sender jid
+inline history-sync payload had no decoded notification
+invalid appstate_sync_keys.fingerprint protobuf payload
+invalid retry replay payload: unsupported codec version
+mex argo: expected a self-describing object, got marker
+newsletter poll vote requires at least one vote payload
+only one extra parameter may be provided to SendMessage
+pair-device node contains unexpected child content type
+passkey continuation missing primary_ephemeral_identity
+scheduleAt must be an integer Unix timestamp in seconds
+sender-key retirement for superseded cleanup failed for
+signal session persist skipped due to identity conflict
+stopped dangling receipt flush due transient send error
+tc token migration: writing LID sender timestamp failed
+that contact QR link does not exist or has been revoked
+this operation is not supported for this message origin
+unexpected PQ ServerHello extendedCiphertext TLV tag 0x
+unexpected end of protobuf stream inside a nested field
+upload stream fallback disabled for non-replayable body
+username account sync notification not for this account
+valid sticker hash and last sent timestamp are required
+waiting-room token differs from the requested call link
+}; refusing it rather than accepting unverified records
+Cannot pair: device has no phone number JID configured
+Connection ended before history sync tasks became idle
+Failed to process sender key distribution message from
+Failed to send acknowledgement for pair-device request
+Failed to send transport ack for undecryptable message
+Failed to update device store after app state mutation
+LTHash verification failed, skipping remaining patches
+Missing device-identity or device in pair success node
+Owned ADV device sync failed after caller cancellation
+Provide one SHA-256 image digest per image poll option
+Received partial header (report if this happens often)
+Skipping call_log mutation: malformed call creator JID
+a hosted device can only be linked to a hosted account
+bot chunk target sender jid must be a non-empty string
+broadcast retry must not carry a group addressing mode
+business access token response is missing access_token
+business collection reorder must contain between 1 and
+business product compliance category exceeds 128 bytes
+call: failed to acknowledge unrecognized typed control
+collection} has inline and external mutations together
+companion hello response missing link_code_pairing_ref
+conflicting primary identities during ADV verification
+dropping dangling receipt due non-retryable send error
+failed to generate ML-KEM-512 encapsulation randomness
+failed to mutate group metadata cache from group event
+failed to persist mobile credentials before connecting
+failed to persist the signed pre-key rotation schedule
+failed to update contact store with data from snapshot
+group history retransmission provenance is unavailable
+hosted list cannot replace our paired primary identity
+invalid message history: messageCount must be positive
+key-index list republish failed after companion revoke
+media connection has no upload host for the media type
+media reupload pending entry evicted: capacity reached
+mediaretry notification did not come from this account
+mobile login payload requires a valid numeric username
+patch_device_remove: cannot persist session retirement
+poll creation message not found, cannot decrypt update
+pq noise unsupported kem algorithm (expected MLKEM512)
+pq prekey upload skipped: registration info is missing
+registration checkpoint belongs to another environment
+retry receipt skipped: missing local registration info
+runtime and storage must share the same instance clock
+scheduled message reveal is for another chat, ignoring
+scheduled message sending is disabled for this account
+scheduled messages require a direct user chat or group
+shortcake primary identity ignored: no active prologue
+signal batch key fetch returned targets without bundle
+signal identity mismatch on fetched bundle vs expected
+some receivers are no longer participants of the group
+stream uploads are not supported for Messenger clients
+unexpected PQ ServerHello ML-KEM-512 public key length
+unexpected end of protobuf stream while reading varint
+unexpected end of protobuf stream while skipping group
+}] Failed to process SenderKeyDistributionMessage from
+Batched sync: response carried unrequested collection
+Client lifecycle synchronous shutdown signal panicked
+Client outdated (405) connect failure (client version
+Discarding the unrequested snapshot recovery response
+Failed to add LID-PN mapping from device notification
+Failed to fetch privacy settings when handling change
+Failed to get privacy token for usync status query to
+Failed to retire LID companion marks during migration
+Got sender key distribution message in non-group chat
+Handler queue wait channel not closed after 5 seconds
+IQ id collided with a pending ack waiter; dropping it
+Link preview URL does not resolve to a public address
+Timeout waiting for history sync tasks to become idle
+Unexpected encryption message type for pairwise retry
+business catalog mutation variables are missing input
+business collection delete must contain between 1 and
+business product image upload failed with status code
+business product image upload returned an invalid URL
+business product must contain between 1 and 10 images
+coex prekey upload failed after the identity rotation
+device sent destinationJid must be a non-empty string
+direct fanout missing signal sessions for all targets
+dropped} incorrectly addressed group device(s) from a
+failed to check session recreation for outgoing retry
+failed to generate message id, falling back to random
+group.submitSuspensionAppeal requires a mex transport
+guarded send requires a preallocated ordinary text DM
+guest: device has no guest identity; call Apply first
+incoming message enc order is unexpected: skmsg first
+message-secret ttlMs must be a positive finite number
+migrate_device_registry: client ownership unavailable
+nested group history payloads cannot be retransmitted
+newsletter milestone message position is out of range
+patch_device_add: stored account type read failed for
+payload.collection} requires external blob downloader
+pending journal backing and metadata exceed admission
+phone number is too short (must be at least 7 digits)
+plugin event schema version must be greater than zero
+pq noise invalid server ciphertext tlv header (tag=0x
+pq noise unexpected server kem key tlv header (tag=0x
+privacy_token notification contained non-binary token
+retry keys section skipped: signed prekey unavailable
+retry resend post-quantum session gone, using classic
+scheduleAt looks like milliseconds, pass Unix seconds
+scheduled message authentication or encryption failed
+shortcake: no verification code awaiting confirmation
+signal rotate key scheduled with server error backoff
+signal session prepare failed during batch resolution
+target message key missing participant and remote_jid
+theme must carry a color scheme, a wallpaper, or both
+username lookup answered with an unknown contact type
+waiting-room snapshot exceeds the retained-byte limit
+Closing handler queue loop in the middle of handling
+Deferring receive after failed WASA root persistence
+Failed to parse sender key distribution message from
+Failed to persist privacy token sender timestamp for
+Failed to retire PN companion marks during migration
+Failed to save device store after updating push name
+Failed to store LID mappings from group notification
+Failed to upload Kyber prekeys after the props fetch
+Group session setup failed for a device, skipping it
+Invalid secret-encrypted IV length: expected 12, got
+Owned ADV bootstrap failed after caller cancellation
+PDO placeholder response missing webMessageInfoBytes
+Pending occurrence cleanup conflict; suppressing ACK
+Skipping call_log mutation: missing call id in index
+Upstream lifecycle rollback shutdown signal panicked
+a bundled message expired while the bundle was built
+business catalog mutation failed after token refresh
+business collection move index must be between 0 and
+community.transferOwnership requires a mex transport
+companion account identity unavailable after locking
+device topology changed during ADV identity recovery
+encrypted media retry notification missing stanza ID
+event response: missing messageSecret for decryption
+failed to decode conditional reveal message protobuf
+failed to insert added mutation MACs to the database
+failed to mix IKkem-FS forward-secrecy shared secret
+failed to parse business cover photo upload response
+failed to seek to start of file after validating mac
+group history bundle exceeds the download size limit
+group history retransmission is no longer authorized
+group repair could not encrypt for any missed device
+groupMetadata ttlMs must be a positive finite number
+guarded device write stale alias deletion failed for
+invalid PQ ServerHello extendedCiphertext TLV length
+invalid device identity HMAC in pair success message
+invalid mode, must be 'admin_add' or 'all_member_add
+leaf certificate key mismatch with server static key
+legacy record contains more than one current session
+legacy record exceeds its skipped-message-key budget
+mex notification missing op_name, fallback to legacy
+newsletter media content missing mediaType attribute
+newsletter media send requires explicit mimetype for
+newsletter milestone has an invalid message position
+offline resume forced complete due to stanza timeout
+pairing code exceeded maximum primary hello attempts
+patch_device_remove: cannot enter Signal maintenance
+pending predecessor requires recovery before decrypt
+pq noise unexpected kem algorithm tlv header (tag=0x
+privacy disallowed-list entry has no addressable jid
+publishStatusMessage requires at least one recipient
+registration payload requires a valid registrationId
+registration payload requires a valid signedPreKeyId
+registration peer key produces an all-zero agreement
+regular_high replay refused; WASA root still missing
+remote prekey upload count must be between 1 and 812
+remote store returned an invalid prekey upload batch
+retry request could not inspect the replayed message
+sendReceipt event is missing key.remoteJid or key.id
+signal identity mismatch on fetched bundle vs stored
+signal pqxdh message requires ML-KEM runtime support
+signal pqxdh session requires ML-KEM runtime support
+skipped} subscribed newsletter entries without an id
+sticker pack zip entry requires a non-empty fileName
+the sticker pack cover could not be read as an image
+unexpected scheduled message reveal key content type
+}] Deferring app-state key-share until durable retry
+0} is not an app-state collection this client knows
+ADV signed-device-identity HMAC verification failed
+Failed to create newsletter, the response has no id
+Failed to marshal fingerprint of app state sync key
+Failed to parse message for Signal-disabled handoff
+Failed to persist published group history for retry
+Failed to reconstruct MessageInfo from PDO response
+Failed to restore published group history for retry
+Failed to retry pending sender-key cold cleanup for
+Failed to send acknowledgement for protocol message
+Failed to store message secret keys in history sync
+Identity change: failed reading stored identity for
+Invalid group ID in sender key distribution message
+No valid media URL or directPath present in message
+Transport ACK queue exhausted; recycling connection
+Unexpected number of app state recovery results for
+WaMobileTcpSocket: proxy response headers too large
+WaMobileTcpSocket: send() called on non-OPEN socket
+account aliases changed during ADV lock acquisition
+backend error reading message_secret for addon send
+background saver interval must be greater than zero
+business cover photo upload failed with status code
+business product cannot contain more than 10 images
+business product cannot contain more than 10 videos
+business product list must contain 1 to 10 sections
+call: failed to acknowledge malformed typed control
+chatMetadata ttlMs must be a positive finite number
+coex graph requires a registered session (no meJid)
+content.type} sendMessage requires registered meJid
+device-identity ADV validation failed for companion
+device-list response has unvalidated companions for
+device-list state changed during ADV cache eviction
+failed to close socket after pending frame overflow
+failed to encrypt history sync server-error receipt
+failed to give the remote Signal store its own JIDs
+failed to unmarshal application subprotocol payload
+group create notification didn't contain group info
+group history bundle inflates beyond the size limit
+guest: device is already paired; use a fresh device
+history sync capture or processing did not complete
+hydrated template accepts one title or media header
+ignoring passkey continuation from a non-server JID
+ignoring passkey notification from a non-server JID
+incoming app-state key request has no valid key ids
+media connection response contained no delete hosts
+media connection response contained no upload hosts
+message stanza has an empty required 'id' attribute
+no chat JID provided and failed to parse remote JID
+no peer devices available for app-state key request
+noise pq full handshake missing server hello fields
+none of the messages can be shared as group history
+none of the receivers is a participant of the group
+notification destination does not match this device
+only one extra parameter may be provided to usync()
+only text, image and video content can be scheduled
+operation requires a client with remote Signal keys
+patch_device_add: cannot persist session retirement
+placeholder resend: failed to decode WebMessageInfo
+plugin task-drain timeout must be greater than zero
+prekey upload skipped: registration info is missing
+primary device sent an invalid ephemeral public key
+primary identity changed during companion bootstrap
+primary linking cryptographic authentication failed
+privacy_token notification missing 'from' attribute
+product list response contains duplicate product ID
+refresh media connection for business product image
+retry inbound counters at capacity, evicting oldest
+retry receipt skipped: inbound retry limit exceeded
+signal digest response signed pre-key is incomplete
+signed pre-key is invalid, regenerating credentials
+status session unsupported by configured repository
+sticker pack trayIcon requires a non-empty fileName
+unexpected PQ ServerHello extendedCiphertext length
+usync query must include at least one protocol node
+voice note normalize failed, sending original media
+}] msmsg AES-GCM open failed and no fallback msg_id
+}] msmsg AES-GCM open failed both attempts (primary
+Background init: Failed to prune expired tc_tokens
+Batched sync: decode key(s) unavailable, deferring
+Failed to check the primary-phone session on login
+Failed to handle passkey continuation notification
+Failed to reconcile uncertain sender-key marks for
+Failed to store redacted phones from joined groups
+Failed to unmarshal protobuf web message in item #
+Ignoring malformed newsletter observation counters
+No scheduled message from this socket has this key
+Received connect success without pairing, ignoring
+Replacing unclosed connection scope for generation
+Upload streaming not supported by this HTTP client
+a pre-resolved group encryption address is missing
+addPollOption can only be sent through sendMessage
+addon parent message secret not found - enable the
+app-state sync response missing collection payload
+base key collision on retry, forcing fresh session
+business cover photo upload response is incomplete
+business native-flow message exceeds 3 CTA buttons
+business product compliance information is invalid
+business product mutation requires a paired client
+chatstate media is only valid with composing state
+ciphertext too short to contain authentication tag
+companionDeviceJid} is not tracked by this primary
+conflicting primary identities during ADV recovery
+createParticipantNodes: partial encryption failure
+ctx.slices.length - ctx.nextSlice} unread block(s)
+device JID must be known before accessing database
+device-list ttlMs must be a positive finite number
+dim_level must be finite and within 0.0..=1.0, got
+failed to build SKDM for retry, sending without it
+failed to map the device that needs the sender key
+failed to process incoming sender key distribution
+failed to resume socket after noise decode failure
+failed to update app state version in the database
+failed to update outbound requester delivery state
+group-direct recipient is no longer a group member
+invalid mex newsletter notification payload format
+invalid retry replay payload field: hasParticipant
+missing required attribute size on truncated group
+newsletter fetchMessages requires queryWithContext
+newsletter message updates require before or after
+newsletter milestone has an empty message position
+newsletter poll creation cannot be sent as an edit
+newsletter queryTosState requires queryWithContext
+newsletter view receipt requires at least one item
+noise pq resume handshake missing server ephemeral
+noise resume handshake missing certificate payload
+operation is not supported with remote Signal keys
+pairing reconnect requires an active frame handler
+participant retry target must be a user device JID
+patch_device_add: invalid key-index-list signature
+patch_device_remove: stored record read failed for
+patch_device_update: stored record read failed for
+plugin_type} panicked while producing its manifest
+primary device sent an invalid identity public key
+primary_hello received for an expired pairing code
+product list response contains an empty product ID
+product list response is missing requested product
+prop has neither config_code nor event_code (attrs
+proven peer session has an invalid remote identity
+registration data exceeds its byte or field budget
+resolveOwnPeerDeviceJids requires registered meJid
+resuming the interrupted account transition failed
+retained producer has not recovered before decrypt
+retry request rejected: missing compatible session
+scheduled messages are not available for this chat
+session cache was invalidated by an identity reset
+signal device sync response missing usync envelope
+tc token migration: dropping PN-keyed token failed
+tc token migration: writing LID-keyed token failed
+that user or group does not have a profile picture
+the connection bound to this operation has retired
+the user has hidden their profile picture from you
+thumbnail-link upload response missing direct_path
+useCase} requires the ID of the message it answers
+waiting-room and admitted group media modes differ
+wall time is outside the supported timestamp range
+}` core-event handler panicked while being dropped
+}` stanza interceptor panicked while being dropped
+Background init: Failed to fetch privacy settings
+Each carousel card needs an image or video header
+Failed to decode WebMessageInfo from PDO response
+Failed to delete store after device_removed error
+Failed to download external mutations for patch v
+Failed to download from all available media hosts
+Failed to persist primary own-account LID mapping
+Failed to send clean dirty bits IQ: not connected
+Failed to store LID mappings from blocklist query
+Failed to store LID mappings from inline contacts
+Failed to update NCT salt from app state mutation
+Failed to upload PQ prekeys after classic prekeys
+Ignoring passkey notification from non-server JID
+Ignoring peer device retry without recipient attr
+Invalid group metadata response: missing group id
+MEX query is unsupported for this client platform
+Received account_sync privacy for another account
+business nonce request returned an unknown status
+business product sale price requires a base price
+chat settings store is required for WASA messages
+client ownership unavailable during token storage
+community.fetchSubGroups requires a mex transport
+conflicting account alias during ADV verification
+could not send message again, as it was not found
+device list ADV signature verification failed for
+direct IQ encoder did not preserve the request ID
+duplicate contacts found in PutManyRedactedPhones
+durable account alias changed during ADV recovery
+error while trying to decrypt prekey message from
+failed to apply hosted notification to coex state
+failed to get value MAC of previous SET operation
+failed to marshal ephemeral ML-KEM-512 public key
+failed to parse group info in create notification
+failed to parse group unlink node in group change
+failed to parse passkey continuation notification
+failed to process routing info from info bulletin
+failed to process sender key distribution message
+failed to seed primary setting_pushName app-state
+failed to seek to start of file to retry download
+failed to send passkey confirmation automatically
+failed to send retry receipt for incoming message
+failed to store LID-PN mappings from history sync
+failed to unmarshal MessageSecretMessage protobuf
+field} must be sent to the chat the message is in
+given message isn't an encrypted reaction message
+global WebSocket is not available in this runtime
+group metadata store at capacity, evicting oldest
+guest: device already belongs to another identity
+handle_retry_receipt: device not found for device
+identity access requires SQLStore.DoDecryptionTxn
+ignoring history bundle retry from a non-receiver
+incoming app-state key request missing sender jid
+message secret store at capacity, evicting oldest
+migrateAuthState: source store does not implement
+mobile media requires a configured mobile session
+no name present, ignoring presence update request
+patch_device_add: cannot enter Signal maintenance
+patch_device_remove: client ownership unavailable
+plugin callback timeout must be greater than zero
+predecessor hook has not recovered before decrypt
+primary identity unavailable for ADV verification
+privacy_token notification is missing some fields
+received stream:error device removed, logging out
+retry outbound store at capacity, evicting oldest
+retry receipt to attr does not match local device
+retry request ignored: outbound message not found
+sender key message seed must be at least 48 bytes
+shareGroupHistory requires at least one recipient
+single mapping persistence received multiple rows
+socket resume requested by keepalive ping failure
+tc token migration: reading PN-keyed token failed
+the account has peer snapshot recovery turned off
+username lookup answered without a contact result
+waiting-room and admitted group identities differ
+write-behind destroy finished with pending writes
+}` core-event subscription panicked while closing
+Background saver: final flush on shutdown failed
+Expected not from me message to have participant
+Failed to persist companion bootstrap completion
+Failed to read LID account type during migration
+Failed to send offline delivery receipt for chat
+Failed to un-mark touched sender key devices for
+Invalid existing secret size, generating new one
+Message stanza missing required 'from' attribute
+Remote Signal store failed to forget identity of
+a USync query must contain at least one protocol
+business collection mutation response is missing
+business profile must contain at most 2 websites
+chat metadata store at capacity, evicting oldest
+connection changed while preparing group message
+could not encrypt the message for every receiver
+database returned byte array with illegal length
+device-list response requires Signal maintenance
+failed to seek to start of file after decrypting
+failed to send history sync server-error receipt
+failed to send retry receipt for decrypt failure
+given message isn't a conditional reveal message
+given message isn't an encrypted comment message
+group change doesn't contain required attributes
+group invite requires at least one target device
+group-direct message lost its participant fanout
+guest: device has no stores; use guest.NewDevice
+injected app-state key-share preparation failure
+invalid device signature in pair success message
+key-index list republish failed after revoke-all
+link preview resolver failed, sending plain text
+media reupload request requires a paired session
+message counter exceeds the permitted future gap
+message event used as a target is missing key.id
+missing prekeys device payload is incomplete for
+ml-kem decapsulate not supported by this runtime
+ml-kem encapsulate not supported by this runtime
+noise full handshake missing server hello fields
+noise intermediate certificate signature invalid
+noise pq resume handshake missing server payload
+pack exceeds size limits or contains empty files
+pair-success account signature validation failed
+pairing code re-registration failed unexpectedly
+peer data operation evicted from pending map (id
+plugin install timeout must be greater than zero
+regular retry key bundle missing one-time prekey
+retry companion key bundle omits device identity
+smb token response is missing business_person id
+socket closed mid-upload, deferring to reconnect
+the block list is not recovered from the primary
+the original sender is required for this message
+the server rejected the primary device with code
+unexpected length of intermediate cert signature
+}` install future panicked while being cancelled
+Batched sync: transport went while asking about
+Could not verify group history sharing metadata
+Expected img for product to already be uploaded
+Failed to check for existing app state sync key
+Failed to clear sender key devices for rotation
+Failed to decode inner secret-encrypted Message
+Failed to delete history sync media from server
+Failed to read PN account type during migration
+Failed to store LID mappings from joined groups
+Group notification capture failed; ACK withheld
+History sync durability failed; withholding ACK
+Identity change: failed to re-establish session
+MEX result node content is not binary or string
+Missing 'auth' attribute in media_conn response
+No valid status recipients after LID resolution
+Prekey digest check before retry receipt failed
+Primary startup rejected server device identity
+Received account_sync devices for non-self user
+Received primary_hello but not in waiting state
+Server did not return prekeys for primary phone
+Server returned different participant list hash
+Stored LID doesn't match one in connect success
+Timed out verifying group metadata deletion for
+Unexpected node in grouped receipt participants
+account alias changed during ADV cache eviction
+bot chunk author jid must be a non-empty string
+canonical session record could not be projected
+collection item limit must be between 1 and 100
+could not send the sender key to any new device
+device ownership is busy during ADV publication
+error in sending presence update on name change
+error while trying to process prekey bundle for
+failed to assert sessions after identity change
+failed to assert sessions for newly mapped LIDs
+failed to generate ephemeral ML-KEM-512 keypair
+failed to get app state key details with key ID
+failed to mix IKkem-FS static KEM shared secret
+failed to mix PQ ClientFinish KEM shared secret
+failed to parse group link node in group change
+failed to persist retry outbound message record
+failed to resume socket for stream control node
+failed to sync app-state after key share import
+full history request has a malformed sender jid
+guest: registration has no valid guest identity
+history retransmission recipient left the group
+history retransmission requires its group route
+incoming receipt missing required attrs for ack
+live delivery has a different reservation owner
+login payload requires a valid numeric username
+nct_salt_sync mutation has empty salt, ignoring
+no permission to send that message in the group
+noise resume handshake missing server ephemeral
+not in waiting state for pair code notification
+patch_device_add: sender-key cleanup failed for
+patch_device_add: stored record read failed for
+plugin event endpoint identifiers are exhausted
+poll-vote requires at least one selected option
+pre-onboarding setup answer has no success flag
+prekey signature has unexpected number of bytes
+prekey upload needs the rotated signal identity
+primary identity changed during ADV preparation
+primary identity retired before ADV publication
+privacy_token notification didn't have a sender
+product list must contain between 1 and 100 IDs
+prop has both config_code and event_code (attrs
+received stream:error replaced, stopping client
+required sender-key distribution has no targets
+sender poisoned by an earlier transport failure
+sent retry receipt, but failed to save its keys
+should_recreate_session: has_session failed for
+signal lid sync response missing usync envelope
+signed pre-key validation failed with exception
+socket payload dropped: no active noise session
+the group description changed since it was read
+the newsletter message has no client message id
+the newsletter message has no server message id
+the stanza class does not support this response
+unexpected PQ ServerHello public key TLV tag 0x
+write-behind flush finished with pending writes
+ADV publication must own its maintenance scope
+Background init: Failed to validate digest key
+Business chat assignments are not synchronized
+Connection ended before offline sync completed
+Failed to decode LID migration mapping payload
+Failed to invalidate device registry cache for
+Failed to marshal delivery receipt for message
+Failed to persist group metadata on remove for
+Failed to re-upload media (missing ciphertext)
+Failed to record tc_token sender_timestamp for
+Failed to send presence after push name update
+Failed to send request for unavailable message
+Failed to store privacy tokens in history sync
+Failed to store redacted phones for members of
+Failed to update device list from account_sync
+Invalid message stanza: missing from attribute
+Link preview request closed without a response
+Live pending batch flush failed before decrypt
+Live pending capacity exhausted before decrypt
+PQ gate props fetch failed, treating PQ as off
+PQ prekey fetch failed, using classic sessions
+Persisted group metadata survived deletion for
+Receipt stanza missing required 'id' attribute
+SHA-256 mismatch for plaintext media: expected
+Set status notification has unexpected content
+Timed out waiting for the business token nonce
+USync fetch yielded no results for pending PNs
+Unable to persist native companion credentials
+aggregate message ack requires at least one id
+at least one plugin event selector is required
+business GraphQL HTTP client is not configured
+business access token request was rate limited
+business product retailer ID exceeds 256 bytes
+comms close socket and prevent retry requested
+conflicting account identities in ADV response
+custom pairing code contains invalid character
+custom wallpaper direct_path must not be empty
+decrypt-failure retry dropped: queue saturated
+device list store at capacity, evicting oldest
+duplicate contacts found in PutAllContactNames
+failed to decrypt noise certificate ciphertext
+failed to fetch app state after sending update
+failed to mark sender key distribution targets
+failed to mix server ephemeral key in IKkem-FS
+failed to mix static-static secret in IKkem-FS
+failed to obtain media session (forced refresh
+failed to restart backend after stream control
+failed to track outbound message receipt state
+failed to unmarshal primary ephemeral identity
+given message isn't a secret encrypted message
+group.isInternalGroup requires a mex transport
+history notification encoding did not complete
+history retransmission lacks audience metadata
+history sync durability hook is not registered
+hydrated reply IDs must be nonempty and unique
+invalid business native-flow params for button
+invalid hydrated template text or button count
+invalid primary signed prekey signature length
+invalid protobuf length-delimited field length
+keep and unkeep require the key of the message
+key-index-list missing required 'ts' attribute
+kind} mutation: expected 5 index elements, got
+maxFrameLength must be a positive safe integer
+media_conn response is missing media_conn node
+mex argo: header continuation is not supported
+missing app-state collection in query response
+mobile handshake input exceeds its size budget
+modification sender must be a non-empty string
+newsletter acceptTos requires queryWithContext
+newsletter references require a newsletter JID
+no own JID available for app-state key request
+no usable connection for the app-state request
+notification missing required 'from' attribute
+pair-device node contains unexpected child tag
+pairing ref mismatch in code pair notification
+patch_device_add: client ownership unavailable
+patch_device_add: stored alias read failed for
+protobuf field length exceeds its parent field
+protobuf group nesting exceeds supported depth
+reachout timelock notification missing payload
+registration requires a nonnegative host clock
+remote store returned an invalid public prekey
+signal digest validation failed with exception
+the sticker pack upload returned no directPath
+unexpected scheduled message reveal key length
+unlinkSubGroups requires at least one subgroup
+ADV eviction lacks an owned maintenance scope
+Client is outdated and was rejected by server
+Failed to decode plaintext newsletter message
+Failed to download media due to network error
+Failed to request pair code (server rejection
+Failed to upload Kyber prekeys during startup
+Failed to upload to all available media hosts
+GetQRChannel must be called before connecting
+Invalid AES-GCM ciphertext: expected at least
+Unsupported content encoding for link preview
+a scheduled send already holds this stanza ID
+addon self identity: group info lookup failed
+also, applying patches in the response failed
+app state fetch is rate limited by the server
+app-state mutation remove index mac not found
+backoff sample is outside its requested range
+business merchant custom entity type is empty
+business product mutation response is missing
+cannot retransmit status without a device LID
+client ownership unavailable during bootstrap
+companion prekey bundle omits device identity
+custom pairing code must be 8 characters, got
+day} has only one of open_time and close_time
+decode business product image upload response
+device registry: batched DB lookup failed for
+device-list refresh left no valid devices for
+devices-notification: invalidate cache failed
+devices-notification: sync device list failed
+external blob reference is missing directPath
+failed to clear old messages from retry store
+failed to create new cipher while mixing keys
+failed to decode newsletter plaintext message
+failed to get rows affected for identity keys
+failed to persist history-sync messageSecrets
+failed to pre-fetch media_conn on socket open
+failed to prepare business cover photo upload
+failed to queue message secret delete of chat
+failed to read prekey bundle in retry receipt
+failed to reset app state version in database
+failed to unmarshal noise certificate details
+file size is not a multiple of the block size
+group direct send resolved no signal sessions
+guest: registration redirects are not allowed
+identity key in retry receipt is not 32 bytes
+identity key missing from prekey response for
+intermediate certificate signature is invalid
+media download path does not start with slash
+media upload received unsupported source type
+media_conn refresh failed on a shared attempt
+missing sender_keys.record.senderKeyStates[0]
+missing signal_sessions.record.currentSession
+mixed indexed and legacy producer occurrences
+mobile sessions require a host-supplied clock
+newsletter JID must use the newsletter server
+noise handshake cipher key is not initialized
+noise pq resume handshake missing serverHello
+only text, photos and videos can be scheduled
+pair-success stanza is missing required nodes
+patch_device_add: cleanup recovery failed for
+primary identity changed during ADV bootstrap
+retry request rejected: invalid requester jid
+smb token response is missing session_cookies
+the username query is not a valid usync query
+timed out waiting for group distribution lock
+unexpected PQ ServerHello KEM name TLV tag 0x
+unexpected end of buffer while reading varint
+unexpected end of buffer while skipping group
+upload response is missing url or direct_path
+Could not verify group history AB properties
+Discarding the unrequested snapshot recovery
+Error reconnecting after autoreconnect sleep
+Failed to check for PN device registry entry
+Failed to delete device registry from DB for
+Failed to flush device state during shutdown
+Failed to flush signal cache after migration
+Failed to place LID mappings from USync call
+Failed to record group retirement intent for
+Failed to store usernames from joined groups
+HKDF expand failed for bundle encryption key
+Handshake response is missing required parts
+Invalid message stanza: missing id attribute
+Kyber prekey upload after classic SET failed
+Message-processing permit not acquired after
+Poll add-option requires the poll message ID
+Set picture response missing 'picture' child
+Transport event channel closed; reconnecting
+a USync query must contain at least one user
+also, parsing patches in the response failed
+bot chunk salt id must be a non-empty string
+bot.sendPrompt: opts.botJid is required when
+business carousel must contain 2 to 10 cards
+business product importer address is invalid
+business profile supports at most 2 websites
+cancelled reader requires connection cleanup
+cannot send presence without a push name set
+coex provider qr is missing serverSignedData
+decode business collection mutation response
+decode business merchant compliance response
+device-list response returned no devices for
+event delivery callback panicked; continuing
+failed to decode placeholder resend response
+failed to decrypt conditional reveal message
+failed to get old group info to update topic
+failed to map history bundle retry requester
+failed to marshal CompanionEphemeralIdentity
+failed to marshal IKkem-FS handshake message
+failed to persist incoming ephemeral setting
+failed to verify intermediate cert signature
+group change description has unexpected body
+group direct send resolved no target devices
+group history upload returned no direct path
+group-direct audience must contain user JIDs
+group_info call-creator does not match offer
+guarded send outcome uncertain after handoff
+guest: registration transport is unavailable
+history bundle expired before retransmission
+identity sync user missing identity node for
+ignoreKey: at least one match field required
+incoming call missing required attrs for ack
+invalid companion_enc_static in success node
+invalid message history: no historyReceivers
+link preview thumbnail blocked: private host
+link-code bundle companion identity mismatch
+linkSubGroups requires at least one subgroup
+media reupload request requires a message id
+message capping notification missing payload
+missing parts of IKkem-FS handshake response
+msg_id}] original_message_resolver timed out
+nonce counter overflow: exceeds uint32 range
+pair-device approval requires a continuation
+participant missing required 'jid' attribute
+peer identity changed after proof validation
+pending occurrence cleanup revision conflict
+pre-key group epoch requires device identity
+prekey digest is unavailable for this client
+primary identity changed during ADV recovery
+primary identity retired during ADV recovery
+primary_hello notification is missing fields
+proxy agent exposes an unparseable proxy url
+publishStatusMessage requires current me lid
+qr flow refresh skipped: missing credentials
+request fallback requires an envelope author
+retry companion account identity unavailable
+retry request ignored: missing requester jid
+retry request rejected: retry count exceeded
+retry resend privacy token resolution failed
+retry ttlMs must be a positive finite number
+rollback after hosted pairing failure failed
+self primary identity changed, disconnecting
+self-echo chatstate (has 'to' but no 'from')
+sendReceipt requires at least one message id
+shareGroupHistory found no messages to share
+signal rotate key requires registration info
+sticker hash and favorite state are required
+sticker pack must contain at least 1 sticker
+sticker pack zip requires at least one entry
+syncSignalSession supports only direct chats
+this operation requires a message sent by us
+unexpected length of server static plaintext
+unpairing after hosted device removal failed
+unsupported application payload content type
+version resolver returned a non-string value
+wa-mobile version not found in page response
+waiting-room snapshot exceeds the user limit
+Batched sync: nothing left to ask about for
+Connection lifecycle event handler panicked
+Connection lost during pre-key upload retry
+Custom pairing code must be exactly 8 chars
+Dirty notification missing 'type' attribute
+Enc node missing 'type' attribute, skipping
+Failed to check for PN rows to migrate from
+Failed to clear group retirement intent for
+Failed to fetch group info for retry of msg
+Failed to flush signal cache (commit_batch)
+Failed to get number of prekeys in database
+Failed to load patchable group metadata for
+Failed to parse app state recovery blob for
+Failed to resolve devices for SKDM check in
+Failed to send delivery receipt for message
+Failed to send presence after pushname sync
+Failed to store LID mappings for members of
+Failed to sync app state after notification
+Group history send outcome is indeterminate
+Handler queue is full, resetting connection
+Inbound durability hook failed for batch of
+Installing plugin resource closure panicked
+Link preview image exceeds maxContentLength
+Per-jid patching is not supported in groups
+Poll add-option is only supported in groups
+Remote Signal store unavailable for message
+Sender key distribution message is required
+Set picture response missing 'id' attribute
+Streaming not supported by this HTTP client
+Timeout waiting for offline sync completion
+addon sender jid must be a non-empty string
+batch identity persistence admission closed
+business catalog mutation actor ID is empty
+business list must contain 1 to 10 sections
+business product URL must be absolute HTTPS
+business product message field is too large
+client_revision not found in sw.js response
+code}: closing socket to recycle the stream
+deferred status retry retransmission failed
+device registry: projected DB lookup failed
+devices-notification: delete session failed
+digestKey: registration ID mismatch (server
+direct retry destination must be a user JID
+discarding unreadable session row for addr#
+downloaded file is too short to contain MAC
+element doesn't contain required attributes
+encrypt-digest: passive tasks not available
+failed to check if foreign keys are enabled
+failed to decode IKkem-FS server ciphertext
+failed to decode consumer message for retry
+failed to flush prekey watermark after mark
+failed to get privacy token for participant
+failed to get rows affected for sender keys
+failed to inject session from retry receipt
+failed to marshal message (for own devices)
+failed to mix noise private key in IKkem-FS
+failed to mix server static key in IKkem-FS
+failed to parse mex newsletter notification
+failed to persist incoming mailbox entities
+failed to process history sync notification
+failed to remove temporary newsletter media
+fieldPrefix} one-time pre-key is incomplete
+get_devices_from_registry: DB lookup failed
+group epoch transaction id must be non-zero
+guest: device and registration are required
+guest: prekey retention or ID limit reached
+guest: registration returned an invalid lid
+hydrated template exceeds three CTA buttons
+integer outside the qualified API range for
+invalid Android registration-token material
+invalid mex newsletter notification content
+invalid participantJid for message mutation
+invalid retry replay payload: trailing data
+invalid serialized signal public key prefix
+media reupload evicted from pending map (id
+message key already consumed or unavailable
+missing value MAC of previous SET operation
+name:?} conflict has more pages; refetching
+nonce buffer must be at least 12 bytes, got
+pdo pending entry evicted: capacity reached
+peer data operation requires current me jid
+prekey value has unexpected number of bytes
+presence subscribe is not supported for jid
+primary_hello missing link_code_pairing_ref
+registration HTTP response was unsuccessful
+registration checkpoint encoding is invalid
+send-tc-token-device-identity-change-failed
+signal identity mismatch on stored identity
+this media type requires encrypted metadata
+this media type requires plaintext metadata
+timed out waiting for message send response
+unsupported non-exact JavaScript integer in
+w:gp2 notification missing 'from' attribute
+waiting_room_update is missing waiting_room
+warm-up registry reconciliation read failed
+} record(s) with no value blob; refusing it
+} was not captured; withholding its receipt
+A group setting change cannot be scheduled
+Background init: Failed to fetch blocklist
+Batched sync: response repeated collection
+Coalesced signal flush failed; retrying in
+Failed to parse privacy_token notification
+Failed to parse web message info in item #
+Failed to read group retirement intent for
+Failed to store NCT salt from history sync
+Group statuses can only be sent to a group
+IQ error codes must be between 400 and 599
+Media direct path changes the route origin
+Refusing the unrequested snapshot recovery
+SHA-256 mismatch for decrypted media bytes
+SHA-256 mismatch for encrypted media bytes
+Sender-key retirement failed; ACK withheld
+Status mention needs the status message ID
+Status mentions must be user or group JIDs
+Sticker sound must be readable and at most
+Sticker sound must not be larger than 1 MB
+URL must use a WhatsApp or Meta media host
+USyncQuery must have at least one protocol
+base64 string length must be multiple of 4
+business collection name exceeds 256 bytes
+business hours must contain at most 7 days
+business product image must be JPEG or PNG
+cannot logout: client is not authenticated
+catalog GraphQL request was rejected (code
+companion ADV account identity unavailable
+decode business commerce settings response
+encrypt-count: passive tasks not available
+encrypted payload too short: need at least
+failed to decrypt server static ciphertext
+failed to get phone number for participant
+failed to marshal handshake finish message
+failed to respond to app-state key request
+failed to send pair-success error response
+failed to store tctokens from history sync
+failed to unmarshal payload in retry store
+field} contains a malformed percent escape
+found something that is not a directory at
+guarded device write resolution failed for
+guest: Signal store resource limit reached
+invalid registration ID in prekey response
+invalid saved app state version 0 for name
+invalid wa-mobile version parsed from page
+keepalive ping failed, reconnecting socket
+lid_migration_mapping_sync without payload
+link-code bundle primary identity mismatch
+media processor step failed, skipping step
+media reupload request requires a chat jid
+missing prekeys response missing list node
+missing privacy settings in query response
+newsletter poll creations cannot be edited
+no receivers given for a group direct send
+noise resume handshake missing serverHello
+patch_device_add: retired processing scope
+protobuf field overran its declared length
+proven peer session has no remote identity
+queued dangling receipt after send failure
+refresh_code missing link_code_pairing_ref
+registration cryptographic provider failed
+resuming socket after noise decode failure
+retry request marked ineligible for resend
+saving the roster after the removal failed
+scheduled_message meta has non-positive st
+setUserStatusMute requires a user jid, got
+shortcake: credentials are not initialized
+shortcake: encryption key must be 32 bytes
+signal digest response missing digest node
+smb token response is missing access_token
+sticker pack requires at least one sticker
+subgroup join requires membership approval
+tc token reissue on identity change failed
+the sticker pack cover is larger than 1 MB
+timeLimitSeconds must be a positive number
+tos update requires at least one notice id
+transition is invalid in the current phase
+unexpected length of intermediate cert key
+?} applied but the run outlived its scope
+Batched sync: response omitted collection
+Cannot send presence: push_name is empty!
+Critical app state sync incomplete (fatal
+Error unmarshaling decrypted message from
+Error unmarshaling plaintext message from
+Failed processing group plaintext (batch)
+Failed to apply the snapshot recovery for
+Failed to buffer inbound occurrence group
+Failed to flush sessions during PQ ensure
+Failed to get number of prekeys on server
+Failed to read group metadata for removal
+Failed to remove expired tctokens from DB
+Failed to store usernames from USync call
+Groups dirty-bit refresh did not complete
+Missing file_sha256 for unencrypted media
+No sender message key found for iteration
+Rejected native companion paired identity
+Reporting token HKDF info length overflow
+Unexpected own device notification sender
+a sticker pack needs at least one sticker
+account alias changed during ADV recovery
+account_sync.picture returned non-iq node
+app-state sync context is not initialized
+business GraphQL response is missing data
+business cover photo ID exceeds 256 bytes
+business nonce response is missing result
+business order message field is too large
+business product list exceeds 30 products
+ciphertext isn't a multiple of block size
+collection limit must be between 1 and 20
+companion device list omits ADV signature
+completion belongs to a retired operation
+connection cleanup is already in progress
+context}: missing invite code in response
+decode business product mutation response
+direct retry recipient must be a user JID
+doesn't contain three dot-separated parts
+encrypt-pq-count: prekey replenish failed
+failed to compute ephemeral shared secret
+failed to decrypt IKkem-FS server payload
+failed to delete message secrets of chats
+failed to encapsulate IKkem-FS static KEM
+failed to encapsulate PQ ClientFinish KEM
+failed to get original message secret key
+failed to marshal EncryptedPairingRequest
+failed to marshal message for retry cache
+failed to marshal message for retry store
+failed to persist outgoing message secret
+failed to prepare encrypted retry receipt
+failed to read encrypted file for sidecar
+failed to seek to start of temporary file
+failed to send IKkem-FS handshake message
+failed to truncate file to remove padding
+fieldPrefix} signed pre-key is incomplete
+given message isn't a poll update message
+group history bundle has too many records
+group history can only be sent to a group
+group property update failed, group is in
+group_info group-jid does not match offer
+guest: device has no valid guest identity
+invalid GetPNForLID call with non-LID JID
+invalid checksum length: expected 32, got
+invalid encrypted participant payload for
+invalid message history: missing metadata
+invalid mobile primary account identifier
+invalid retry replay payload field: flags
+key bundle user missing registration node
+kind} mutation: malformed participant JID
+kind} mutation: missing chat JID in index
+malformed registration challenge encoding
+newsletter JID must not identify a device
+no recipient device produced a ciphertext
+owned ordinary device sync worker stopped
+peer messages to fb are not yet supported
+phone number is empty after normalization
+poll message requires at least one option
+prekey node doesn't contain signature tag
+received stream:error xml-not-well-formed
+retry request failed to refresh plaintext
+scheduled_message meta key has empty rkid
+server unexpectedly returned snapshot for
+signal pqxdh local kyber prekey not found
+the IQ reply capability was not requested
+this IQ reply grant has already been used
+tos query requires at least one notice id
+unsupported business merchant entity type
+varint exceeds the 10 byte protobuf limit
+warm-up registry revalidation read failed
+wrapped companion ephemeral pub too short
+}] msmsg plaintext is not a Message proto
+ADV publication lacks reaction ownership
+Dropping deferred app-state key share to
+Failed to download external snapshot for
+Failed to enqueue message for processing
+Failed to evict group metadata cache for
+Failed to migrate device registry to LID
+Failed to parse media retry notification
+Failed to restore scheduled retry record
+Failed to save device after updating LID
+Failed to send request to upload prekeys
+Failed to send retry receipt for message
+Failed to store history sync tctoken for
+Failed to store usernames for members of
+Failed to upload pre-keys during startup
+History sync blocking task was cancelled
+Invalid registration ID in retry receipt
+Profile picture server error: status 500
+Receipt admission refused before decrypt
+Received pair-success without request ID
+Timed out waiting for handshake response
+Unexpected data in blocklist event child
+Use either association or albumParentKey
+WA_EMAIL_LIMITS.LOCALE_MAX_LENGTH} chars
+app-state collection is not synchronized
+business access token nonce was rejected
+business cover photo must be JPEG or PNG
+business flow data must be a JSON object
+cacheLayer ttl ignored: domain has no L1
+can't send presence without PushName set
+coex pairing string has an empty refCert
+decrypted edit carries no edited message
+device list account identity unavailable
+disconnecting due to stream control node
+error while processing prekey bundle for
+failed to assert sessions for known LIDs
+failed to check if store has session for
+failed to clear placeholder resend cache
+failed to commit mutations, retries left
+failed to delete expired message secrets
+failed to get rows affected for sessions
+failed to mark retry prekey as published
+failed to mix server ephemeral key in IK
+failed to mix static-static secret in IK
+failed to save decrypted event to buffer
+failed to schedule decrypt-failure retry
+failed to unmarshal index for mutation #
+fieldPrefix} missing signed pre-key node
+frame no longer eligible for publication
+group history bundle fileSha256 mismatch
+group history bundle is not from a group
+history sync processing capacity is full
+identity sync response missing list node
+identity-change: reissue tc token failed
+intermediate certificate issuer mismatch
+invalid GetLIDForPN call with non-PN JID
+invalid hex scheduled message reveal key
+invalid registration response field type
+invalid signed prekey in prekey response
+invalid stored bootstrap identity length
+mex argo: unknown self-describing marker
+missing group or community create result
+missing group or community invite result
+mode does not accept open or close times
+pq noise server ciphertext tlv too short
+prekey ID has unexpected number of bytes
+process auth challenge answer is missing
+proven peer session has no current state
+reconnect policy threw; not reconnecting
+registration attestation provider failed
+required sender-key session setup failed
+resolve_recipient_to_lid: LID lookup for
+restoring the hosted account type failed
+secret-encrypted decrypt failed: primary
+server returned error updating app state
+shareGroupHistory resolved no recipients
+skipping deletion of non-existent record
+sticker packs cannot be sent to channels
+the host declined the approval challenge
+the local device identity is unavailable
+the plugin event endpoint queue is empty
+timed out waiting for handshake response
+unexpected length of leaf cert signature
+user cancelled or the ceremony timed out
+username must contain 3 to 35 characters
+}] Failed to decode newsletter plaintext
+}] failed to decode MessageSecretMessage
+%[1]w at position %[3]d (%[2]T): %+[2]v
+?} failed due to locked DB; backing off
+ADVSignedDeviceIdentity missing details
+AES-GCM encryption of key bundle failed
+Batched sync: dropping the response for
+Client lifecycle scope closure panicked
+Error saving device state in background
+Event handler panicked while handling a
+Failed to decode armadillo message from
+Failed to decrypt primary ephemeral pub
+Failed to delete stale device row under
+Failed to do initial fetch of app state
+Failed to fetch latest WhatsApp version
+Failed to handle code pair notification
+Failed to parse LID from success stanza
+Failed to read sent message from DB for
+Failed to remove rejected Kyber prekeys
+Failed to reset sender key tracking for
+Failed to send primary initial presence
+Failed to send protocol receipt of type
+Failed to update sender key devices for
+Link preview URL must use http or https
+No SenderKeyRecord found for decryption
+No SenderKeyRecord found for encryption
+No app state recovery data received for
+Not sending any more retry receipts for
+PDO response WebMessageInfo missing key
+PDO response has unparseable remote_jid
+Poll add-option requires an option name
+Profile picture not allowed: status 405
+Server rejected the newsletter reaction
+Snapshot recovery answering the ask for
+Timed out waiting for response to query
+WaMobileTcpSocket: port out of range in
+WaMobileTcpSocket: proxy CONNECT failed
+a view once message cannot be scheduled
+animated_wallpaper_id must not be empty
+app-state initial key generation failed
+auth client clearing stored credentials
+bot message GCM tag verification failed
+business access token response is empty
+business catalog appeal reason is empty
+business product name exceeds 256 bytes
+can't logout with Messenger credentials
+catalog limit must be between 1 and 100
+cert key doesn't match decrypted static
+certificate not valid yet (current time
+ciphertext does not match fileEncSHA256
+client_expiration carried an unusable t
+companion message ADV validation failed
+companion message omits ADV certificate
+connection changed during ADV bootstrap
+contactAction sync: missing id in index
+contacts modify missing 'new' attribute
+contacts modify missing 'old' attribute
+content length exceeded when encrypting
+could not decode the response body from
+decode business product delete response
+device missing required 'jid' attribute
+device registry cache delete failed for
+digestKey: failed to batch-load prekeys
+durable counter reservation is required
+failed to download media from last host
+failed to encrypt group message to send
+failed to enqueue decoded frame handler
+failed to fetch passkey request options
+failed to marshal client finish payload
+failed to parse PQ server hello payload
+failed to parse group in subgroups list
+failed to parse mediaretry notification
+failed to prune retained signed pre-key
+failed to send handshake finish message
+failed to send the group history notice
+failed to unmarshal index of mutation #
+favorite sticker requires media details
+group offer audio rate must be non-zero
+group retry requires an addressing mode
+group_info call-id does not match offer
+guest: prekey upload rate limit reached
+hash of unencrypted media doesn't match
+invalid identity key in prekey response
+invalid primary signed prekey signature
+invalid sender key distribution message
+kyber prekey signature must be 64 bytes
+label}] failed to create SQLite backend
+libsignal signature verification failed
+no decodable prekey available to upload
+notification scope is no longer current
+offline batch request failed, giving up
+packed string has odd flag without data
+pair-success is missing device-identity
+phone number must be a phone-number JID
+plaintext doesn't have expected padding
+pq noise server hello payload too short
+pre-onboarding setup failed, continuing
+prekey signature has unexpected content
+primary connection is not authenticated
+processBatch called without batchWriter
+protobuf field overran its parent field
+receipient present, but msg not from me
+received disconnect node during IQ wait
+required sender-key distribution failed
+retry request pq session rebuild failed
+retry requests require a message stanza
+sender key distribution missing groupId
+sender key message is too far in future
+sender task channel closed unexpectedly
+shortcake: get-ref response missing ref
+some app-state sync key requests failed
+sticker pack zip has duplicate fileName
+target.tag} in join response has no jid
+that group invite link has been revoked
+unexpected peer encryption message type
+unreadable app-state patch response for
+unschedule message requires revealKeyId
+unsupported business native-flow button
+unsupported group epoch encryption type
+unsupported inherited suggestion reason
+}] DeviceSentMessage present but sender
+}] backend error reading message_secret
+Background init: Failed to fetch props
+Background saver: initial flush failed
+Batched sync: stopping before applying
+CAT refresh callback is not configured
+Enc node has no byte content, skipping
+Encrypt chunk did not deliver a result
+Failed to collect app state events for
+Failed to decompress history sync data
+Failed to fetch latest Baileys version
+Failed to get prekey for retry receipt
+Failed to init HMAC for master pairing
+Failed to persist readreceipts privacy
+Failed to re-subscribe to presence for
+Failed to remove upload temporary file
+Failed to retire group sender keys for
+Failed to send PDO request for message
+Failed to send post-connect passive IQ
+Failed to serialize group metadata for
+Failed to store message secret key for
+Failed to unmarshal newsletter message
+Gave up waiting for the writer holding
+GetClientPayload called with empty JID
+Group retirement intent superseded for
+Invalid HMAC from pair success message
+LIDs are not supported with onWhatsApp
+Media re-upload returned no directPath
+Missing signed prekey in retry receipt
+Missing timestamp in last message list
+Rotate ADV channel didn't accept event
+Server certificate verification failed
+Unexpected child in media_conn element
+action}, unexpected response structure
+app-state sync has blocked collections
+business JID must be a user or LID JID
+business access token nonce is invalid
+business catalog appeal reason exceeds
+business merchant entity name is empty
+business merchant entity type is empty
+call: failed to send offer ack receipt
+catalog owner authentication failed at
+connection attempt already in progress
+connection closed during ADV bootstrap
+context} superseded by newer lifecycle
+deferred history retransmission failed
+didn't find any attachments in message
+didn't get any mutations from download
+digestKey: failed to load Kyber prekey
+failed handling incoming retry request
+failed to derive call receipt from jid
+failed to get message from retry store
+failed to marshal IK handshake message
+failed to open mediaretry notification
+failed to process group history bundle
+failed to retry message secret deletes
+failed to send scheduled phone request
+failed to unmarshal handshake response
+field} requires the key of the message
+group invite requires an active roster
+group query failed on a shared attempt
+hash of media ciphertext doesn't match
+history sync work queue is unavailable
+invalid messageSecret length: expected
+invalid noise intermediate certificate
+local PrePairCallback rejected pairing
+logging out due to stream control node
+missing parts of IK handshake response
+missing required registration material
+mobile trust keys must not be all zero
+name} recovery needs are still missing
+newsletter create returned no envelope
+newsletter update returned no envelope
+own LID not available for WASA message
+pair-success account signature invalid
+persistent store teardown had failures
+phash canonical buffer overflow: needs
+reason:?} connect failure, logging out
+received a server error response: code
+shareGroupHistory requires a group jid
+signal pkmsg base key is not canonical
+signal pqxdh pre-key signature invalid
+stream end stanza is not a binary node
+the plugin event sequence is exhausted
+the store doesn't contain a device JID
+transfer host failed, trying next host
+unordered pending producer occurrences
+you're not participating in that group
+0} was deferred to a later connection
+Buffer timeout reached, auto-flushing
+Failed to close upload temporary file
+Failed to decode HistorySync protobuf
+Failed to fetch link preview resource
+Failed to flush identity deletion for
+Failed to format reporting token JIDs
+Failed to parse business notification
+Failed to parse verified_name node in
+Failed to read sender key devices for
+Failed to send ACK response to waiter
+Failed to send delivery receipt burst
+Failed to send post-connect active IQ
+Failed to unmarshal JSON in mex event
+Got unexpected websocket message type
+HKDF output has unexpected length for
+Invalid QR identity public key base64
+Invalid node: tag cannot be undefined
+Missing identity key in retry receipt
+Missing media_key for encrypted media
+No image processing library available
+PQ ServerHello payload too short: got
+Plugin installation rollback panicked
+Poll vote GCM tag verification failed
+Remote Signal store failed to migrate
+Remote store could not decode message
+Signed pre-key is missing ID or value
+The scheduled message key needs an id
+USync disappearing mode is missing 't
+Unknown newsletter notification child
+app-state missing key callback failed
+app-state sync reached max iterations
+at least one identity key is required
+at least one sticker hash is required
+context} requires registered identity
+could not authenticate primary bundle
+could not prepare the media reference
+dropping the transition record failed
+duplicate index within a single patch
+expected a waiting_room_update stanza
+failed applying failure stanza action
+failed to ack message without receipt
+failed to clear identity and sessions
+failed to compute identity shared key
+failed to delete business cover photo
+failed to deserialize sender key from
+failed to dial whatsapp web websocket
+failed to download external mutations
+failed to get latest app state key ID
+failed to handle devices notification
+failed to initialize the device store
+failed to mark PQ prekeys as uploaded
+failed to marshal message application
+failed to mix noise private key in IK
+failed to mix server ephemeral key in
+failed to mix server static key in IK
+failed to parse media connection host
+failed to parse mex notification JSON
+failed to parse sticker pack response
+failed to render sticker pack preview
+failed to truncate file to remove MAC
+failed to unmarshal noise certificate
+failed to upload business cover photo
+field}.messageSecret must be 32 bytes
+file_enc_sha256 must contain 32 bytes
+hash of media plaintext doesn't match
+history retransmission policy changed
+index out of double byte token bounds
+invalid business address message text
+invalid ciphertext framing or padding
+invalid conditional reveal key length
+invalid kyber prekey reservation size
+invalid mobile environment identifier
+invalid or duplicate sticker metadata
+invalid pack entry count or tray icon
+invalid protobuf fixed32 field length
+invalid protobuf fixed64 field length
+key bundle response missing list node
+leaf certificate signature is invalid
+media_conn response contains no hosts
+mediaretry stanza id mismatch: sealed
+message is not a group history bundle
+mex argo: backreference type mismatch
+mex argo: unexpected omittable marker
+mobile server certificate has expired
+moving existing native session to LID
+name:?} came back but was not applied
+name} must be a positive safe integer
+newsletter JID user exceeds 256 bytes
+newsletter fetch returned no envelope
+noise registration payload is missing
+original message secret key not found
+owned mapping learning worker stopped
+pack exceeds decompressed size limits
+participant list is too large to hash
+plugin_id}` requires missing plugin `
+plugin_id}` resource closure panicked
+prekey node doesn't contain value tag
+prepare business product image upload
+primary linking key derivation failed
+registration attempt budget exhausted
+registration cooldown has not elapsed
+response is missing collection status
+scheduled message could not be stored
+sender key message iteration is stale
+sender private signing key is missing
+signal batched session persist failed
+signal digest hash has invalid length
+signal one-time prekey cleanup failed
+signal rotate key validation mismatch
+snapshot recovery names no collection
+sticker pack endpoint returned status
+the interceptor did not claim this IQ
+the own device list could not be read
+the plugin task capacity is exhausted
+unexpected end of binary node payload
+unexpected intermediate issuer serial
+waiting-room update identity mismatch
+}] Batch session decrypt failed (type
+}] msmsg: alternate jid lookup failed
+}] msmsg: no target_sender resolvable
+}` failed-install task cleanup failed
+Batched sync: dropping the round for
+Could not ask the primary to rebuild
+Failed to decode decrypted plaintext
+Failed to download history sync blob
+Failed to get phone-number alias for
+Failed to mark sender key forget for
+Failed to parse client pairing props
+Failed to parse fb:call notification
+Failed to parse passkey notification
+Failed to persist group metadata for
+Failed to persist migration mappings
+Failed to persist own LID-PN mapping
+Failed to publish group metadata for
+Failed to remove rejected PQ prekeys
+Failed to send app state key request
+HKDF-SHA256 output length is invalid
+History-sync call harvest: malformed
+MEX payload contained an invalid JID
+Media file is truncated or malformed
+SHA-256 mismatch for plaintext media
+Signed pre-key rotation check failed
+String(opKey)} persist IDs not found
+Unhandled encrypt notification child
+addon sender pairs must not be empty
+app-state key request failed for all
+app-state pagination did not advance
+business catalog response is missing
+can't send message to unknown server
+cannot be added and removed together
+client construction did not activate
+client lifecycle installation failed
+coex pairing string has an empty ref
+coex pairing string platform must be
+country_code response is missing iso
+deferred sender-key cold mark failed
+device registry DB lookup failed for
+device registry cache set failed for
+enc_payload too short: need at least
+failed to add message to retry store
+failed to decode decrypted bot chunk
+failed to delete extra identity keys
+failed to derive pairing-handoff key
+failed to drop staged signed pre-key
+failed to get broadcast list members
+failed to get prekey count on server
+failed to marshal poll vote protobuf
+failed to parse passkey notification
+failed to prepare sessions for retry
+failed to process pre-key bundle for
+failed to query next kyber prekey ID
+failed to read stored message secret
+failed to remove rejected pq prekeys
+failed to unmarshal graphql response
+failure}; failed to clear the writer
+given message is not a media message
+got empty response to prekey request
+group-info participant count exceeds
+history notification decoder stopped
+incomplete group experiment property
+index out of double byte token index
+index} could not be read as an image
+internal channel closed unexpectedly
+invalid ML-KEM-512 public key length
+invalid app-state collection version
+invalid conditional reveal IV length
+invalid group-call integer attribute
+invalid messageSecret size: expected
+invalid mobile registration endpoint
+invalid mobile session configuration
+invalid node tag for message publish
+invalid or reused Noise key material
+invalid relay latency address length
+invalid retry encrypted encType code
+link preview thumbnail upload failed
+link-code companion_finish timed out
+load_device_record: DB lookup failed
+malformed registration JSON response
+media delete failed with status code
+message_secret must be 32 bytes, got
+mex argo: unexpected nullable marker
+missing DeleteNewsletter MEX binding
+missing group-call integer attribute
+missing membership_approval_requests
+newsletter sends do not accept typed
+no device resolved for the recipient
+noise frame codec is not initialized
+owned ADV device sync worker stopped
+pack data exceeds limits or is empty
+pack media key must contain 32 bytes
+pair-success device-identity must be
+pending occurrence identity conflict
+pending occurrence revision conflict
+plugin_id}` has an invalid version `
+receipts require an incoming message
+received unexpected IQ response type
+remote Signal store could not resend
+reverting the history consent failed
+sessionId must be a non-empty string
+signal digest response is incomplete
+signal rotate key unrecognized error
+single_select needs at least one row
+stanza id must be a non-empty string
+states[name].version}, parking after
+sticker file is missing from archive
+sticker hashes must contain 32 bytes
+sticker pack coverThumbnail is empty
+the CDN rejected the media reference
+unrecognized receipt type suppressed
+unsupported application data payload
+wait for business access token nonce
+while waiting for handshake response
+write-behind discarded pending write
+}] Ignoring malformed auxiliary SKDM
+ADVDeviceIdentity missing key_index
+Deferring identity-change flush for
+Failed to build a PQXDH session for
+Failed to create snapshot for pkmsg
+Failed to decode cached message for
+Failed to encode node transport ack
+Failed to enqueue history sync task
+Failed to get LID for hosted device
+Failed to get peer recipient PN for
+Failed to migrate signal store from
+Failed to parse device notification
+Failed to persist group metadata on
+Failed to persist usync LID mapping
+Failed to retain live pending retry
+Failed to upload pre-keys to server
+Key bundle present but rejected for
+Missing media_conn node in response
+Mobile API is not supported anymore
+No session found to decrypt message
+Producer recovery admission refused
+SKDM session setup failed for group
+Skipping group metadata publish for
+Still waiting on the writer holding
+Too many redirects for link preview
+USync key-index-list is missing 'ts
+WA_MESSAGE_SECRET_BYTES} bytes (got
+account_sync privacy refresh failed
+an effect of an epoch change failed
+app-state collection request failed
+app-state mutation flush incomplete
+blocklist target must be a user jid
+business collection update is empty
+client ownership unavailable during
+collection missing 'name' attribute
+companion key bundle is unavailable
+conflicting group experiment values
+could not allocate the media buffer
+decode newsletter deletion response
+didn't find invite code in response
+download response body is empty for
+duplicate wa client plugin exposeAs
+encrypt-count: prekey upload failed
+failed to create final write cipher
+failed to create kyber prekey state
+failed to decode poll vote protobuf
+failed to decrypt IK server payload
+failed to decrypt scheduled message
+failed to encrypt message for retry
+failed to inflate compressed stanza
+failed to marshal armadillo message
+failed to marshal handshake message
+failed to marshal message transport
+failed to marshal reaction protobuf
+failed to prepare message for retry
+failed to process scheduled message
+failed to read upload response from
+failed to refresh media connections
+failed to send IK handshake message
+failed to send history sync receipt
+failed to send pairing confirmation
+guarded send refused before handoff
+hydrated URL must be absolute HTTPS
+identity key refused for user: code
+identity persistence worker stopped
+ignoreKey: remoteJid array is empty
+ignoring unknown privacy token type
+index} is the same image as sticker
+invalid binary node attribute entry
+invalid business native-flow button
+invalid disappearing timer provided
+invalid mex newsletter notification
+invalid protobuf group field length
+invalid sender key signature length
+invalid signal digest response type
+invalid signal rotate response type
+link preview thumbnail fetch failed
+media buffer memory budget exceeded
+media_conn response has invalid ttl
+media_conn response is missing auth
+message content is not a byte slice
+message publish ack node missing id
+mex argo: missing string terminator
+missing active WASA root secret for
+missing group-call string attribute
+missing parts of handshake response
+newsletter JID user must be numeric
+newsletter_metadata MEX sync failed
+noise certificate signature invalid
+noise handshake frame timeout after
+notification missing 'id' attribute
+packId may only use letters, digits
+pair-success HMAC validation failed
+pair-success missing required nodes
+patch mutation is missing operation
+peer data operation timed out after
+pending comms frame buffer overflow
+phoneNumber must be digits only (no
+post-login media_conn warmup failed
+prekey value has unexpected content
+remote Signal store refused pairing
+reporting the pairing status failed
+request business access token nonce
+requires exactly one image or video
+response is missing product_catalog
+server response missing pairing ref
+signal operation sequence exhausted
+signal rotate key generated bad key
+that group invite link is not valid
+the given data is not a valid image
+the plugin event endpoint is closed
+the plugin host has not started yet
+unchecked device response was stale
+unexpected non-empty input state (v
+unsupported pending journal version
+upload source changed between reads
+}] Failed processing plaintext from
+A carousel needs at least one card
+A document header needs a mimetype
+Ambiguous app-state mutation order
+Cannot derive from empty media key
+Discarding stale prekey bundle for
+Failed to clear rejected Kyber SET
+Failed to delete all identities of
+Failed to get PN for hosted device
+Failed to handle retry receipt for
+Failed to mark prekeys as uploaded
+Failed to parse group notification
+Failed to process HistorySync data
+Failed to reconnect after 515 code
+Failed to resume LID migration for
+Failed to send acknowledgement for
+Failed to send clean dirty bits IQ
+Failed to store LID-PN mapping for
+Failed to store app state sync key
+Failed to store re-issued tc_token
+Failed to store sent message to DB
+Failed to verify account signature
+IQ request ID is already in flight
+Invalid QR noise public key base64
+Invalid identity public key length
+Pre-key upload failed, retrying in
+Retry bundle Kyber key is unusable
+Server returned empty tc_token for
+Unexpected business nonce response
+Unsupported session deletion scope
+Upstream lifecycle rollback failed
+WaMobileTcpSocket: invalid host in
+WaMobileTcpSocket: invalid port in
+a pair code is already outstanding
+binary protocol marshalling failed
+business address exceeds 512 bytes
+business hours timezone is invalid
+chatstate is not supported for jid
+client_too_old auto-recover failed
+collection} did not move it past v
+collection} is missing snapshotMac
+context} requires registered meJid
+device registry no longer contains
+didn't find picture ID in response
+didn't find required JID attribute
+email length must be between 1 and
+empty primary ephemeral public key
+encrypt-digest: digest sync failed
+failed to ack undecryptable stanza
+failed to check session recreation
+failed to clear untrusted identity
+failed to create final read cipher
+failed to create key bundle cipher
+failed to decode binary node frame
+failed to decode reaction protobuf
+failed to decrypt incoming message
+failed to delete extra sender keys
+failed to deserialize session with
+failed to encrypt peer message for
+failed to generate reporting token
+failed to get contact list from db
+failed to get phone number for LID
+failed to marshal WebAuthnResponse
+failed to marshal comment protobuf
+failed to marshal consumer message
+failed to mix noise private key in
+failed to mix server static key in
+failed to parse read receipt attrs
+failed to reserve kyber prekey IDs
+failed to set business cover photo
+fieldPrefix} missing identity node
+full history sync on demand failed
+group history bundle has no sender
+group-direct audience became empty
+group_update is missing group_info
+invalid business flow message text
+invalid business product image URL
+invalid business product list text
+invalid business product video URL
+invalid field tag in protobuf data
+invalid mobile application version
+invalid mobile registration policy
+invalid or duplicate archive entry
+invalid pack size or sticker count
+invalid retry replay payload field
+invalid scheduled message protobuf
+invalid signal digest response tag
+invalid signal rotate response tag
+keep alive called when WS not open
+kind} mutation: malformed chat JID
+last block is not the correct size
+link preview blocked: private host
+media no longer available on phone
+missing parts of noise certificate
+missing public key type identifier
+missing response discriminator for
+no passkey linking cache available
+noise session replaced during send
+pack exceeds serialized size limit
+padding is greater then the length
+pending receipt capacity exhausted
+placeholder resend: request failed
+prekey node doesn't contain ID tag
+primary_hello ref mismatch ignored
+registration clock moved backwards
+requested call-link token is empty
+required session or key is missing
+retry message ID must not be empty
+retry request processed and resent
+root} response, product is missing
+sender-key chain lookup failed for
+skipping undecodable prekey record
+this bundle is not addressed to me
+unexpected PQ ServerHello KEM name
+unexpected group snapshot envelope
+unexpected number of colons in JID
+unmatched protobuf end-group field
+unsupported group epoch encryption
+update business product visibility
+username key must contain 4 digits
+Background LID-PN learning failed
+Closing a held connection because
+Failed to build PQXDH session for
+Failed to compute group phash for
+Failed to get missing key IDs for
+Failed to issue privacy token for
+Failed to parse chat state update
+Failed to parse prekey bundle for
+Failed to replenish Kyber prekeys
+Failed to save privacy token from
+Failed to send node transport ack
+HKDF expand failed for adv_secret
+Handler for undecryptable message
+Incomplete regular app-state sync
+Invalid IV size: expected 12, got
+LID not set, cannot send to group
+Not asking the primary to rebuild
+Offline sync still draining after
+Pending device sync finished with
+Received message with old counter
+Request closed without a response
+Retained producer recovery failed
+Retained projection decode failed
+Skipping deletion of non-existent
+Timeout waiting for key share for
+Transport close did not finish in
+Unexpected event during handshake
+Unhandled encrypted message (type
+addon GCM tag verification failed
+argo decoding is currently broken
+bootstrap identity worker stopped
+business GraphQL response exceeds
+business collection name is empty
+carousel reply IDs must be unique
+certificate expired (current time
+coex provider qr is missing nonce
+collection} has terminal exitCode
+color_scheme_id must not be empty
+create action missing group child
+decoded audio has no channel data
+decoded response has no root node
+device-list response omitted user
+failed to ack message after error
+failed to close decompress reader
+failed to decode comment protobuf
+failed to decode message protobuf
+failed to extract keys for mixing
+failed to fetch reachout timelock
+failed to flush abandon watermark
+failed to flush prekey watermarks
+failed to get WASA root secret ID
+failed to marshal ProloguePayload
+failed to marshal device identity
+failed to parse bool in attribute
+failed to parse media connections
+failed to parse sender of message
+failed to parse uint in attribute
+failed to query media connections
+failed to reconnect after pairing
+failed to send initial passive iq
+failed to store user device lists
+failed to unmarshal mutation list
+failed to update business profile
+file_sha256 must contain 32 bytes
+frame cancelled before encryption
+get identity verification devices
+group history bundle is too large
+id}` is registered more than once
+invalid app-state collection name
+invalid bootstrap identity length
+invalid business native-flow text
+invalid business product currency
+invalid business product identity
+invalid jid in membership request
+invalid mobile media HTTP profile
+invalid mobile media upload route
+invalid node tag for message send
+invalid or duplicate archive name
+invalid pending producer identity
+invalid prekey in prekey response
+invalid recovery alias namespaces
+invalid retry replay payload mode
+key bundle response list is empty
+live projection exceeds admission
+local identity key is unavailable
+media upload refused as too large
+message has no downloadable media
+mex argo: unknown wire type token
+mex argo: unterminated wire count
+missing or invalid group-call jid
+monotonic time advance overflowed
+namespace}]: serialise failed for
+newsletter tos auto-accept failed
+no sticker pack found in response
+plaintext is not the correct size
+poll vote decrypt failed: primary
+pq prekey replenish retry errored
+primary protocol operation failed
+retry receipt has invalid to attr
+retry receipt is missing retry.id
+sender-key distribution encrypted
+signal pqxdh decapsulation failed
+signal versioned content is empty
+status privacy action has no mode
+templateButtons must not be empty
+the client is no longer available
+the plugin event router is closed
+the plugin scope is shutting down
+transactWith failed, rolling back
+truncated varint in protobuf data
+unexpected batch group error code
+unexpected end of protobuf stream
+user_action is missing raise_hand
+varint exceeds safe integer range
+verification code must be exactly
+}; continuing with returned users
+}] msmsg: alternate lookup failed
+}` failed-install rollback failed
+ADV persistence admission closed
+App-state key request failed for
+App-state preparation failed for
+Error sending close to websocket
+Failed to add LID-PN mapping lid
+Failed to build nack for message
+Failed to create own LID session
+Failed to delete all sessions of
+Failed to establish session with
+Failed to fetch privacy settings
+Failed to parse chatstate stanza
+Failed to read the PQ session of
+Failed to send retry receipt for
+GraphQL response is missing data
+Invalid identity key length: got
+Invalid or empty LID user for PN
+LID reconcile persist failed for
+LID user found in LID fetch call
+Media re-upload failed by device
+Media upload failed on all hosts
+Missing signed pre-key signature
+Node handling is taking long for
+SUCCESS result but no directPath
+Scheduled DM phash repair failed
+Sender-key retirement failed for
+This message cannot be scheduled
+Unable to resolve LID for PN JID
+Unable to resolve PN JID for LID
+Unexpected data length: expected
+Unrecognized chat presence state
+Warnings while updating hash for
+a sticker pack needs a publisher
+background queue coalesce failed
+business cover photo ID is empty
+business email exceeds 320 bytes
+business profile update is empty
+call-link capability is required
+can't set disappearing time in a
+coex provider qr must start with
+connect superseded by disconnect
+custom IQ response parser failed
+decode business GraphQL response
+decode business catalog response
+decrypted payload observer threw
+digestKey: hash mismatch (server
+duplicate_hosted_pairing_request
+edge routing info too large (max
+entrypoint} missing after update
+error in handling received frame
+execute business GraphQL request
+external blob not pre-downloaded
+failed to attach reporting token
+failed to decode patch, skipping
+failed to decrypt event response
+failed to decrypt normal message
+failed to decrypt prekey message
+failed to decrypt secret message
+failed to delete message secrets
+failed to encode stanza response
+failed to encrypt PairingRequest
+failed to encrypt secret message
+failed to get message secret for
+failed to hash newsletter upload
+failed to marshal PairingRequest
+failed to marshal client payload
+failed to marshal compiled patch
+failed to marshal mutation index
+failed to parse int in attribute
+failed to persist message secret
+failed to persist messageSecrets
+failed to prune expired tctokens
+failed to query existing prekeys
+failed to reconcile session with
+failed to run digest after login
+failed to send handshake message
+failed to send hist_sync receipt
+failed to unmarshal IG transport
+failed to write checksum to file
+get business merchant compliance
+group refresh connection retired
+hex string must have even length
+invalid business product section
+invalid client_revision in sw.js
+invalid pattern length: expected
+invalid pending occurrence count
+invalid primary linking protobuf
+invalid primary linking response
+invalid signal public key length
+invalid string to pack as nibble
+leaf certificate issuer mismatch
+login success not received after
+lt hash input alignment mismatch
+marshal business address message
+media download exceeded maxBytes
+media path is not a regular file
+missing required attribute 'from
+noise session is not established
+patch mutation is missing record
+patch version mismatch: expected
+plaintext is empty, cannot unpad
+plugin dependency cycle involves
+plugin tasks did not stop within
+prekey ID has unexpected content
+prepare business GraphQL request
+redirect to private host blocked
+registration completion is stale
+request ID is already registered
+response did not confirm success
+scheduleAt must be in the future
+scheduled message failed to post
+set business merchant compliance
+socket closed and retry disabled
+stock_image_id must not be empty
+too many receipt types specified
+transaction failed, rolling back
+transport is already established
+truncated field in protobuf data
+unexpected group-call attributes
+unexpected number of dots in JID
+unsupported core content payload
+username resolved to non-LID JID
+Connection Terminated by Server
+Failed to check device registry
+Failed to clean up sent message
+Failed to create SQLite backend
+Failed to decode DB message for
+Failed to delete identities for
+Failed to download history sync
+Failed to encrypt for recipient
+Failed to fetch passkey options
+Failed to get current app state
+Failed to get local version for
+Failed to get prekeys to upload
+Failed to get privacy token for
+Failed to parse blocklist entry
+Failed to save business name of
+Failed to send delivery receipt
+Failed to send initial presence
+Failed to send nack for message
+Failed to send pair-device-sign
+Failed to store inline contacts
+Failed to store issued tc_token
+Failed to update profile status
+Handler for unavailable message
+IQ error text must not be empty
+Invalid noise public key length
+No participant in group message
+Prekey digest comparison failed
+Received unknown top-level node
+Rejected invalid device command
+Skipping identity migration for
+Unknown native flow button type
+app-state mutation flush failed
+archive limits must be positive
+business flow data is too large
+business product image is empty
+cannot resolve FBID for bot jid
+clearing persisted routing info
+collection} has invalid version
+collection} is missing patchMac
+companion_finish returned error
+corrupt signed pre-key material
+couldn't find sender of message
+credentials are not initialized
+decode catalog product response
+digestKey: missing local prekey
+download external mutations for
+encode business GraphQL request
+external blob has no directPath
+failed to ack msmsg after error
+failed to compute shared secret
+failed to create SQLite backend
+failed to create key bundle GCM
+failed to create temporary file
+failed to decrypt group message
+failed to delete extra sessions
+failed to generate kyber prekey
+failed to get alternate JID for
+failed to handle incoming frame
+failed to initialize AES cipher
+failed to migrate identity keys
+failed to parse device from JID
+failed to parse upload response
+failed to prepare retry request
+failed to prepare to decompress
+failed to process prekey bundle
+failed to request offline batch
+failed to request prekey digest
+failed to reset PQ prekey state
+failed to seek to start of data
+failed to seek to start of file
+failed to send delivery receipt
+failed to send passkey response
+failed to store cached sessions
+failed to store message secrets
+failed to store sender key from
+failed to unmarshal application
+group epoch ciphertext is empty
+group invite target is required
+group offer rejected with error
+guarded device write failed for
+guarded send admission panicked
+guest: display name is required
+invalid binary node: empty list
+invalid business order identity
+invalid business profile update
+invalid enc_iv length: expected
+invalid legacy closed timestamp
+invalid message publish options
+invalid mobile Noise trust root
+invalid paired primary identity
+invalid pending journal integer
+invalid pending message payload
+invalid registration checkpoint
+invalid stored primary identity
+invalid varint in protobuf data
+invalid wrapped primary payload
+kyber prekey ID is still in use
+kyber prekey ID must be 3 bytes
+left} trailing byte(s) in block
+legacy producer requires replay
+live pending capacity exhausted
+media_key must contain 32 bytes
+mex argo: invalid boolean label
+mex argo: unknown backreference
+mex notification has GQL errors
+missing binary node content for
+missing jid in business profile
+mock admin POST returned status
+mock admin POST transport error
+newsletter deletion response ID
+newsletter sends do not support
+no app state sync key available
+no sync key available to upload
+persisting LID-PN mapping batch
+plugin host installation failed
+privacy token resolution failed
+proven peer identity is missing
+received invalid dirty bit node
+received stream:error with code
+recording the coex token failed
+registration timestamp overflow
+reveal key ID must not be empty
+revealKeyId requires scheduleAt
+s device list hash changed from
+screen-share target is required
+sender-key tracker clear failed
+session generation is exhausted
+shared-exclusive gate is closed
+signal digest validation failed
+signal identity sync user error
+snapshot recovery connection is
+sticker pack exceeds maximum of
+stream exceeded max bytes limit
+the IQ's connection has retired
+unexpected response with status
+unrecognized ciphertext version
+unsupported subprotocol version
+wa client plugin dispose failed
+websocket is already connecting
+}` rollback task cleanup failed
+ADV persistence worker stopped
+Batched sync: apply failed for
+Expected bytes in node content
+Failed to decode node in frame
+Failed to encode transport ack
+Failed to marshal account info
+Failed to replenish PQ prekeys
+Failed to send acknowledgement
+Failed to send pair error node
+Failed to store LID-PN mapping
+Failed to warm up LID-PN cache
+HMAC container missing details
+HMAC index verification failed
+Ignoring mismatching LTHash in
+Invalid media direct path port
+Invalid registration ID length
+Kyber prekey upload incomplete
+Message secret not found; pass
+Missing call info in call node
+Refusing snapshot recovery for
+Retry receipt handler panicked
+Skipping session migration for
+Snapshot recovery response for
+account_sync.picture iq failed
+business product image exceeds
+business product name is empty
+cannot nibble encode char code
+chunks must be between 1 and 3
+collection} is missing version
+comms connection timeout after
+cryptographic operation failed
+device id mismatch between jid
+didn't find required attribute
+digestKey: service unavailable
+domain:?} byte budget exceeded
+download external snapshot for
+duplicate business list row ID
+enc_type} Signal envelope from
+encrypted send pipeline failed
+ephemeral key agreement failed
+error deleting data from store
+error in validating connection
+expected a screen_share stanza
+expected a waiting_room stanza
+external blob was not resolved
+failed to decode msmsg payload
+failed to decode remote stanza
+failed to decode snapshot of v
+failed to decrypt notification
+failed to get WASA root secret
+failed to load sender key from
+failed to parse normal message
+failed to parse prekey message
+failed to parse version number
+failed to query next prekey ID
+failed to queue message secret
+failed to read PQ prekey state
+failed to save PQ prekey state
+failed to save cached sessions
+failed to send companion nonce
+failed to unmarshal mutation #
+failed to unpack remote stanza
+field} has invalid byte length
+field}.senderRatchetKeyPrivate
+guest: invite code is required
+history sync sink abort failed
+ignoreKey: only array is empty
+invalid business carousel text
+invalid business flow identity
+invalid business product price
+invalid message history bundle
+invalid noise leaf certificate
+invalid wrapped data: expected
+link preview html fetch failed
+lt hash output length mismatch
+max reconnect attempts reached
+media download sha256 mismatch
+message publish attempt failed
+mex argo: missing core segment
+mex argo: reader out of bounds
+mex notification has null data
+missing enc_iv in encrypt node
+missing required attribute jid
+mixed pending producer indices
+namespace}]: delete failed for
+newsletter sends do not accept
+no active WASA root secret for
+no prekey available for upload
+noise login payload is missing
+pack contains no sticker files
+pack contains too many entries
+patch_device_remove: device_id
+pending cleanup worker stopped
+plugin event endpoint capacity
+plugin_id}` lists dependency `
+pq prekey batch upload errored
+proven peer session is missing
+read business GraphQL response
+remote Signal store returned a
+scheduled time must be between
+session is already checked out
+setStatusPrivacy: invalid mode
+signal rotate key server error
+socket message handling failed
+sticker pack trayIcon.fileName
+store configuration is invalid
+the media route names no hosts
+too many relay latency entries
+trailing pending journal bytes
+transfer fallback to next host
+transport event channel closed
+unsupported media message type
+unsupported protobuf wire type
+unsupported screen-share state
+upload failed with status code
+upload response is larger than
+varint exceeds supported range
+websocket is already connected
+}` core-event handler panicked
+}` stanza interceptor panicked
+A list needs at least one row
+AES-256-GCM encryption failed
+Background saver flush failed
+Batched sync: stopping before
+Disconnected during handshake
+Failed to build a session for
+Failed to compute group phash
+Failed to delete sessions for
+Failed to persist LID mapping
+Failed to read group metadata
+Failed to reject pair-success
+Failed to send played receipt
+Group ADV recovery failed for
+History sync handler panicked
+JID decoded but user is empty
+Media redirect is not allowed
+No session to encrypt message
+Not sending retry receipt for
+Offline resume interrupted at
+Skipping malformed device JID
+Temporary ban connect failure
+WaComms requires noise config
+account_sync protocols failed
+app-state sync key is missing
+background queue is destroyed
+bot chunk auto-decrypt failed
+business cover photo is empty
+business list exceeds 30 rows
+catalog HTTP transport failed
+code approval was interrupted
+companion link-by-code failed
+companion provisioning failed
+context} returned non-iq node
+cryptographic provider failed
+decode external mutations for
+device-identity must be bytes
+didn't read enough bytes (got
+duplicate in-flight query tag
+duplicate wa client plugin id
+empty plaintext after decrypt
+expected a user_action stanza
+expected} rejected with error
+failed to close upload source
+failed to create noise socket
+failed to delete session with
+failed to migrate sender keys
+failed to parse group message
+failed to parse prekey digest
+failed to read audio mimetype
+failed to remove kyber prekey
+failed to resolve app version
+failed to send prekey request
+failed to send status mention
+failed to start decompressing
+failed to store kyber prekeys
+failed to unmarshal transport
+guarded send handoff panicked
+guest: call link has no token
+history sync is shutting down
+identity key agreement failed
+invalid ML-KEM-512 public key
+invalid business list section
+invalid group experiment code
+invalid max field bytes limit
+invalid message secret length
+invalid numeric username from
+invalid packed byte data type
+invalid packed length byte 0x
+invalid pending journal slice
+invalid prekey signal message
+invalid primary linking input
+invalid product ID in section
+invalid protobuf field number
+invalid sealed sender message
+invalid signal content length
+invalid stored message secret
+invalid string to pack as hex
+invalid use of deleted device
+leftover bytes after decoding
+lt hash input length mismatch
+marshal business flow message
+media upload request exceeded
+missing enc_p in encrypt node
+missing required attribute id
+missing snapshot mutation key
+missing sync node in response
+name}' value exceeds u32::MAX
+no prekey available to upload
+noise cipher operation failed
+own device-list warmup failed
+pending journal exceeds bound
+pending journal size overflow
+plugin runtime is unavailable
+raise-hand target is required
+read remote device identities
+readListSize with unknown tag
+revealKeyId must not be empty
+sender key iteration mismatch
+shutdown_signal: cannot watch
+signal batch key fetch failed
+signal device sync user error
+signal lid sync contact error
+unexpected leaf issuer serial
+unknown format in retry store
+unknown sending identity role
+unsupported group user action
+unsupported pairing challenge
+unsupported stream chunk type
+upload business product image
+waiting-room user is required
+websocket connect timeout for
+A status can mention at most
+Batched sync: max iterations
+Batched sync: not rebuilding
+Digest key validation failed
+Error parsing group metadata
+Error parsing presence event
+Error reading from websocket
+Expected 3 bytes for ID, got
+Failed to check base key for
+Failed to delete store after
+Failed to encrypt for device
+Failed to flush signal cache
+Failed to parse message info
+Failed to prepare key bundle
+Failed to store push name of
+Failed to store tc_token for
+Failed to store username for
+Immediate device sync failed
+Invalid pre-key value length
+MessageKey missing remoteJid
+Multi-device beta not joined
+Stored Kyber last-resort key
+a sticker pack holds at most
+a sticker pack needs a cover
+account_sync protocol failed
+business cover photo exceeds
+call: failed to parse stanza
+collection} is missing keyId
+comms connection state reset
+cryptographic backend failed
+decode external snapshot for
+decode product list response
+didn't get prekey bundle for
+digestKey: malformed request
+duplicate business hours day
+duplicate registration field
+encrypted file hash mismatch
+error sending logout request
+expected an enc_rekey stanza
+failed to create link cipher
+failed to create zlib reader
+failed to decode noise frame
+failed to decrypt mutation #
+failed to execute request to
+failed to extract final keys
+failed to fetch LID mappings
+failed to generate media key
+failed to get buffered event
+failed to get status privacy
+failed to hash upload source
+failed to load tctoken index
+failed to open upload source
+failed to read MAC from file
+failed to read upload source
+failed to resolve LID for PN
+failed to save tctoken index
+failed to send retry message
+failed to store LID mappings
+failed to store kyber prekey
+failed to store session with
+failed to unmarshal snapshot
+failed to verify server cert
+field} has no binary content
+field} in target message key
+foreign keys are not enabled
+frame socket is already open
+get linked business accounts
+group history bundle expired
+identity key unavailable for
+incoming stanza filter threw
+initial presence send failed
+invalid WASA root secret for
+invalid business flow action
+invalid business flow screen
+invalid business order state
+invalid mobile profile field
+invalid oldestMsgTimestampMs
+invalid plugin event topic `
+invalid retry replay payload
+invalid sender key signature
+label} returned invalid json
+malformed blocklist response
+media upload request stalled
+missing WhatsApp Web version
+missing protobuf bytes field
+missing value blob in record
+namespace}] failed to decode
+passive connect tasks failed
+plaintext file hash mismatch
+protobuf descent exceeds the
+read local device identities
+recipient is not on WhatsApp
+reorder business collections
+session already has a driver
+stanza ID mismatch: expected
+sticker metadata is required
+token storage worker stopped
+unexpected public key length
+unknown legacy base-key role
+unpadPkcs7 given empty bytes
+unrecognized message version
+unsupported protocol version
+unsupported signal operation
+unsupported subprotocol type
+update business cart setting
+wall time advance overflowed
+websocket closed before open
+Batched sync: stopping with
+Custom handler for enc type
+Dropping retry request from
+Failed to apply the patches
+Failed to build stanza nack
+Failed to check session for
+Failed to decrypt vote from
+Failed to fetch prekeys for
+Failed to fetch stream from
+Failed to read tc_token for
+Failed to save base key for
+Failed to save push name of
+Failed to send read receipt
+Failed to send timing reply
+Failed to store LID mapping
+Failed to upload PQ prekeys
+GCM tag verification failed
+Group device refresh failed
+HMAC container missing hmac
+Ignoring app state sync key
+PQ prekey upload incomplete
+Received app state sync key
+Retention admission refused
+Server rejected the message
+Skipping stale snapshot for
+Too many redirects fetching
+USync device is missing 'id
+USync sid must not be empty
+a sticker pack needs a name
+addon: parent lookup failed
+an edit cannot be scheduled
+app-state decode key(s) for
+authenticator backend error
+bot shutdown was incomplete
+cache teardown had failures
+call request id is required
+call-link token is required
+catalog HTTP request failed
+client is already connected
+client state prevented send
+context} group metadata for
+decode collections response
+delete business collections
+download failed with status
+enc_rekey has no ciphertext
+enc_rekey is missing encopt
+error in sending keep alive
+error in socket end handler
+event buffer database error
+event was already processed
+failed to decrypt bot chunk
+failed to decrypt poll vote
+failed to encode IQ request
+failed to encrypt poll vote
+failed to get companion ref
+failed to get group members
+failed to get privacy token
+failed to get user info for
+failed to load kyber prekey
+failed to load session with
+failed to obtain extra info
+failed to open archive file
+failed to parse IQ response
+failed to prefetch sessions
+failed to read random bytes
+failed to send message node
+failed to unmarshal patch #
+failed to update state hash
+failed to upload PQ prekeys
+failed to verify mutation #
+failed to write full buffer
+incoming frame is too large
+invalid business hours mode
+invalid children for header
+invalid cryptographic input
+invalid hydrated call phone
+invalid mobile TCP endpoint
+invalid mobile media Origin
+invalid mutation value blob
+invalid pending edit origin
+label}] failed to build bot
+malformed identity for user
+missing index MAC in record
+missing persistence manager
+missing sync action version
+mutation index MAC mismatch
+mutation value MAC mismatch
+namespace}]: get failed for
+namespace}]: set failed for
+nct salt sync remove failed
+noise session socket closed
+non-string action value for
+participant} has no devices
+passkey continuation failed
+patch snapshot MAC mismatch
+patch_device_add: device_id
+pq prekey replenish errored
+primary linking AEAD failed
+received stream:error other
+registration info not found
+response is missing product
+signal lid sync user errors
+sticker pack request failed
+t.length} bytes, but pad is
+unexpected publish response
+unpackByte with unknown tag
+unsupported call-link media
+unsupported secret enc type
+unsupported syncd operation
+value} as a protobuf varint
+w:gp2 notification rejected
+websocket connect error for
+}: not sent by this account
+}] Batch group decrypt from
+}] secret_encrypted_message
+App state key not present!
+Batched sync: not applying
+Direct reader claim failed
+Failed to compute DM phash
+Failed to decompress frame
+Failed to fetch prekey for
+Failed to get tc_token for
+Failed to send receipt for
+Failed to send stanza nack
+Failed to set username key
+Gave up waiting to reserve
+HMAC initialization failed
+Invalid dirty notification
+Invalid media download URL
+Missing response in item #
+No session state available
+Pending device sync failed
+Timeout waiting for socket
+URL must be absolute HTTPS
+WebMessageInfo missing key
+appeal business collection
+call stanza handler failed
+call stanza id is required
+call: failed to send typed
+certification match failed
+collection} is missing mac
+corrupt group metadata for
+create business collection
+decode collection response
+duplicate business feature
+failed to ack notification
+failed to clear dirty bits
+failed to decode app state
+failed to decrypt reaction
+failed to encrypt mutation
+failed to encrypt reaction
+failed to marshal mutation
+failed to migrate sessions
+failed to preallocate file
+failed to read full buffer
+failed to save identity of
+failed to send inbound ack
+failed to send usync query
+failed to upgrade database
+file length does not match
+fileEncSHA256 must contain
+invalid PutLIDMapping call
+invalid base64 payload for
+invalid business hours day
+invalid business list text
+invalid business owner JID
+invalid chat theme request
+invalid comment target key
+invalid kyber prekey count
+invalid message key length
+invalid messageTimestampMs
+invalid mobile certificate
+invalid muteEndTimestampMs
+invalid newsletter request
+invalid noise server hello
+invalid pino module export
+invalid primary public key
+invalid registration field
+invalid remote fingerprint
+invalid sender key message
+invalid sender key session
+invalid specific hours for
+keepalive reconnect failed
+media key derivation error
+media upload hash mismatch
+message id cannot be empty
+missing hostname attribute
+missing required attribute
+no JID candidates supplied
+no LID known for recipient
+no history receivers given
+opName} argo decode failed
+order ID exceeds 256 bytes
+pair-success hmac mismatch
+parse WhatsApp ad identity
+passkey linking flow error
+patch version mismatch for
+recv invalid presence node
+regular_high replay failed
+retry store cleanup failed
+socket resume requested by
+socket runtime error event
+stanza is missing required
+string too large to encode
+unknown_onboarding_surface
+unsupported signal payload
+unsupported signal version
+update business collection
+upload host answered after
+websocket is not connected
+AES-CBC decryption failed
+AES-GCM decryption failed
+AES-GCM encryption failed
+Enc node has unknown type
+Failed to parse user node
+Failed to re-upload media
+Failed to resolve LID for
+Failed to send media pong
+Failed to send pong reply
+Failed to store usernames
+FlushScope timed out with
+Group phash repair failed
+Invalid account signature
+Invalid double token dict
+Invalid media direct path
+MEX payload parsing error
+Missing business agent ID
+Received stream end frame
+Storage maintenance error
+USync returned no LID for
+Unsupported session scope
+additional_params exceeds
+addon auto-decrypt failed
+authentication failed for
+business email is invalid
+buttons must not be empty
+cache reset finished with
+cannot resolve non-PN JID
+cannot start message loop
+client has been shut down
+created_jid} created, but
+database connection error
+didn't find app state key
+duplicate collection move
+encryption failed for all
+error in handling message
+event} payload; index has
+expected notification tag
+failed deleting tmp files
+failed handling dirty bit
+failed to decode protobuf
+failed to decode response
+failed to decrypt comment
+failed to decrypt message
+failed to delete identity
+failed to drop PQ session
+failed to encrypt comment
+failed to execute request
+failed to fetch app state
+failed to generate prekey
+failed to get device list
+failed to initialize HMAC
+failed to marshal message
+failed to marshal payload
+failed to prepare request
+failed to remove tmp file
+failed to reset app state
+failed to send query node
+failed to unmarshal patch
+failed to verify snapshot
+fewer bytes than its size
+got error getting prekeys
+guest: generate device id
+invalid IV size: expected
+invalid app-state request
+invalid business list row
+invalid community request
+invalid expirationSeconds
+invalid local fingerprint
+invalid persisted session
+invalid primary operation
+invalid protobuf encoding
+invalid reveal key length
+invalid sync response tag
+invalid tag for list size
+key-index-list 'ts' value
+keyId} is out of boundary
+label} failed with status
+label} missing directPath
+label}: incomplete (fatal
+legacy ciphertext version
+live reservation overflow
+local media writer failed
+message too far in future
+mex argo: wire pool index
+mex argo: wire stream for
+missing noise certificate
+missing sync action index
+missing transport factory
+missing value in category
+name:?} remains retryable
+namespace}]: clear failed
+pack contains no stickers
+passkey auto-drive failed
+pending node id collision
+persisting LID-PN mapping
+pn_jid required for block
+pq prekey pool incomplete
+query node id is required
+received stream:error ack
+recipient cannot be empty
+record missing public key
+require atleast 1 contact
+sender token issue failed
+socket closed before open
+stanza id cannot be empty
+that group does not exist
+truncated pending journal
+unknown legacy chain role
+unknown media retry error
+unknown media upload type
+unknown offline node type
+wa client plugin exposeAs
+Error decrypting message
+Failed to download media
+Failed to parse chat JID
+Failed to send ack burst
+Failed to send keepalive
+Failed to unmarshal node
+Invalid link preview URL
+Invalid media route host
+Invalid media route port
+Invalid signature length
+LID store is unavailable
+LID-PN lookup failed for
+Own-account receipt from
+Possibly failed to parse
+The socket was destroyed
+Unexpected redirect from
+Unknown association type
+app-state enum index arg
+call creator is required
+callback timed out after
+cipher encryption failed
+coex history send failed
+database operation error
+delete business products
+device 'key-index' value
+duplicate USync protocol
+duplicate message, chain
+enc_rekey is missing enc
+enc_type} has no content
+failed to add PQ prekeys
+failed to delete session
+failed to get LID for PN
+failed to initialize GCM
+failed to open transport
+failed to read write key
+failed to resolve PN for
+failed to send retry ack
+failed to verify patch v
+get business eligibility
+group refresh incomplete
+handoff did not complete
+has invalid content type
+invalid base64 character
+invalid blocklist target
+invalid dictionary token
+invalid final media size
+invalid number value for
+invalid plaintext length
+invalid raise-hand-state
+invalid string value for
+invalid ws module export
+local LID is unavailable
+media download cancelled
+mimetype is required for
+missing key ID in record
+missing name in category
+more bytes than its size
+name}' attribute exceeds
+nct salt sync set failed
+no message IDs specified
+passive active iq failed
+phash is not valid utf-8
+phone number is required
+pq prekey upload errored
+pq prekey upload refused
+receiver chain is closed
+remove_companions_failed
+secret_encrypted_message
+sender key state missing
+signal rotate key failed
+signal session not found
+smb nonce length must be
+snapshot recovery is for
+store has been destroyed
+transfer timed out after
+unknown business feature
+unknown device operation
+unknown participant type
+unsupported message type
+unsupported payload type
+unsupported proxy scheme
+unsupported string token
+user_jid}; skipping user
+version number not found
+Batched sync: deferring
+Crypto operation failed
+Failed to decrypt frame
+Failed to parse message
+Failed to parse receipt
+Failed to parse user ID
+Failed to send reaction
+Gave up waiting to sync
+InvalidMessageException
+MAC verification failed
+MEX GraphQL error: code
+Message processing took
+Missing file_enc_sha256
+No sender key for group
+Owned token storage for
+Protobuf decoding error
+Skipping label mutation
+Unknown connect failure
+Unsupported protocol in
+admission after handoff
+app state key not found
+appeal business product
+bad PKCS7 padding bytes
+client is not connected
+client is not logged in
+companion_finish failed
+create business catalog
+create business product
+decode catalog response
+digestKey: server error
+duplicate collection ID
+ensure identity key for
+error in decoding frame
+error in handling msmsg
+every media host failed
+expected type='business
+failed to create cipher
+failed to fetch prekeys
+failed to get app state
+failed to open database
+failed to read read key
+failed to read response
+failed to remove prekey
+failed to send order IQ
+failed to unpad message
+field}.senderSigningKey
+frame is too large (max
+has an invalid reply ID
+invalid binary node tag
+invalid byte for nibble
+invalid bytes value for
+invalid coex entrypoint
+invalid document ID for
+invalid durationSeconds
+invalid hydrated button
+invalid kyber prekey id
+invalid max bytes limit
+invalid message content
+invalid primary journal
+invalid request options
+invalid source revision
+invalid string with tag
+invalid truncated value
+kyber prekey generation
+live retention overflow
+mismatching content MAC
+missing prekeys device[
+no privacy token stored
+noise session not ready
+parse Facebook business
+participant} has no jid
+poll vote crypto failed
+remote stanza has no id
+signal digest iq failed
+synthetic backend error
+toError(error).message}
+unexpected content type
+unexpected nonce length
+unpackNibble with value
+unsupported contact JID
+update business product
+websocket connect error
+websocket not connected
+websocket runtime error
+AES-GCM decrypt failed
+AES-GCM encrypt failed
+All encryptions failed
+App-state key share to
+Continuing handling of
+Encrypted payload from
+Failed to decode frame
+Failed to edit message
+Failed to marshal node
+Failed to send message
+Failed to set username
+HKDF expand failed for
+HTTP request timed out
+Ignoring group message
+Invalid LID-PN mapping
+MEX fatal error (query
+Message decryption for
+Mobile handshake error
+No WASA root state for
+No pair-success within
+Plaintext message from
+Pre-key upload timeout
+QR refs attempts ended
+Skipping chat mutation
+Too many bytes to pack
+Transport disconnected
+blocklist response has
+business MEX operation
+cannot inject nil node
+coex provider qr field
+comms is not connected
+data validation failed
+device-list warmup for
+dirty bits sync failed
+encrypted media length
+error in handling call
+expected type='devices
+expected} ack envelope
+failed to check prekey
+failed to decrypt file
+failed to encode phash
+failed to encrypt file
+failed to marshal node
+failed to scan session
+failed to send request
+fetch identity key for
+frame socket is closed
+got nil client payload
+invalid instance clock
+invalid key length for
+invalid message stanza
+invalid node list type
+invalid operation kind
+invalid operation name
+invalid padding length
+invalid signal message
+invalid token with tag
+invalid trailer length
+kind} message requires
+label} timed out after
+live metadata overflow
+login did not complete
+media reupload timeout
+media upload throttled
+message publish failed
+message secret must be
+missing auth attribute
+missing ids in receipt
+node} missing required
+noise handshake failed
+noise session replaced
+notification timestamp
+patch MAC mismatch for
+phone number too short
+plaintext hash differs
+plugin_id}` capability
+protobuf decode failed
+retry request rejected
+sender key id mismatch
+signal storage failure
+socket connect timeout
+stage} timed out after
+too many bytes to pack
+transport disconnected
+unsupported media type
+use SendPrebuiltStanza
+Connection Terminated
+Error getting prekeys
+Error in uploading to
+Failed to create HMAC
+Failed to fetch sw.js
+Failed to get LID for
+Failed to pair device
+Failed to refresh CAT
+HKDF expansion failed
+Missing pre-key value
+Missing signed prekey
+No offline stanza for
+Not uploading prekeys
+Pairing crypto failed
+Profile picture error
+Received unhandled IQ
+Snapshot recovery for
+app-state page failed
+authentication failed
+business JID is empty
+coex operation failed
+companion link failed
+couldn't find message
+empty pending journal
+expectedLength} bytes
+failed to ack receipt
+failed to encrypt for
+failed to load prekey
+field}.senderChainKey
+internal client error
+invalid MAC signature
+invalid PKCS7 padding
+invalid appeal status
+invalid attribute jid
+invalid binary length
+invalid catalog state
+invalid group request
+invalid hex character
+invalid inline bot ID
+invalid integer value
+invalid lthash length
+invalid padding bytes
+invalid pending index
+is not generated from
+key bundle user error
+legacy signal version
+messageId is required
+mismatching index MAC
+mismatching patch MAC
+missing async runtime
+no content in message
+prekey fetch rejected
+primary_hello arrived
+received error in ack
+remote store returned
+sender channel closed
+server returned error
+snapshot MAC mismatch
+snapshot recovery for
+unclassified IQ error
+unknown signed prekey
+unsupported wire type
+upload failed, reason
+upload prekeys failed
+url generation failed
+virtual time overflow
+write-behind pressure
+Core handshake error
+Failed to encode ack
+Failed to send retry
+GetSubDeviceSessions
+GraphQL server error
+HMAC provider failed
+ID exceeds 256 bytes
+IQ request timed out
+Invalid double token
+LID query failed for
+Noise protocol error
+Server resume offset
+Unknown message type
+Unknown stream error
+ab props sync failed
+bytes, want 20 or 32
+ciphertext too short
+duplicate product ID
+failed to decompress
+failed to expand key
+failed to write file
+graph_not_configured
+group encrypt failed
+identity key changed
+info query timed out
+invalid binary token
+invalid companion QR
+invalid kyber prekey
+invalid prekey count
+invalid send request
+invalid signal input
+invalid varint value
+key agreement failed
+kyber prekey must be
+legacy chain counter
+media file not found
+missing context fact
+missing mutation key
+missing snapshot key
+missing_pairing_info
+negative publish ack
+newsletter not found
+no devices found for
+not_business_primary
+order token is empty
+parse linked catalog
+plugin marker type `
+prekey_upload_failed
+presence maintenance
+session check failed
+session is shut down
+snapshot MAC missing
+socket runtime error
+store lock is closed
+unknown kyber prekey
+unpackHex with value
+upload source is nil
+usync protocol error
+wa auth client error
+wanted_pre_key_count
+Connection was lost
+Error parsing group
+Failed to build bot
+Failed to send pong
+Invalid media query
+Invalid poll values
+Keepalive timed out
+Media file is empty
+Missing direct_path
+USync user at index
+Unavailable message
+account AB property
+app-state index arg
+app-state patch for
+call id is required
+client disconnected
+does not use device
+duplicate ZIP entry
+failed to build bot
+failed to hash data
+failed to hash file
+failed to parse JID
+failed to read file
+failed to stat file
+failed to unmarshal
+history AB property
+history sync parked
+in MessageTransport
+invalid device from
+invalid message mac
+invalid plugin id `
+invalid plugin plan
+invalid query limit
+invalid versionBase
+kyber prekey upload
+length is too large
+mex notification op
+missing HTTP client
+name:?} was refused
+operation timed out
+operation} response
+optional dependency
+parse Facebook Page
+participant} device
+rate} overflows u32
+unexpected error in
+unknown user server
+} MAC mismatch over
+App state sync for
+Connection Failure
+Error fetching key
+Failed to download
+Failed to send ack
+HKDF expand failed
+Invalid key length
+Invalid media type
+Invalid signature!
+MEX request failed
+Malformed protobuf
+Media MAC mismatch
+No message present
+Node handling took
+Phash mismatch for
+RemoveSignedPreKey
+SendPrebuiltStanza
+Too many redirects
+app-state sync for
+binary with length
+coex history chunk
+context} iq failed
+cryptography error
+database operation
+eligibility status
+error scanning row
+expected attribute
+external patch for
+failed to ack call
+failed to check if
+failed to download
+failed to find key
+ffi callback error
+field}.senderChain
+frame is too large
+get cached LID for
+internal PDO error
+invalid ciphertext
+invalid jid device
+invalid media hmac
+invalid pack entry
+invalid seller JID
+kyber prekey store
+media MAC mismatch
+message secret for
+message_id} has no
+mismatching LTHash
+missing or invalid
+missing sender key
+patch MAC mismatch
+phash mismatch for
+plaintext is empty
+prekey window head
+query node timeout
+read identity keys
+resolved recipient
+server error: code
+socket open failed
+stream errored out
+unknown media type
+untrusted identity
+upload body closed
+upload source size
+username not found
+write-behind error
+}` rollback failed
+Connection Closed
+DeleteAllSessions
+Failed to encrypt
+Failed to re-sync
+IQ request failed
+Invalid IV length
+Invalid entry for
+Invalid patch mac
+Not authenticated
+StoreSignedPreKey
+Unknown wire type
+attribute}' value
+business merchant
+canonical session
+comms not started
+counter exhausted
+decryption failed
+delete newsletter
+digestKey: prekey
+duplicate message
+envelope rejected
+failed to get key
+group AB property
+identity mismatch
+identity_diverged
+intermediate cert
+invalid IV length
+invalid attribute
+invalid group jid
+invalid key or IV
+invalid list size
+invalid recipient
+invalid signature
+invalid timestamp
+missing patch key
+order ID is empty
+order response ID
+pair-code pairing
+session is paused
+socket open error
+unexpected length
+unexpected server
+Association type
+Client lifecycle
+High retry count
+Ignoring message
+Invalid chat JID
+Invalid hex char
+Invalid username
+No LID found for
+Socket destroyed
+Unknown e2e type
+WASA root secret
+addon iv must be
+aes-cbc produced
+backend error in
+business website
+bytes instead of
+cacheLayer.ttlMs
+client is paused
+copyButtonFormat
+custom wallpaper
+failed to decode
+identity key for
+invalid JID type
+invalid MMS type
+invalid argument
+invalid encoding
+invalid jid pair
+invalid pack ZIP
+invalid state in
+invalid username
+invalid_response
+name}' attribute
+no LID found for
+prior}; fallback
+provider failure
+reconnect_failed
+socket is closed
+unpadPkcs7 given
+unsupported type
+}` task panicked
+0} out of range
+Failed to parse
+HTTP request to
+LID is required
+Query Cancelled
+Transport error
+Unknown version
+WebSocket Error
+attribute error
+failed to fetch
+field}.chainKey
+frame too large
+group offer has
+invalid trigger
+kyber prekey ID
+max} characters
+mex argo: block
+migration error
+no progress for
+prekey window [
+recovery record
+resolve LID for
+retry_timestamp
+task join error
+transfer failed
+transport error
+unexpected type
+unknown backend
+wa client error
+Incomplete key
+Invalid buffer
+No media hosts
+Stream Errored
+Token node for
+Upload timeout
+could not find
+device with ID
+failed to sync
+file too short
+invalid nibble
+leaf cert cert
+legacy session
+list with size
+no session for
+no url present
+non-string key
+opName} errors
+protobuf field
+proxy protocol
+request_failed
+result.status}
+second part of
+sync iq failed
+unknown prekey

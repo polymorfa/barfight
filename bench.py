@@ -11,7 +11,7 @@
 
 `round` needs the local image `test-server`. Clients share its network, which has no interface but loopback.
 """
-import argparse, base64, glob, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time
+import argparse, base64, glob, gzip, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(f"{HERE}/bench.json"))
@@ -30,11 +30,8 @@ METRICS = {  # key: (title, unit, digits)
     "firstP50": ("First to new group of 256, p50", "ms", 0), "cpuMixed": ("CPU per message, mixed", "ms", 2), "cpuDm": ("CPU per message, direct", "ms", 2),
     "cpuGroup": ("CPU per message, group", "ms", 3), "cpuFirst": ("CPU per message, first to new groups", "ms", 2), "peakMB": ("Peak memory", "MB", 0), "idleMB": ("Idle memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
 FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "downloadFailed", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
-LOG_LINES = ("stream errored out", "Invalid LID-PN mapping", "no name present, ignoring presence update request", "Buffer timeout reached, auto-flushing", "Timeout in AwaitingInitialSync",
-             "Skipping deletion of non-existent", "failed to decrypt message", "MAC error detected", "Failed to encrypt for recipient", "Failed to send retry", "could not send message again", "error in handling message",
-             "received error in ack", "transaction failed", "Failed to check/upload pre-keys", "Failed to store LID", "failed to prune expired tctokens", "failed to run digest after login", "USync fetch yielded no results",
-             "failed to store user device lists", "failed to assert sessions", "failed to ack", "error in sending keep alive",
-             "download failed", "send failed", "member change failed", "read receipt failed", "typing failed", "reconnect", "presence")  # lines a library may log; all others are only counted
+OWN_LINES = ("download failed", "send failed", "member change failed", "read receipt failed", "typing failed")  # what the clients of this repository write
+LOG_LINES = (*OWN_LINES, "Invalid LID-PN mapping", *open(f"{HERE}/log-lines.txt").read().split("\n")[:-1], "reconnect", "presence")  # texts from the public source of the libraries, longest first; all others are only counted
 PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32", "cpuFirst": "first-256"}
 
 
@@ -76,7 +73,7 @@ def ready():
     return [c for c, x in CFG["cells"].items() if "notReady" not in x and not x.get("onlyCheck")]
 
 
-GROUPS = {"all": ready, "small": lambda: ["conns-20", "conns-50"]}
+GROUPS = {"page": lambda: [], "all": ready, "small": lambda: ["conns-20", "conns-50"]}
 
 
 def plan(a):
@@ -243,14 +240,39 @@ def round_(a):
     libs = choice(a.libraries); names = order(configs(a.cell, libs), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
     res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "libraries": libs or "all", "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
-        r = one(key, a.cell, a)
+        r = diagnosed(key, a) if a.diagnose else one(key, a.cell, a)
         if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
         if a.explain: json.dump(r, open(f"{a.out}/raw-{a.cell}-{a.round}-{at}-{key}.json", "w"), indent=1)
-        c = clean(r); res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
+        c = clean(r)
+        if a.diagnose: c["diagnose"] = diagnose(r)
+        res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
         m = c["metrics"]; bad = {k: v for k in FAULTS if (v := total(c, k))}; over = overloaded(c)
         print(f"{at + 1:>2}/{len(names)} {key:<24} {c['status'] if c['status'] != 'ok' else 'ok' if c['correct'] else 'WRONG'} {bad or ''} {'OVERLOADED ' + ','.join(over) if over else ''} dm {m['dmP50']} group {m['groupP50']} first {m['firstP50']} cpu {m['cpuMixed']} peak {m['peakMB']} {c['wallS']} s", flush=True)
         if a.explain and r.get("why"): print("   ", r["why"][:600], flush=True)
     if len(res["runs"]) == len(names): res["noise"] = noise(res); json.dump(res, open(path, "w"), indent=1); print("noise:", "; ".join(map(words, res["noise"])) or "none")
+
+
+def diagnosed(key, a):
+    """A run that keeps one line per message and lets the clients report more. Its results are not for the page. What the client prints is thrown away."""
+    CFG["configs"][key]["opts"] = ["diagnose"]; keep, null = os.dup(2), os.open(os.devnull, os.O_WRONLY); os.dup2(null, 2)
+    try: return one(key, a.cell, argparse.Namespace(**{**vars(a), "explain": True}))
+    finally: os.dup2(keep, 2); os.close(keep); os.close(null)
+
+
+def diagnose(r):
+    """Why messages were lost or not sent: known texts of the libraries with their reason, and the way of each such message. Only known texts and numbers."""
+    lines, rows = {}, []
+    known = lambda text, without=(): next((n for n in LOG_LINES if n not in without and n in text), None)
+    for x in r.get("errors") or []:
+        level, _, rest = str(x.get("text")).partition(" | "); text, _, why = rest.partition(" | "); why = known(why, (known(text),)); k = f"{known(text) or 'other'}" + (f" | {why}" if why else "")
+        lines[k] = lines.get(k, 0) + int(number(x.get("n")) or 0)
+    if isinstance(r.get("records"), str):
+        table = [l.split("\t") for l in gzip.decompress(base64.b64decode(r["records"])).decode().split("\n")]; size = {}
+        for p in table: size[p[1]] = size.get(p[1], 0) + 1
+        ms = lambda v: float(v) if re.fullmatch(r"-?\d+\.\d", v) else None
+        for p in table:
+            if len(p) == 13 and not p[12] and p[0] in PHASES: rows.append({"phase": p[0], "id": int(p[1]), "kind": p[2][:1], "sender": int(p[3]), "chat": p[4][:8], "receivers": size[p[1]], "receiver": int(p[5]), "planned": ms(p[6]), "started": ms(p[7]), "accepted": ms(p[8]), "reached": ms(p[9]), "handedOut": ms(p[10]), "times": int(p[11])})
+    return {"lines": lines, "missing": rows[:2000]}
 
 
 # ---- judge ------------------------------------------------------------------
@@ -407,6 +429,6 @@ if __name__ == "__main__":
     q = s.add_parser("build"); q.set_defaults(f=build)
     q = s.add_parser("server"); q.set_defaults(f=server)
     q = s.add_parser("pin"); q.set_defaults(f=pin); q.add_argument("library"); q.add_argument("version")
-    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--libraries", default="all"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
+    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--libraries", default="all"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--diagnose", action="store_true", help="name the reasons for lost and failed messages; never for the page"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
     q = s.add_parser("report"); q.set_defaults(f=report); q.add_argument("dir"); q.add_argument("--out")
     a = p.parse_args(); a.f(a)

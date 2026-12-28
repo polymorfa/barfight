@@ -73,7 +73,7 @@ These limits are the same for every library and every size. They were set after 
 
 ## Run it
 
-People with write access: Actions → Benchmark → Run workflow. "small" is a first check: one round with 20 and 50 connections, never shown on the results page. "all" measures all three sizes, one job per size and round, at most 8 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. The weekly run is off until the first complete results are online. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
+People with write access: Actions → Benchmark → Run workflow. "small" is a first check: one round with 20 and 50 connections, never shown on the results page. "all" measures all three sizes, one job per size and round, at most 8 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. Every Sunday all libraries are measured with 8 rounds of each size, and the page changes if every check passes. Two runs never overlap. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
 
 "libraries" takes `all` or names from [versions.json](versions.json) with commas, such as `zapo` or `zapo@1.14.0, hypermeow`. The same from a terminal:
 
@@ -88,9 +88,13 @@ A run of some libraries replaces only their rows on the results page. These rule
 - The reference runs twice in every round of every run.
 - Results stand in one table only if they were measured with the same workload, the same measuring code, the same barback, the same base images and the same kind of runner. If one of them changes, all libraries have to run again. The run says so before it starts, and the page keeps the last complete table until the new one is complete.
 - A run of some libraries needs all three sizes and as many rounds as the table on the page, at least 5.
-- Its reference has to agree with the reference of the table: the median has to lie within the lowest and highest round there, with 5% added on both sides. Otherwise the run is flagged and nothing is published.
+- GitHub hands out different processors, and the ratios depend on them. A run of some libraries therefore needs the same processors as the table, with **at least 2 rounds on each at every size**. The table itself needs that too. Otherwise the run is refused.
+- On each processor the reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
+- Each round is compared with the reference beside it, on the same machine. Then each processor counts as much as it did in the table (a weighted median).
 
 Older results stay in the history, with version, date and link to the run.
+
+The choice "page" measures nothing. It builds the page again from the published results, after a change of its texts. "diagnose" names the reasons when messages were lost or not sent, and lists the way of each of them in the result file. Such a run never updates the page. Texts are shown only when they are in [log-lines.txt](log-lines.txt), which was collected from the public source of the libraries.
 
 On your own Linux machine with Docker, four cores, 16 GB of memory and a local image `test-server`:
 
