@@ -106,7 +106,7 @@ tbody th{font-weight:500}
 table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-space:normal;vertical-align:top}.plain :is(th,td):not(:first-child){padding-left:20px}.plain :is(tbody th,td:nth-child(2)){white-space:nowrap}
 
 .rel td{font-variant-numeric:tabular-nums;color:var(--soft)}.rel td.bad{color:var(--ink);font-weight:500}
-.review{padding-left:12px;border-left:3px solid currentColor}.relnotes{margin:12px 0 0;padding:0;list-style:none;font-size:14px}.relnotes li{margin-top:4px}.rel td{white-space:nowrap}.rel{min-width:960px!important}
+.review{margin-top:12px;padding-left:12px;border-left:3px solid currentColor}.relnotes{margin:12px 0 0;padding:0;list-style:none;font-size:14px}.relnotes li{margin-top:4px}.rel td{white-space:nowrap}.rel{min-width:960px!important}
 .over{color:var(--soft);font-weight:400;font-size:14px}
 .refs{margin-top:16px;font-size:15px}.refs td:last-child{color:var(--soft)}
 .foot{margin-top:88px;padding-top:28px;border-top:1px solid var(--line);display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:28px 24px;font-size:14px}
@@ -152,7 +152,7 @@ table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-s
 <div class="scroll" tabindex="0" role="region" aria-label="Reliability"><table class="plain rel"><thead><tr><th scope="col">Library</th><th scope="col">Messages</th><th scope="col">Lost</th><th scope="col">Failed</th><th scope="col">Not finished</th><th scope="col">Delivered twice</th><th scope="col">Unreadable at first</th><th scope="col">Out of order</th><th scope="col">Downloads failed</th><th scope="col">Wrong content</th></tr></thead><tbody id="rel"></tbody></table></div>
 <ul class="relnotes soft" id="reln"></ul><dl class="rules"><div><dt>Lost</dt><dd>The library reported the message as sent, but it never arrived.</dd></div><div><dt>Failed</dt><dd>The library returned an error instead of sending the message.</dd></div><div><dt>Not finished</dt><dd>The message was still on its way when the longest waiting time, three minutes, was over.</dd></div><div><dt>Unreadable at first</dt><dd>An unreadable message is sent again by itself, so it arrives a little later.</dd></div><div><dt>Downloads failed</dt><dd>The message arrived, but the library could not fetch its image, video or document.</dd></div></dl></section>
 <section class="part" id="how"><h2>Methodology</h2>
-<p class="wide">One process opens {n} connections, and they write to each other with <a href="https://signal.org/docs/specifications/doubleratchet/">end-to-end encryption</a>. Every library gets the same messages at the same times.</p>
+<p class="wide">One process opens {n} connections, and they write to each other with <a href="https://signal.org/docs/specifications/doubleratchet/">end-to-end encryption</a>. Every library gets the same messages at the same times. An account counts as connected once it is logged in and the server holds its encryption keys, so that others can write to it.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Parts of the test"><table class="plain"><thead><tr><th scope="col">Part</th><th scope="col">Length</th><th scope="col">What happens</th></tr></thead><tbody>
 <tr><th scope="row">Connect</th><td>varies</td><td>{n} new logins, 16 at a time</td></tr>
 <tr><th scope="row">Mixed</th><td>30 s</td><td>Direct and group texts, replies, reactions, edits, images, videos and documents</td></tr>

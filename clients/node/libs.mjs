@@ -1,5 +1,10 @@
 // One adapter per library. Each turns the library's own API into the same small
 // set of operations; none of them adds behaviour the library does not have.
+//
+// Ready, the same rule for all clients: a session counts as connected when it is
+// logged in and the server holds its keys, so that others can write to it.
+// Baileys uploads its keys before it reports 'open'. zapo reports 'open' first,
+// so its adapter also waits for the upload.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -67,6 +72,30 @@ function read(id, message, out) {
 	out({ id, kind: ref ? 'Q' : 'T', text, ref })
 }
 
+/** Only with --diagnose: asks the server right away how many keys it holds for this session. */
+const checkKeys = (h, when, ask) => ask({ tag: 'iq', attrs: { to: '@s.whatsapp.net', type: 'get', xmlns: 'encrypt' }, content: [{ tag: 'count', attrs: {} }] })
+	.then(r => h.onLog('warn', 'keys', `case: ${+(r.content?.find?.(n => n.tag === 'count')?.attrs.value ?? 0) > 0 ? 'keys' : 'no keys'} on the server ${when}`), () => h.onLog('warn', 'keys', 'case: no answer about the keys'))
+
+/** Calls back once zapo has noted in its store that the server holds the keys of a session. */
+export function watchKeys(store) {
+	const held = new Set(), waiting = new Map()
+	return {
+		store: { ...store, session(id) {
+			const s = store.session(id), keys = s.preKey
+			const preKey = Object.create(keys, { setServerHasPreKeys: { value: async v => { // all other calls go straight to the store
+				await keys.setServerHasPreKeys(v)
+				if (!v) return void held.delete(id)
+				held.add(id)
+				const f = waiting.get(id)
+				waiting.delete(id); f?.()
+			} } })
+			return Object.create(s, { preKey: { value: preKey } })
+		} },
+		then: (id, f) => { if (held.has(id)) f(); else waiting.set(id, f) },
+		cancel: id => waiting.delete(id)
+	}
+}
+
 export async function load(cfg, h) {
 	const log = makeLogger(h, cfg.opts.includes('diagnose'))
 	const scan = code => fetch(cfg.control, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'link', code }) }).then(r => { if (!r.ok) throw new Error('link ' + r.status) })
@@ -87,23 +116,28 @@ async function zapo(cfg, h, log, scan) {
 	const root = Buffer.from(cfg.key, 'hex') // the test server signs with its own key
 	const diag = cfg.opts.includes('diagnose') ? zapoDiagnosis(log) : null
 	return i => new Promise((ok, bad) => {
-		const c = new m.WaClient({ store: mk(), sessionId: 's' + i, chatSocketUrls: [cfg.url], testHooks: { noiseRootCa: { publicKey: new Uint8Array(root), serial: 0 } } }, diag ? diag.of(i) : log)
+		const id = 's' + i, keys = watchKeys(mk())
+		const c = new m.WaClient({ store: keys.store, sessionId: id, chatSocketUrls: [cfg.url], testHooks: { noiseRootCa: { publicKey: new Uint8Array(root), serial: 0 } } }, diag ? diag.of(i) : log)
 		let scanned, first = true, dead = false
 		const connect = () => { if (!dead) c.connect().catch(e => { if (first) bad(e); else { h.onLog('warn', 'reconnect', e?.message); setTimeout(connect, 500) } }) }
 		c.on('auth_qr', ({ qr }) => { if (scanned !== qr) { scanned = qr; scan(qr).catch(bad) } })
 		c.on('connection', e => {
 			if (e.status === 'open') {
 				c.presence.send('available').catch(e => h.onLog('warn', 'presence', e?.message))
-				h.onOpen(i)
 				diag?.known(i, c.getCredentials()?.meJid, c.getCredentials()?.meLid)
-				if (first) {
+				if (diag && first) checkKeys(h, 'when the library says connected', n => c.lowlevel.query(n))
+				keys.then(id, () => {
+					h.onOpen(i)
+					if (!first) return
 					first = false
+					if (diag) checkKeys(h, 'when we count it as connected', n => c.lowlevel.query(n))
 					ok({ raw: c, pn: c.getCredentials()?.meJid, ...ops })
-				}
+				})
 			} else if (e.status === 'close' && !first) {
+				keys.cancel(id)
 				h.onClose(i, e.reason ?? '')
 				if (e.isLogout) { dead = true; h.onLog('error', 'logged out', String(e.reason)) } else setTimeout(connect, 0)
-			} else if (e.status === 'close') h.onClose(i, e.reason ?? '')
+			} else if (e.status === 'close') { keys.cancel(id); h.onClose(i, e.reason ?? '') }
 		})
 		c.on('message', e => { if (!e.key.fromMe && e.message) read(e.key.id, e.message, x => h.onMessage(i, x, e)) })
 		c.on('message_unavailable', e => h.onUndecryptable(i, e.key?.id ?? e.stanzaId))
@@ -172,6 +206,7 @@ async function baileys(cfg, h, log, scan) {
 					if (u.connection === 'open') {
 						sock = s
 						h.onOpen(i)
+						if (first && cfg.opts.includes('diagnose')) checkKeys(h, 'when we count it as connected', n => s.query({ ...n, attrs: { ...n.attrs, id: s.generateMessageTag() } }))
 						if (first) { first = false; ok({ raw: s, pn: creds.me.id, lid: creds.me.lid, current: () => sock, ...ops }) }
 					}
 					if (u.connection === 'close') {

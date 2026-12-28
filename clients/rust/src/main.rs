@@ -21,7 +21,7 @@ type AnyError = Box<dyn std::error::Error + Send + Sync>;
 
 struct Config {
     url: String, control: String, media_port: u16, prime: String, main: String,
-    offset: usize, count: usize, concurrency: usize, read_share: f64,
+    offset: usize, count: usize, concurrency: usize, read_share: f64, diagnose: bool,
     files: HashMap<String, Vec<u8>>, sums: HashMap<String, String>, corpus: String, thumb: Vec<u8>, roots: ureq::tls::RootCerts,
 }
 #[derive(Default)]
@@ -288,6 +288,14 @@ async fn replay(st: Arc<State>, path: String, t0: f64) {
     say(json!({ "ev": "replayed", "t": now() }));
 }
 
+/// Only with --diagnose: asks the server right away how many keys it holds for this session.
+async fn check_keys(client: Arc<whatsapp_rust::Client>, when: &str) {
+    match client.execute(wacore::iq::prekeys::PreKeyCountSpec::new()).await {
+        Ok(r) => problem("warn", "keys", &format!("case: {} on the server {when}", if r.count > 0 { "keys" } else { "no keys" })),
+        Err(_) => problem("warn", "keys", "case: no answer about the keys"),
+    }
+}
+
 async fn open(st: &Arc<State>, i: usize) -> Result<whatsapp_rust::bot::BotHandle, AnyError> {
     let s2 = st.clone();
     let bot = Bot::builder()
@@ -307,7 +315,20 @@ async fn open(st: &Arc<State>, i: usize) -> Result<whatsapp_rust::bot::BotHandle
                         let _ = st.sessions[i].client.set(client.clone());
                         let c = client.clone();
                         tokio::spawn(async move { if let Err(e) = c.presence().set_available().await { problem("warn", "presence failed", &e.to_string()) } });
-                        if st.sessions[i].open.send_if_modified(|v| { let was = v.0; v.0 = true; !was }) { inc(&st.c.opens); st.line(format_args!("C {who} open {:.2}", now())) }
+                        // Ready means: logged in, and the server holds the keys of this session. The library uploads them beside its login steps
+                        // and notes it in its device data when they are there.
+                        let (c, at) = (client.clone(), st.sessions[i].open.borrow().1);
+                        tokio::spawn(async move {
+                            if st.cfg.diagnose { tokio::spawn(check_keys(c.clone(), "when the library says connected")); }
+                            while !c.persistence_manager().get_device_snapshot().server_has_prekeys {
+                                tokio::time::sleep(Duration::from_millis(5)).await;
+                                if st.sessions[i].open.borrow().1 != at { return } // disconnected before the keys were there
+                            }
+                            if st.sessions[i].open.send_if_modified(|v| { let now = !v.0 && v.1 == at; if now { v.0 = true } now }) {
+                                inc(&st.c.opens); st.line(format_args!("C {who} open {:.2}", now()));
+                                if st.cfg.diagnose { tokio::spawn(check_keys(c, "when we count it as connected")); }
+                            }
+                        });
                     }
                     Event::Disconnected(_) => { let mut was = false; st.sessions[i].open.send_modify(|v| { was = v.0; *v = (false, v.1 + 1) }); if was { inc(&st.c.closes); st.line(format_args!("C {who} close {:.2} disconnected", now())) } }
                     Event::LoggedOut(e) => problem("error", "logged out", &format!("{e:?}")),
@@ -340,7 +361,7 @@ async fn run() -> Result<(), AnyError> {
     let roots = ureq::tls::RootCerts::new_with_certs(&[ureq::tls::Certificate::from_pem(&std::fs::read(s("caPem"))?)?]);
     let count = n("count");
     let st = Arc::new(State {
-        cfg: Config { url: s("url"), control: s("control"), media_port: n("mediaPort") as u16, prime: s("prime"), main: s("main"), offset: n("offset"), count, concurrency: n("concurrency"), read_share: v["readShare"].as_f64().unwrap_or(0.0),
+        cfg: Config { url: s("url"), control: s("control"), media_port: n("mediaPort") as u16, prime: s("prime"), main: s("main"), offset: n("offset"), count, concurrency: n("concurrency"), read_share: v["readShare"].as_f64().unwrap_or(0.0), diagnose: v["opts"].as_array().is_some_and(|o| o.iter().any(|x| x == "diagnose")),
             files, sums, corpus: std::fs::read_to_string(format!("{pool}/corpus.txt"))?, thumb: std::fs::read(format!("{pool}/thumb.bin"))?, roots },
         plan: Default::default(), sessions: (0..count).map(|_| Session { client: OnceLock::new(), open: tokio::sync::watch::channel((false, 0)).0 }).collect(),
         chats: Default::default(), log: Mutex::new(BufWriter::with_capacity(1 << 20, std::fs::File::create(s("log"))?)), stopped: AtomicBool::new(false), c: Counters::default(),

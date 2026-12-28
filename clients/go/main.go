@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,6 +42,7 @@ type config struct {
 	Host, Control, Key, Prime, Main, Log, Pool, CaPem string
 	MediaPort, Offset, Count, Concurrency int
 	ReadShare                             float64
+	Opts                                  []string
 }
 type command struct {
 	Op, Phase, Name    string
@@ -576,6 +578,19 @@ func main() {
 						problem("warn", "presence failed", err.Error())
 					}
 				}()
+				if slices.Contains(cfg.Opts, "diagnose") { // the library reports this event after the upload of its keys; ask the server
+					go func() {
+						n, err := s.cli.DangerousInternals().GetServerPreKeyCount(context.Background())
+						switch {
+						case err != nil:
+							problem("warn", "keys", "case: no answer about the keys")
+						case n == 0:
+							problem("warn", "keys", "case: no keys on the server when we count it as connected")
+						default:
+							problem("warn", "keys", "case: keys on the server when we count it as connected")
+						}
+					}()
+				}
 				s.mu.Lock()
 				if !s.open {
 					s.open = true
