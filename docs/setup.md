@@ -37,7 +37,7 @@ A complete comparison on `main` updates https://barfight.polymorfa.com. Set it u
 4. Cloudflare: `CNAME`, name `barfight`, target `polymorfa.github.io`, **DNS only** (grey cloud). No wildcard record.
 5. When the DNS check is green and the certificate is there (up to 24 hours): turn on Enforce HTTPS.
 6. Settings → Environments → `github-pages`: limit it to the branch `main`.
-7. Start the workflow once with "small", a check with 20 and 50 connections that never changes the page. When its report is fine, start it with "all" and "new page" ticked. Never tick it again unless the published results are lost.
+7. Start the workflow once with "small", a check with 20 and 50 connections that never changes the page. When its report is fine, start it with "all", all libraries and "new page" ticked. Never tick it again unless the published results are lost.
 
 Before you ever turn Pages off, remove the custom domain or delete the repository, delete the DNS record first.
 
@@ -45,7 +45,7 @@ A run of all three sizes with 8 rounds has 24 jobs, at most 8 at the same time. 
 
 The weekly run is switched off in `benchmark.yml` until the first complete page is online. Remove the two `#` there to switch it on.
 
-The history lives in `data/results.json` on the page itself, so no job needs write access to the repository. The job `page` reads that file, checks it, adds the new comparison and builds the site. The job `deploy` publishes it; it is the only one with `pages: write` and `id-token: write`, and it runs only GitHub's action. An incomplete comparison, a value that [`publish.py`](../publish.py) doesn't know, or a published file that is missing or broken stops the job, and the page stays as it was. To recover the history after a loss, commit a saved copy as `site/saved-results.json` and start with "new page". Download a copy now and then.
+The history lives in `data/results.json` on the page itself, so no job needs write access to the repository. The job `page` reads that file, checks it, adds the new results and builds the site. A run of some libraries whose reference is out of line ends in this job with the word FLAGGED and the values on the summary page of the run. Nothing is published then. Run it again, or run all libraries. The job `deploy` publishes it; it is the only one with `pages: write` and `id-token: write`, and it runs only GitHub's action. An incomplete comparison, a value that [`publish.py`](../publish.py) doesn't know, or a published file that is missing or broken stops the job, and the page stays as it was. To recover the history after a loss, commit a saved copy as `site/saved-results.json` and start with "new page". Download a copy now and then.
 
 ## What protects the test server
 
@@ -59,4 +59,4 @@ What remains: whoever can change the workflow on `main`, or approve such a chang
 
 ## x64 runners
 
-Choose `ubuntu-24.04` when starting the workflow. It needs a test server image for `linux/amd64`; with an image for both platforms nothing else changes, because all base images in `versions.json` exist for both. Don't put x64 and arm64 rounds into one table.
+The image of the test server is for `linux/arm64` only, so a start on `ubuntu-24.04` is refused. All base images in `versions.json` exist for both platforms. With a server image for `linux/amd64`, add the label to `server.runners` in `bench.json` and to the choices in `benchmark.yml`. Results from x64 and arm64 never share a table.

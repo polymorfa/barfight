@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""Builds the results page from the rounds of one complete comparison of all sizes and the results already on the page.
+"""Adds one run to the published results and builds the page.
 
-  publish.py --rounds DIR --expected JOBS --runner L --run-id N --previous URL_OR_FILE --out _site
+  publish.py --look --libraries L --runner R --rounds N      says before a run what it will do to the page, or refuses it
+  publish.py --results DIR --expected JOBS --libraries L --runner R --run-id N --out _site
   JOBS is the list of jobs that `bench.py plan` printed. Every size and every round of it must be there.
-  publish.py ... --new-page     starts from site/saved-results.json, or from nothing when that file does not exist
+  --previous URL_OR_FILE   the published results; by default the ones of the site
+  --new-page               starts from site/saved-results.json, or from nothing when that file does not exist
+
+Results are kept for each configuration (a library on a runtime). A **set** is everything measured with the same workload, measuring code,
+test server, base images and kind of runner (`basis` in bench.py). Only results of one set stand together on the page.
+A run of some libraries replaces only their rows, and only when the reference it measured agrees with the one of the set.
+When the basis changes, a new set begins. The page keeps the old one until every library has a result in the new one.
 
 It copies only known fields, checks every value of the result against a strict description, and stops with an error
 when anything is missing, unknown or too large. Then nothing is published and the page stays as it is.
@@ -19,6 +26,7 @@ CONFIGS = list(CFG["configs"]) + CFG.get("retiredConfigs", [])
 
 
 class Refused(Exception): pass
+class Flagged(Refused): pass  # the reference does not agree with the one of the set
 
 
 # ---- the strict description of the published file ---------------------------
@@ -60,44 +68,87 @@ def table(keys, rule):
 
 
 RATIO, COUNT = number(0, 10000), whole(0, 10**10)
+WORD12 = text(r"[0-9a-f]{12}")
 NOISE = many(fields(code=one_of("stealCores", "otherCores", "serverBusy", "serverFault", "lostInServer", "coreSpeed", "referenceMissing", *(f"reference:{k}" for k in METRICS)), config=maybe(one_of(*CONFIGS)), value=maybe(number(0, 10000))), 0, 100)
-ENTRY = dict(cell=one_of(*CFG["cells"]), connections=whole(1, 10000), date=text(r"20\d\d-[01]\d-[0-3]\dT[0-2]\d:[0-5]\dZ"), runId=whole(), runner=one_of(*CFG["runners"]["allowed"]), cpus=many(text(r"[A-Za-z0-9 ()@.,+_-]{1,64}"), 1, 16),
-             rounds=whole(1, 64), noisyRounds=whole(0, 64), reference=one_of(*CONFIGS), referenceGap=maybe(many(number(1, 10000), 2, 2)), versions=table(LIBRARIES, text(r"[0-9A-Za-z.+-]{1,64}")),
-             configs=table(CONFIGS, fields(library=one_of(*LIBRARIES), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
-                                           messages=fields(runs=COUNT, brokeOff=COUNT, overloaded=table(bench.PHASES, COUNT), counts=table(bench.COUNTS, COUNT)))))
+DATE, CPUS = text(r"20\d\d-[01]\d-[0-3]\dT[0-2]\d:[0-5]\dZ"), many(text(r"[A-Za-z0-9 ()@.,+_-]{1,64}"), 1, 16)
+CELLS = [c for c, x in CFG["cells"].items() if not x.get("onlyCheck")]
+GAP = maybe(many(number(1, 10000), 2, 2))
 PHASE = fields(overloaded=COUNT, counts=table(bench.COUNTS, COUNT), failedWhy=table(bench.REASONS, COUNT))
-ROUND = fields(round=whole(0, 10**7), cpu=ENTRY["cpus"], noise=NOISE, ratios=table(CONFIGS, table(METRICS, RATIO)),
+SIZE = fields(connections=whole(1, 10000), noisyRounds=whole(0, 64), referenceGap=GAP, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
+              messages=fields(runs=COUNT, brokeOff=COUNT, overloaded=table(bench.PHASES, COUNT), counts=table(bench.COUNTS, COUNT)), phases=table(bench.PHASES, PHASE))
+ENTRY = fields(set=WORD12, config=one_of(*CONFIGS), library=one_of(*LIBRARIES), version=text(r"[0-9A-Za-z.+-]{1,64}"), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, adapter=WORD12, commit=text(r"[0-9a-f]{40}"),
+               date=DATE, runId=whole(), runnerImages=many(text(r"[A-Za-z0-9 ._-]{0,64}"), 1, 64), cpus=CPUS, rounds=whole(1, 64), sizes=table(CELLS, SIZE))
+SET = fields(basis=fields(workload=WORD12, harness=WORD12, server=WORD12, images=WORD12, runner=one_of(*CFG["runners"]["allowed"])), runId=whole(), date=DATE, rounds=whole(1, 64),
+             reference=table(CELLS, table(METRICS, fields(value=number(), rounds=many(number(), 2, 2), pair=many(number(0, 100), 2, 2)))))
+ROUND = fields(round=whole(0, 10**7), cpu=CPUS, noise=NOISE, ratios=table(CONFIGS, table(METRICS, RATIO)),
                runs=many(fields(config=one_of(*CONFIGS), status=one_of(*bench.STATUS), correct=yes_no, overloaded=many(one_of(*bench.PHASES), 0, 5), metrics=table(METRICS, maybe(number()))), 1, 40))
-PAGE = fields(schema=lambda v, at: None if v == 1 and v is not True else fail(at, "another schema"), name=one_of(CFG["name"]), repository=one_of(CFG["repository"]),
+def every(key, rule):
+    def f(v, at):
+        if not isinstance(v, dict) or len(v) > 1000: fail(at, "not a table")
+        for k, x in v.items(): key(k, at); rule(x, f"{at}.{k}")
+    return f
+PAGE = fields(schema=lambda v, at: None if v == 2 and v is not True else fail(at, "another schema"), name=one_of(CFG["name"]), repository=one_of(CFG["repository"]),
               metrics=table(METRICS, fields(title=one_of(*(m[0] for m in bench.METRICS.values())), unit=one_of("ms", "MB", "s"), digits=whole(0, 4))),
-              cells=table(CFG["cells"], whole(1, 10000)), configs=many(one_of(*CONFIGS), 1, 40), history=many(fields(**ENTRY), 0, MAX_HISTORY), latest=table(CFG["cells"], fields(runId=whole(), rounds=many(ROUND, 1, 64), phases=table(CONFIGS, table(bench.PHASES, PHASE)))))
+              current=WORD12, sets=every(WORD12, SET), history=many(ENTRY, 0, MAX_HISTORY), runs=every(text(r"[0-9]{1,15}"), table(CELLS, many(ROUND, 1, 64))))
 
 
-# ---- one comparison -----------------------------------------------------------
-def comparison(rounds, expected, runner, run_id, date):
-    if [r["round"] for r in rounds] != sorted(expected) or len({r["cell"] for r in rounds}) != 1: raise Refused("the comparison is not complete")
-    cell, names, ref = rounds[0]["cell"], bench.configs(rounds[0]["cell"]), CFG["reference"]
+# ---- one run ----------------------------------------------------------------------
+def version(lib): return bench.PINS["libraries"][lib]["version"] + (f"+{c[:12]}" if (c := bench.PINS["libraries"][lib].get("commit")) else "")
+def adapter(runtime): return bench.sha(*(open(f"{HERE}/{f}", "rb").read() for f in {"go": ("clients/go/main.go", "clients/go/memstore.go"), "rust": ("clients/rust/src/main.rs",)}.get(runtime, ("clients/node/libs.mjs",))))
+def set_id(basis): return bench.sha(json.dumps(basis, sort_keys=True))
+def whole_round(r, k):
+    """The reference in one round: the mean of its two runs, and how far the first lies from it."""
+    x = bench.ref_runs(r)
+    if any(bench.overloaded(z, k) or not z["metrics"][k] for z in x): return None
+    mean = statistics.geometric_mean([z["metrics"][k] for z in x]); return mean, x[0]["metrics"][k] / mean
+
+
+def comparison(rounds, expected, names):
+    """One size of a run: ({config: result}, the reference, details)."""
+    if [r["round"] for r in rounds] != sorted(expected): raise Refused("the run is not complete: a round is missing")
+    cell, ref = rounds[0]["cell"], CFG["reference"]
     for r in rounds:
         if sorted(x["config"] for x in r["runs"]) != sorted(names + [ref]): raise Refused(f"round {r['round']} is not complete")
         if any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in r["runs"]): raise Refused(f"round {r['round']}: a run failed for a reason outside the libraries")
         if len(bench.ref_runs(r)) != 2: raise Refused(f"round {r['round']}: the reference did not finish twice")
         if not all(bench.analyze.adds_up({**p["counts"], "failedWhy": p["failedWhy"]}) for x in r["runs"] for p in x["phases"].values()): raise Refused(f"round {r['round']}: the counts of messages do not add up")
     ratios = [bench.ratios(r) for r in rounds]
-    for r, q in zip(rounds, ratios): q[ref] = {k: 1 for k in METRICS if not any(bench.overloaded(x, k) or x["metrics"][k] is None for x in bench.ref_runs(r))}
-    configs, phases = {}, {}
+    for r, q in zip(rounds, ratios): q[ref] = {k: 1 for k in METRICS if whole_round(r, k)}
+    results, gap = {}, bench.reference_gap(rounds)
     def add(parts, names): return {k: n for k in names if (n := sum(p.get(k, 0) for p in parts))}  # zeros are left out
     for c in names:
         runs = [x for r in rounds for x in r["runs"] if x["config"] == c]; done = [x for x in runs if x["status"] == "ok"]
         series = {k: [q[c][k] for q in ratios if k in q.get(c, {})] for k in METRICS}; values = {k: [x["metrics"][k] for x in done if x["metrics"][k] is not None] for k in METRICS}
-        configs[c] = {"library": CFG["configs"][c]["lib"], "runtime": CFG["configs"][c]["runtime"], "upcoming": CFG["configs"][c].get("upcoming", False), "ratio": {k: [round(f(v), 4) for f in (statistics.median, min, max)] for k, v in series.items() if v}, "value": {k: round(statistics.median(v), 4) for k, v in values.items() if v},
-                      "messages": {"runs": len(runs), "brokeOff": len(runs) - len(done), "overloaded": {n: k for n in bench.PHASES if (k := sum(n in bench.overloaded(x) for x in runs))}, "counts": add([p["counts"] for x in runs for p in x["phases"].values()], bench.COUNTS)}}
-        phases[c] = {n: {"overloaded": sum(p["overloaded"] for p in x), "counts": add([p["counts"] for p in x], bench.COUNTS), "failedWhy": add([p["failedWhy"] for p in x], bench.REASONS)} for n in bench.PHASES if (x := [r["phases"][n] for r in runs if n in r["phases"]])}
-    cpu = lambda r: f"{r['machine']['cpu']}, {r['machine']['cores']} cores"; gap = bench.reference_gap(rounds)
-    entry = {"cell": cell, "connections": CFG["cells"][cell]["n"], "date": date, "runId": run_id, "runner": runner, "cpus": sorted({cpu(r) for r in rounds}), "rounds": len(rounds), "noisyRounds": sum(bool(r["noise"]) for r in rounds),
-             "reference": ref, "referenceGap": gap and [round(x, 4) for x in gap], "versions": {k: v["version"] + (f"+{v['commit'][:12]}" if v.get("commit") else "") for k, v in bench.PINS["libraries"].items() if any(x["library"] == k for x in configs.values())}, "configs": configs}
-    detail = {"runId": run_id, "phases": phases, "rounds": [{"round": r["round"], "cpu": [cpu(r)], "noise": [{k: x[k] for k in ("code", "config", "value")} for x in r["noise"]], "ratios": {c: {k: round(v, 4) for k, v in m.items()} for c, m in q.items()},
-              "runs": [{"config": x["config"], "status": x["status"], "correct": x["correct"], "overloaded": bench.overloaded(x), "metrics": {k: x["metrics"][k] for k in METRICS}} for x in r["runs"]]} for r, q in zip(rounds, ratios)]}
-    return entry, detail
+        results[c] = {"connections": CFG["cells"][cell]["n"], "noisyRounds": sum(bool(r["noise"]) for r in rounds), "referenceGap": gap and [round(x, 4) for x in gap],
+                      "ratio": {k: [round(f(v), 4) for f in (statistics.median, min, max)] for k, v in series.items() if v}, "value": {k: round(statistics.median(v), 4) for k, v in values.items() if v},
+                      "messages": {"runs": len(runs), "brokeOff": len(runs) - len(done), "overloaded": {n: k for n in bench.PHASES if (k := sum(n in bench.overloaded(x) for x in runs))}, "counts": add([p["counts"] for x in runs for p in x["phases"].values()], bench.COUNTS)},
+                      "phases": {n: {"overloaded": sum(p["overloaded"] for p in x), "counts": add([p["counts"] for p in x], bench.COUNTS), "failedWhy": add([p["failedWhy"] for p in x], bench.REASONS)} for n in bench.PHASES if (x := [r["phases"][n] for r in runs if n in r["phases"]])}}
+    reference = {}
+    for k in METRICS:
+        x = [v for r in rounds if (v := whole_round(r, k))]
+        if 2 * len(x) > len(rounds): m = [a for a, _ in x]; far = [f for _, a in x for f in (a, 1 / a)]; reference[k] = {"value": round(statistics.median(m), 4), "rounds": [round(min(m), 4), round(max(m), 4)], "pair": [round(min(far), 4), round(max(far), 4)]}
+    detail = [{"round": r["round"], "cpu": [cpu(r)], "noise": [{k: x[k] for k in ("code", "config", "value")} for x in r["noise"]], "ratios": {c: {k: round(v, 4) for k, v in m.items()} for c, m in q.items()},
+               "runs": [{"config": x["config"], "status": x["status"], "correct": x["correct"], "overloaded": bench.overloaded(x), "metrics": {k: x["metrics"][k] for k in METRICS}} for x in r["runs"]]} for r, q in zip(rounds, ratios)]
+    return results, reference, detail
+
+
+def cpu(r): return f"{r['machine']['cpu']}, {r['machine']['cores']} cores"
+
+
+def run_of(rounds, jobs, libs, runner, run_id, date):
+    """A whole run: all sizes, the same number of rounds of each, everything measured with the pinned basis. Something missing or one too many stops it."""
+    cells = bench.ready(); plan = {c: [j["round"] for j in jobs if j["cell"] == c] for c in {j["cell"] for j in jobs}}
+    if set(plan) != set(cells) or {r["cell"] for r in rounds} != set(cells): raise Refused("not every size is there")
+    n = len(plan[cells[0]])
+    if {len(p) for p in plan.values()} != {n}: raise Refused("the sizes have different numbers of rounds")
+    if n < CFG["rounds"]["publishMin"]: raise Refused(f"the page needs at least {CFG['rounds']['publishMin']} rounds")
+    want = bench.basis(runner)
+    if any(r["basis"] != want for r in rounds): raise Refused("a round was measured with another workload, measuring code, test server or runner")
+    if len({r["commit"] for r in rounds}) != 1: raise Refused("the rounds come from different commits")
+    names = bench.configs(cells[0], libs); parts = {c: comparison([r for r in rounds if r["cell"] == c], plan[c], names) for c in cells}; key = set_id(want)
+    same = {"set": key, "commit": rounds[0]["commit"], "date": date, "runId": run_id, "runnerImages": sorted({r["runnerImage"] for r in rounds}), "cpus": sorted({cpu(r) for r in rounds}), "rounds": n}
+    entries = [{**same, "config": c, "library": (x := CFG["configs"][c])["lib"], "version": version(x["lib"]), "runtime": x["runtime"], "upcoming": x.get("upcoming", False), "adapter": adapter(x["runtime"]), "sizes": {s: parts[s][0][c] for s in cells}} for c in names]
+    return {"id": key, "entries": entries, "set": {"basis": want, "runId": run_id, "date": date, "rounds": n, "reference": {s: parts[s][1] for s in cells}}, "detail": {s: parts[s][2] for s in cells}}
 
 
 def previous(source):
@@ -113,17 +164,64 @@ def previous(source):
     return old
 
 
-def merge(old, new):
-    """new: [(entry, detail)], one for each size"""
-    history = [e for e in (old or {}).get("history", []) if e["runId"] != new[0][0]["runId"]] + [e for e, _ in new]  # a repeated job replaces its own entries
-    return {"schema": 1, "name": CFG["name"], "repository": CFG["repository"], "metrics": {k: {"title": t, "unit": u, "digits": d} for k, (t, u, d) in bench.METRICS.items()},
-            "cells": {k: c["n"] for k, c in CFG["cells"].items() if "notReady" not in c}, "configs": CONFIGS, "history": history[-MAX_HISTORY:], "latest": {e["cell"]: d for e, d in new}}
+def need(): return set(bench.configs(bench.ready()[0]))
 
 
-def comparisons(rounds, jobs, runner, run_id, date):
-    """All sizes of one start. A size or a round that is missing, or one too many, stops everything."""
-    if {j["cell"] for j in jobs} != set(bench.ready()) or {r["cell"] for r in rounds} != set(bench.ready()): raise Refused("not every size is there")
-    return [comparison([r for r in rounds if r["cell"] == c], [j["round"] for j in jobs if j["cell"] == c], runner, run_id, date) for c in bench.ready()]
+def rows(page, key):
+    """{config: newest result} of one set, for the configurations that are switched on."""
+    return {e["config"]: e for e in page["history"] if e["set"] == key and e["config"] in need()}
+
+
+def agrees(old, new):
+    """Where the reference of a run lies outside of what the set's own rounds showed. A little more is allowed, so that very steady values such as memory are not held to the last percent."""
+    t, out = CFG["referenceTolerance"], []
+    for cell, metrics in old.items():
+        for k, x in metrics.items():
+            y = new.get(cell, {}).get(k)
+            if not y or not x["rounds"][0] / t <= y["value"] <= x["rounds"][1] * t: out.append(f"{bench.METRICS[k][0]} at {CFG['cells'][cell]['n']} connections: " + (f"{y['value']:g}, expected {x['rounds'][0]:g} to {x['rounds'][1]:g}" if y else "no value, because it was overloaded"))
+    return out
+
+
+def merge(old, run):
+    """The published results with one run added. A run of all libraries starts its set anew, also its reference. A smaller one replaces only the rows of its libraries."""
+    page = json.loads(json.dumps(old)) if old else {"schema": 2, "name": CFG["name"], "repository": CFG["repository"], "current": None, "sets": {}, "history": [], "runs": {}}
+    page["metrics"] = {k: {"title": t, "unit": u, "digits": d} for k, (t, u, d) in bench.METRICS.items()}
+    key, run_id = run["id"], run["set"]["runId"]; page["history"] = [e for e in page["history"] if e["runId"] != run_id]  # a repeated job replaces its own results
+    known = page["sets"].get(key); entries = run["entries"]
+    if {e["config"] for e in entries} >= need() or not known or known["runId"] == run_id: page["sets"][key] = run["set"]
+    else:
+        if known["rounds"] != run["set"]["rounds"]: raise Refused(f"this set has {known['rounds']} rounds of each size, the run has {run['set']['rounds']}")
+        if bad := agrees(known["reference"], run["set"]["reference"]): raise Flagged("the reference differs from its stored value by more than the rounds of the set did, so the machines or something else changed. " + "; ".join(bad))
+        entries = [e for e in entries if e["config"] != CFG["reference"]]  # the stored reference stays the one for all rows
+    page["history"] += entries; page["runs"][str(run_id)] = run["detail"]
+    if not need() - set(rows(page, key)): page["current"] = key
+    if not page["current"]: raise Refused("the first results must be a run of all libraries")
+    keep = {e["runId"] for k in {page["current"], key} for e in rows(page, k).values()} | {page["sets"][k]["runId"] for k in {page["current"], key}}
+    page["runs"] = {k: v for k, v in page["runs"].items() if int(k) in keep}
+    old_ones = [e for e in page["history"] if e["runId"] not in keep]
+    while old_ones and (len(page["history"]) > MAX_HISTORY or size(page) > MAX_BYTES): page["history"].remove(old_ones.pop(0))
+    page["sets"] = {k: v for k, v in page["sets"].items() if k in (page["current"], key) or any(e["set"] == k for e in page["history"])}
+    return page
+
+
+def size(page): return len(json.dumps(page, separators=(",", ":")))
+
+
+def look(old, libs, runner, rounds):
+    """What a run will do to the page, said before it starts."""
+    if rounds < CFG["rounds"]["publishMin"]: raise Refused(f"the page needs at least {CFG['rounds']['publishMin']} rounds")
+    names, want = set(bench.configs(bench.ready()[0], libs)), bench.basis(runner); key = set_id(want)
+    if not old:
+        if names < need(): raise Refused("the first results must be a run of all libraries")
+        return "This run makes the first results page."
+    if names >= need(): return "This run measures all libraries. It replaces all rows of the page and the stored reference."
+    known = old["sets"].get(key)
+    if known and known["rounds"] != rounds: raise Refused(f"this set has {known['rounds']} rounds of each size. Start with the same number")
+    if key == old["current"]: return f"This run replaces only the rows of: {', '.join(libs)}. It is published only if the reference agrees with the stored one."
+    now = old["sets"][old["current"]]; words = {"workload": "the workload", "harness": "the measuring code", "server": "the test server", "images": "the base images", "runner": "the kind of runner"}
+    left = sorted(need() - set(rows(old, key)) - names)
+    return (f"**Changed since the results on the page: {', '.join(words[k] for k in want if want[k] != now['basis'][k])}. All libraries have to run again.** Old and new results never stand in one table. "
+            f"The page keeps the complete results of {now['date'][:10]} until the new ones are complete. " + (f"Still missing after this run: {', '.join(left)}." if left else "They are complete after this run."))
 
 
 # ---- what the page shows --------------------------------------------------------
@@ -138,33 +236,43 @@ def name(library, version):
     return f"{next(v for k, v in SHOWN.items() if library.startswith(k))} {short}"
 
 
-def shown(entry, detail):
-    """One size for the page. Machines differ from round to round, so a value is the median of the reference times the ratio to it inside the rounds;
-    the range is the lowest and highest ratio. A phase that was overloaded in half of the rounds or more has no value."""
-    ref, rows, sums = entry["configs"][entry["reference"]], [], lambda c, *k: sum(c.get(x, 0) for x in k)
-    for c, x in sorted(entry["configs"].items(), key=lambda i: [i[1]["library"].startswith(k) for k in SHOWN].index(True)):
-        values, over, m = {}, {}, x["messages"]
-        for k, key in KEYS.items():
-            if k not in ref["value"] and not ref["messages"]["overloaded"].get(bench.PHASE_OF.get(k)): continue  # not measured at this size
-            busy = m["overloaded"].get(bench.PHASE_OF.get(k), 0)
-            if busy: over[key] = busy
-            if k in x["ratio"] and k in ref["value"] and 2 * busy < m["runs"]: values[key] = [round(ref["value"][k] * r, 4) for r in x["ratio"][k]]
-        if c == entry["reference"]:  # its own range: how far its two runs lie from their mean
+def link(library, v):
+    """The page of this very version."""
+    x = bench.PINS["libraries"].get(library, {}); url = x.get("url", "")
+    if "+" in v: return f"{url}/commit/{v.split('+')[1]}"
+    return {"npm": f"https://www.npmjs.com/package/{x.get('package')}/v/{v}", "crates.io": f"https://crates.io/crates/{x.get('package')}/{v}"}.get(x.get("source"), f"{url}/commit/{v.split('-')[-1]}")
+
+
+def shown(page):
+    """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
+    the range is the lowest and highest ratio. A phase that was overloaded in half of the runs or more has no value."""
+    base = page["sets"][page["current"]]; ref, now = CFG["reference"], rows(page, page["current"]); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
+    listed = sorted(now.values(), key=lambda e: ([e["library"].startswith(k) for k in SHOWN].index(True), list(CFG["configs"]).index(e["config"]))); sizes = []
+    for cell in sorted(base["reference"], key=lambda c: CFG["cells"][c]["n"]):
+        stored, out = base["reference"][cell], []
+        for e in listed:
+            x = e["sizes"][cell]; values, over, m = {}, {}, x["messages"]; busy_ref = now[ref]["sizes"][cell]["messages"]["overloaded"]
             for k, key in KEYS.items():
-                far = [v / (a * b) ** .5 for r in detail["rounds"] for a, b in [[z["metrics"][k] for z in r["runs"] if z["config"] == c]] if a and b for v in (a, b)]
-                if key in values and k in ref["value"] and far: values[key][1:] = [round(ref["value"][k] * f(far), 4) for f in (min, max)]
-        n = m["counts"]
-        rows.append({"lib": name(x["library"], entry["versions"][x["library"]]), "rt": RUNTIME[x["runtime"]], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"],
-                     "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
-    gap = (entry["referenceGap"] or [1])[0]
-    return {"n": entry["connections"], "rounds": entry["rounds"], "noisy": entry["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": entry["cpus"], "rows": rows}
+                busy = m["overloaded"].get(bench.PHASE_OF.get(k), 0)
+                if k not in stored and not busy_ref.get(bench.PHASE_OF.get(k)): continue  # not measured at this size
+                if busy: over[key] = busy
+                if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]])]
+            n = m["counts"]
+            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0,
+                        "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
+        gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
+        sizes.append({"n": CFG["cells"][cell]["n"], "rounds": base["rounds"], "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
+    versions = {}
+    for e in listed:
+        v = versions.setdefault((e["library"], e["version"], e["runId"]), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{e['runId']}"}); v["rts"].append(RUNTIME[e["runtime"]])
+    return sizes, list(versions.values())
 
 
 def build(page, out, example=False):
     """Fills site/index.html with the newest comparison and writes the site."""
     read = lambda p: open(f"{HERE}/site/{p}").read()
-    last = {e["cell"]: e for e in page["history"]}; sizes = [shown(last[c], page["latest"][c]) for c in bench.ready()]; first = last[CFG["defaultCell"]]
-    data = {"updated": first["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{first['runId']}", "example": example, "start": first["connections"], "sizes": sizes}
+    sizes, versions = shown(page); last = max(rows(page, page["current"]).values(), key=lambda e: e["date"])
+    data = {"updated": last["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{last['runId']}", "example": example, "start": CFG["cells"][CFG["defaultCell"]]["n"], "sizes": sizes, "versions": versions}
     script = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     html = read("index.html")
     for k, v in {"SYMBOL": read("brand/symbol.svg").strip(), "LOCKUP": read("brand/lockup.svg").strip(), "PT": script(json.loads(read("pt-BR.json"))), "DATA": script(data)}.items():
@@ -177,17 +285,22 @@ def build(page, out, example=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for k in ("--rounds", "--runner", "--out"): p.add_argument(k, required=True)
-    p.add_argument("--expected", type=json.loads, required=True); p.add_argument("--run-id", type=int, required=True); p.add_argument("--previous"); p.add_argument("--new-page", action="store_true"); p.add_argument("--date", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"))
-    a = p.parse_args(); saved = f"{HERE}/site/saved-results.json"
+    p.add_argument("--look", action="store_true"); p.add_argument("--runner", required=True); p.add_argument("--libraries", type=bench.choice, default="all"); p.add_argument("--rounds", type=int); p.add_argument("--results"); p.add_argument("--out"); p.add_argument("--expected", type=json.loads)
+    p.add_argument("--run-id", type=int); p.add_argument("--previous"); p.add_argument("--new-page", action="store_true"); p.add_argument("--date", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"))
+    a = p.parse_args(); saved = f"{HERE}/site/saved-results.json"; summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    def say(text):
+        print(text)
+        if summary: open(summary, "a").write(text + "\n")
     try:
-        new = comparisons(bench.load(a.rounds), a.expected, a.runner, a.run_id, a.date)
-        source = (saved if os.path.exists(saved) else None) if a.new_page else a.previous or CFG["site"] + "/data/results.json"
-        page = merge(previous(source) if source else None, new); PAGE(page, "page")
-        if len(json.dumps(page, separators=(",", ":"))) > MAX_BYTES: raise Refused("the page data is too large")
+        source = (saved if os.path.exists(saved) else None) if a.new_page else a.previous or CFG["site"] + "/data/results.json"; old = previous(source) if source else None
+        if a.look: return say(look(old, a.libraries, a.runner, a.rounds))
+        run = run_of(bench.load(a.results), a.expected, a.libraries, a.runner, a.run_id, a.date); page = merge(old, run); PAGE(page, "page")
+        if size(page) > MAX_BYTES: raise Refused("the page data is too large")
         build(page, a.out)
-    except (Refused, KeyError, TypeError, ValueError, IndexError) as e: sys.exit(f"nothing is published: {e if isinstance(e, Refused) else 'a round file has another form'}")
-    print(f"page with {len(page['history'])} results")
+    except Flagged as e: say(f"**FLAGGED, not published:** {e}"); sys.exit(3)
+    except (Refused, KeyError, TypeError, ValueError, IndexError) as e: say(f"**Refused, nothing is published:** {e if isinstance(e, Refused) else 'a result has another form'}"); sys.exit(1)
+    left = sorted(need() - set(rows(page, run["id"])))
+    say(f"Published: {', '.join(e['config'] for e in run['entries'])}." if not left else f"Kept, but not shown yet: {', '.join(e['config'] for e in run['entries'])}. All libraries have to run again because the basis changed. Still missing: {', '.join(left)}. The page keeps its last complete results.")
 
 
 if __name__ == "__main__": main()

@@ -18,18 +18,18 @@ def phase(overloaded=False, why=None, **counts):
     return {"overloaded": overloaded, "waitedS": 1, "lateStartMs": 0, "counts": {**dict.fromkeys(bench.COUNTS, 0), "planned": 10, "started": 10, "accepted": 10, "expected": 20, "received": 20, **counts}, "failedWhy": why or {}}
 
 
-def round_(n, cell="conns-250", factor=lambda config, at: 1 if config == REF else 0.5):
+def round_(n, cell="conns-250", libs=None, factor=lambda config, at: 1 if config == REF else 0.5):
     runs = []
-    for i, c in enumerate(bench.order(bench.configs(cell), n)):
+    for i, c in enumerate(bench.order(bench.configs(cell, libs), n)):
         m = {k: round(BASE.get(k, 10) * factor(c, i), 4) for k in bench.METRICS}
         if bench.CFG["cells"][cell]["n"] < 100: m["dmP99"] = None  # too few messages, as in bench.clean
         runs.append({"config": c, "at": i, "status": "ok", "correct": True, "metrics": m, "phases": {p: phase() for p in bench.PHASES}, "load": LOAD, "serverLimited": [], "calibrationMs": 20})
-    r = {"schema": 2, "cell": cell, "round": n, "pinned": True, "machine": {"cpu": "Neoverse N2", "cores": 4}, "runs": runs}
+    r = {"schema": 2, "cell": cell, "round": n, "pinned": True, "libraries": libs or "all", "basis": bench.basis(RUNNER), "commit": "0" * 40, "runnerImage": "ubuntu24 20261220.1", "machine": {"cpu": "Neoverse N2", "cores": 4}, "runs": runs}
     return {**r, "noise": bench.noise(r)}
 
 
-def jobs(rounds=2): return [{"cell": c, "round": k, "minutes": 200} for c in bench.ready() for k in range(rounds)]
-def everything(rounds=2, **kw): return [round_(j["round"], j["cell"], **kw) for j in jobs(rounds)]
+def jobs(rounds=5): return [{"cell": c, "round": k, "minutes": 200} for c in bench.ready() for k in range(rounds)]
+def everything(rounds=5, **kw): return [round_(j["round"], j["cell"], **kw) for j in jobs(rounds)]
 def run(r, config): return next(x for x in r["runs"] if x["config"] == config)
 
 
@@ -44,8 +44,8 @@ def lose(r, config):
     x = run(r, config); x["phases"]["dm"] = phase(received=19, lost=1, lostAfterServer=1); x["correct"] = False
 
 
-def page(rounds, plan=None, old=None, run_id=1, date="2026-12-28T04:05Z"):
-    p = publish.merge(old, publish.comparisons(rounds, plan or jobs(), RUNNER, run_id, date)); publish.PAGE(p, "page"); return p
+def page(rounds, plan=None, old=None, run_id=1, date="2026-12-28T04:05Z", libs=None):
+    p = publish.merge(old, publish.run_of(rounds, plan or jobs(), libs, RUNNER, run_id, date)); publish.PAGE(p, "page"); return p
 
 
 def main(out):
@@ -54,11 +54,12 @@ def main(out):
     rounds = everything(5, factor=factor)
     for r in rounds:
         if r["cell"] == "conns-500":
-            overload(r, "zapo-bun")
+            overload(r, "baileys-7.3.0-bun")
             if r["round"] == 0: overload(r, "whatsmeow", "mixed")
         if r["cell"] == "conns-250" and r["round"] == 1: lose(r, "hypermeow")
         if r["cell"] == "conns-250" and r["round"] == 2: r["noise"] = [{"code": "stealCores", "config": "zapo-node", "value": 0.4}]
-    publish.build(page(rounds, jobs(5)), out, example=True)
+    one = everything(5, libs=["zapo"], factor=lambda c, at: 1.01 if c == REF else factor(c, at))
+    publish.build(page(one, old=page(rounds), run_id=2, date="2026-12-30T16:20Z", libs=["zapo"]), out, example=True)
 
 
 if __name__ == "__main__": main(sys.argv[1])

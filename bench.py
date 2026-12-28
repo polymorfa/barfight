@@ -3,6 +3,7 @@
 
   bench.py check                                   pins, settings and workflow agree with each other
   bench.py plan --runner L --cell C --rounds N     prints the job matrix (GitHub outputs); the cell "all" means every size, "small" a first check with 20 and 50 connections
+  bench.py pin LIBRARY VERSION                     changes a version and its lock file
   bench.py server                                  fetches the private test server; reads its key from TEST_SERVER_KEY (only on GitHub)
   bench.py build                                   builds the image with all clients
   bench.py round --cell conns-250 --round 0 --out DIR   one complete round: every library once, the reference twice
@@ -37,16 +38,31 @@ def docker(*a, **k): return subprocess.run(["docker", *a], text=True, **k)
 
 
 # ---- plan -------------------------------------------------------------------
-def configs(cell):
+def configs(cell, libs=None):
+    """The configurations of a round. With a choice of libraries only theirs, and always the reference."""
     want = CFG["cells"][cell]["configs"]
-    return [c for c in (CFG["configs"] if want == "all" else want) if "notReady" not in CFG["configs"][c]]
+    return [c for c in (CFG["configs"] if want == "all" else want) if "notReady" not in CFG["configs"][c] and (not libs or c == CFG["reference"] or CFG["configs"][c]["lib"] in libs)]
+
+
+def choice(text):
+    """`all`, or names from versions.json with commas, each with an optional @version that must be the pinned one. Returns None for all."""
+    can = list(dict.fromkeys(c["lib"] for c in CFG["configs"].values() if "notReady" not in c)); want = []
+    for x in filter(None, (p.strip() for p in text.split(","))):
+        name, _, version = x.partition("@")
+        if name == "all" and not version: want += can; continue
+        if name not in can: sys.exit(f"refused: unknown library, or not switched on. Known: {', '.join(can)}")
+        pin = PINS["libraries"][name]
+        if version and version not in (pin["version"], pin.get("commit")): sys.exit(f"refused: {name} is pinned to {pin['version']}. Run `python3 bench.py pin {name} VERSION`, commit the change, then start again")
+        want.append(name)
+    if not want: sys.exit("refused: no library chosen")
+    return None if set(want) == set(can) else [n for n in can if n in want]
 
 
 def order(names, r):
     """Every round starts at another library and every second one runs backwards. The reference runs twice, half a round apart."""
     first = names[r * 4 % len(names)]; names = names[::-1] if r % 2 else names
     k = names.index(first); names = names[k:] + names[:k]
-    at = names.index(CFG["reference"]); half = (len(names) + 1) // 2
+    at = names.index(CFG["reference"]); half = len(names) // 2 + 1
     names.insert(at + half if at + half <= len(names) else at - half + 1, CFG["reference"])
     return names
 
@@ -61,15 +77,40 @@ GROUPS = {"all": ready, "small": lambda: ["conns-20", "conns-50"]}
 
 def plan(a):
     if a.runner not in CFG["runners"]["allowed"]: sys.exit("refused: not a standard runner label")
+    if a.runner not in CFG["server"]["runners"]: sys.exit("refused: the test server's image does not run on this kind of machine")
+    libs = choice(a.libraries)
     if a.cell not in GROUPS and a.cell not in CFG["cells"]: sys.exit("refused: unknown cell")
     if a.cell not in GROUPS and "notReady" in CFG["cells"][a.cell]: sys.exit(f"cell {a.cell} is not ready: {CFG['cells'][a.cell]['notReady']}")
     if not 1 <= a.rounds <= CFG["rounds"]["max"]: sys.exit(f"refused: 1 to {CFG['rounds']['max']} rounds")
     if a.cell == "small": a.rounds = 1
     cells = sorted(GROUPS[a.cell](), key=lambda c: -CFG["cells"][c]["n"]) if a.cell in GROUPS else [a.cell]  # the longest jobs first, so that none of them is left over at the end
-    minutes = lambda c: min(350, math.ceil((len(configs(c)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
-    out = {"runner": a.runner, "cell": a.cell, "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * a.rounds + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
+    minutes = lambda c: min(350, math.ceil((len(configs(c, libs)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
+    out = {"runner": a.runner, "cell": a.cell, "libraries": ",".join(libs) if libs else "all", "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * a.rounds + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
     text = "".join(f"{k}={v}\n" for k, v in out.items()); print(text, end="")
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text)
+
+
+def pin(a):
+    """Changes the version of one library in versions.json and in its lock file. Needs npm, go or cargo; nothing of the library is run."""
+    text = open(f"{HERE}/versions.json").read(); x = PINS["libraries"].get(a.library) or sys.exit("unknown library"); here = lambda d, *c: subprocess.run(c, cwd=f"{HERE}/{d}", check=True)
+    if x["source"] == "git":
+        if not re.fullmatch(r"[0-9a-f]{40}", a.version): sys.exit("give the full commit")
+        line = next(l for l in text.split("\n") if l.strip().startswith(f'"{a.library}":')); new = re.sub(r'"commit": (null|"[0-9a-f]*")', f'"commit": "{a.version}"', line)
+    else:
+        if not re.fullmatch(r"v?[0-9][0-9A-Za-z.+-]*", a.version): sys.exit("give an exact version")
+        line = next(l for l in text.split("\n") if l.strip().startswith(f'"{a.library}":')); new = line.replace(f'"version": "{x["version"]}"', f'"version": "{a.version}"')
+        if x["source"] == "npm":
+            d = f"clients/node/libs/{a.library}"; open(f"{HERE}/{d}/package.json", "w").write(json.dumps({"private": True, "dependencies": {x["package"]: a.version}}) + "\n"); here(d, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps")
+        elif x["source"] == "go":
+            with tempfile.TemporaryDirectory() as d:  # as in the Dockerfile: each library has its own module
+                files = {f"{a.library}.mod": "go.mod", f"{a.library}.sum": "go.sum"}; copy = shutil.copyfile
+                for f, t in files.items(): copy(f"{HERE}/clients/go/{f}", f"{d}/{t}")
+                for f in ("main.go", "memstore.go"): open(f"{d}/{f}", "w").write(open(f"{HERE}/clients/go/{f}").read().replace("LIBRARY", x["package"]))
+                for c in (["get", f"{x['package']}@{a.version}"], ["mod", "tidy"]): subprocess.run(["go", *c], cwd=d, check=True)
+                for f, t in files.items(): copy(f"{d}/{t}", f"{HERE}/clients/go/{f}")
+        else:
+            f = f"{HERE}/clients/rust/Cargo.toml"; s = open(f).read(); open(f, "w").write(s.replace(f'{x["package"]} = "={x["version"]}"', f'{x["package"]} = "={a.version}"')); here("clients/rust", "cargo", "update", "-p", x["package"], "--precise", a.version)
+    open(f"{HERE}/versions.json", "w").write(text.replace(line, new)); print("pinned. Run `python3 bench.py check` and commit")
 
 
 # ---- the private test server ----------------------------------------------------
@@ -195,8 +236,8 @@ def machine():
 
 def round_(a):
     if a.cell not in CFG["cells"] or "notReady" in CFG["cells"][a.cell]: sys.exit("this cell cannot run")
-    names = order(configs(a.cell), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
-    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
+    libs = choice(a.libraries); names = order(configs(a.cell, libs), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
+    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "libraries": libs or "all", "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
         r = one(key, a.cell, a)
         if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
@@ -285,7 +326,7 @@ def report(a):
     if not rounds: sys.exit("no complete rounds")
     text, ref = [f"# {CFG['name']}: {CFG['subtitle']}", ""], CFG["reference"]
     for cell in sorted({r["cell"] for r in rounds}):
-        rs = sorted((r for r in rounds if r["cell"] == cell), key=lambda r: r["round"]); names = configs(cell); quiet = [r for r in rs if not r["noise"]]
+        rs = sorted((r for r in rounds if r["cell"] == cell), key=lambda r: r["round"]); names = [c for c in CFG["configs"] if any(r["config"] == c for q in rs for r in q["runs"])]; quiet = [r for r in rs if not r["noise"]]
         text += [f"## {CFG['cells'][cell]['n']} connections", "", f"{len(rs)} complete rounds, {len(rs) - len(quiet)} of them marked noisy. Machines: " + ", ".join(sorted({r['machine']['cpu'] + ' x' + str(r['machine']['cores']) for r in rs})) + ".", "",
                  f"**Compared with {ref} in the same round.** Below 1 is less time, CPU or memory. Median over all rounds, lowest and highest in brackets.", "", *table(rs, names), ""]
         if all(x["metrics"]["dmP99"] is None for r in rs for x in ref_runs(r)): text += [f"No p99 at this size: the direct phase has fewer than {CFG['p99MinSends']:,} messages, so the slowest 1 % would be chance.", ""]
@@ -358,9 +399,10 @@ def check(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = p.add_subparsers(required=True)
     q = s.add_parser("check"); q.set_defaults(f=check)
-    q = s.add_parser("plan"); q.set_defaults(f=plan); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default="all"); q.add_argument("--rounds", type=int, default=CFG["rounds"]["default"]); q.add_argument("--first", type=int, default=0, help="number of this run, so that later runs go on with the rotation")
+    q = s.add_parser("plan"); q.set_defaults(f=plan); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default="all"); q.add_argument("--libraries", default="all"); q.add_argument("--rounds", type=int, default=CFG["rounds"]["default"]); q.add_argument("--first", type=int, default=0, help="number of this run, so that later runs go on with the rotation")
     q = s.add_parser("build"); q.set_defaults(f=build)
     q = s.add_parser("server"); q.set_defaults(f=server)
-    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
+    q = s.add_parser("pin"); q.set_defaults(f=pin); q.add_argument("library"); q.add_argument("version")
+    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--libraries", default="all"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
     q = s.add_parser("report"); q.set_defaults(f=report); q.add_argument("dir"); q.add_argument("--out")
     a = p.parse_args(); a.f(a)

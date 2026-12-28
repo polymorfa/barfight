@@ -7,12 +7,16 @@ on:
       runner:
         description: Standard runner label
         type: choice
-        options: [ubuntu-24.04-arm, ubuntu-24.04]
+        options: [ubuntu-24.04-arm]
         default: ubuntu-24.04-arm
       cell:
         description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page
         type: choice
         options: [all, small, conns-50, conns-250, conns-500]
+        default: all
+      libraries:
+        description: all, or names from versions.json with commas, such as "zapo" or "zapo@1.14.0, hypermeow". The reference always runs too
+        type: string
         default: all
       rounds:
         description: Complete rounds of each size, one job each (1 to 16)
@@ -44,6 +48,7 @@ jobs:
     outputs:
       runner: ${{ steps.plan.outputs.runner }}
       cell: ${{ steps.plan.outputs.cell }}
+      libraries: ${{ steps.plan.outputs.libraries }}
       jobs: ${{ steps.plan.outputs.jobs }}
       parallel: ${{ steps.plan.outputs.parallel }}
     steps:
@@ -55,8 +60,17 @@ jobs:
         env:
           RUNNER_LABEL: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
           CELL: ${{ inputs.cell || 'all' }}
+          LIBRARIES: ${{ inputs.libraries || 'all' }}
           ROUNDS: ${{ inputs.rounds || 8 }}
-        run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
+        run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --libraries "$LIBRARIES" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
+      # Says on the summary page what this run will do to the results page, and stops now if it could not be published.
+      - if: steps.plan.outputs.cell == 'all'
+        env:
+          RUNNER_LABEL: ${{ steps.plan.outputs.runner }}
+          LIBRARIES: ${{ steps.plan.outputs.libraries }}
+          ROUNDS: ${{ inputs.rounds || 8 }}
+          NEW_PAGE: ${{ inputs.new-page && '--new-page' || '' }}
+        run: python3 publish.py --look --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --rounds "$ROUNDS" $NEW_PAGE
 
   # Compiles the clients once. This job has no secret.
   clients:
@@ -64,6 +78,8 @@ jobs:
     if: contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
     runs-on: ${{ needs.plan.outputs.runner }}
     timeout-minutes: 45
+    outputs:
+      key: ${{ steps.cache.outputs.cache-primary-key }} # the hash is taken once; Python leaves files in harness/ later
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,7 +117,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: clients.tar.zst
-          key: clients-${{ needs.plan.outputs.runner }}-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+          key: ${{ needs.clients.outputs.key }}
           fail-on-cache-miss: true
       - run: zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst
       - name: One complete round
@@ -109,7 +125,8 @@ jobs:
           CELL: ${{ matrix.cell }}
           ROUND: ${{ matrix.round }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
-        run: python3 bench.py round --runner "$RUNNER_LABEL" --cell "$CELL" --round "$ROUND" --out out
+          LIBRARIES: ${{ needs.plan.outputs.libraries }}
+        run: python3 bench.py round --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --cell "$CELL" --round "$ROUND" --out out
       - name: Remove the test server
         if: always()
         run: docker rmi -f "$(docker image inspect -f '{{.Id}}' test-server)" >/dev/null 2>&1 || true
@@ -143,7 +160,7 @@ jobs:
           overwrite: true
           retention-days: 5
 
-  # Turns a complete comparison of all sizes into the results page, once. Reads only; anything missing or unknown stops it, and the page stays as it is.
+  # Adds a complete run of all sizes to the results page, once. Reads only; anything missing, unknown or out of line stops it, and the page stays as it is.
   page:
     needs: [plan, round]
     if: github.ref == 'refs/heads/main' && needs.plan.outputs.cell == 'all' && needs.round.result == 'success'
@@ -160,8 +177,9 @@ jobs:
       - env:
           EXPECTED: ${{ needs.plan.outputs.jobs }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
+          LIBRARIES: ${{ needs.plan.outputs.libraries }}
           NEW_PAGE: ${{ inputs.new-page && '--new-page' || '' }}
-        run: python3 publish.py --rounds rounds --expected "$EXPECTED" --runner "$RUNNER_LABEL" --run-id "$GITHUB_RUN_ID" --out _site $NEW_PAGE
+        run: python3 publish.py --results rounds --expected "$EXPECTED" --libraries "$LIBRARIES" --runner "$RUNNER_LABEL" --run-id "$GITHUB_RUN_ID" --out _site $NEW_PAGE
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

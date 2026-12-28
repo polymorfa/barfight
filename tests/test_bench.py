@@ -33,6 +33,17 @@ class Order(unittest.TestCase):
         self.assertFalse([c for c in bench.configs("conns-250") if "7.4.0" in c]); self.assertEqual(sum("7.4.0" in c for c in bench.CFG["configs"]), 4)
 
 
+class Choice(unittest.TestCase):
+    def test_names_and_pinned_versions(self):
+        self.assertIsNone(bench.choice("all")); self.assertEqual(bench.choice(" hypermeow, zapo@1.14.0 "), ["zapo", "hypermeow"]); self.assertIsNone(bench.choice(",".join({c["lib"] for c in bench.CFG["configs"].values() if "notReady" not in c})))
+
+    def test_the_reference_runs_twice_beside_every_choice(self):
+        for libs in (["hypermeow"], ["zapo"], ["baileys-7.3.0"], ["zapo", "whatsmeow"], ["zapo", "whatsmeow", "hypermeow"]):
+            names = bench.configs("conns-250", libs)
+            for r in range(8):
+                o = bench.order(names, r); self.assertEqual(sorted(o), sorted(names + [bench.CFG["reference"]])); a, b = [i for i, x in enumerate(o) if x == bench.CFG["reference"]]; self.assertGreater(b - a, 1)
+
+
 class Schedule(unittest.TestCase):
     def test_same_seed_same_schedule(self):
         self.assertEqual(schedule.phases(W, 50, SPEC), schedule.phases(W, 50, SPEC))
@@ -114,13 +125,13 @@ class Server(unittest.TestCase):
 class Refuse(unittest.TestCase):
     def test_the_small_check_is_one_round_and_never_a_comparison(self):
         import argparse, contextlib, io
-        with contextlib.redirect_stdout(io.StringIO()) as out: bench.plan(argparse.Namespace(runner="ubuntu-24.04-arm", cell="small", rounds=8, first=3))
+        with contextlib.redirect_stdout(io.StringIO()) as out: bench.plan(argparse.Namespace(runner="ubuntu-24.04-arm", cell="small", libraries="all", rounds=8, first=3))
         jobs = json.loads(next(l for l in out.getvalue().split("\n") if l.startswith("jobs="))[5:]); self.assertEqual(sorted(j["cell"] for j in jobs), ["conns-20", "conns-50"]); self.assertNotIn("conns-20", bench.ready())
 
     def test_other_runners_cells_and_sizes(self):
         import argparse
-        for over in ({"runner": "ubuntu-24.04-16core"}, {"runner": "self-hosted"}, {"cell": "stores"}, {"cell": "x"}, {"rounds": 17}, {"rounds": 0}):
-            with self.assertRaises(SystemExit): bench.plan(argparse.Namespace(**{"runner": "ubuntu-24.04-arm", "cell": "conns-250", "rounds": 1, "first": 0, **over}))
+        for over in ({"runner": "ubuntu-24.04-16core"}, {"runner": "self-hosted"}, {"runner": "ubuntu-24.04"}, {"libraries": "x"}, {"libraries": ""}, {"libraries": "zapo@9.9.9"}, {"libraries": "baileys-7.4.0-build-1"}, {"cell": "stores"}, {"cell": "x"}, {"rounds": 17}, {"rounds": 0}):
+            with self.assertRaises(SystemExit): bench.plan(argparse.Namespace(**{"runner": "ubuntu-24.04-arm", "cell": "conns-250", "libraries": "all", "rounds": 1, "first": 0, **over}))
 
 
 if __name__ == "__main__": unittest.main()

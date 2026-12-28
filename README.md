@@ -11,7 +11,7 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | Library | Version | Runs on |
 |---|---|---|
 | [Baileys](https://github.com/WhiskeySockets/Baileys) | 7.3.0 and 7.0.0-rc14 | Node.js, Bun |
-| [zapo](https://www.npmjs.com/package/zapo-js) | 1.14.0 | Node.js, Bun |
+| [zapo](https://github.com/vinikjkkj/zapo) | 1.14.0 | Node.js, Bun |
 | [whatsmeow](https://github.com/tulir/whatsmeow) | commit `64f7de68a738` | Go |
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
@@ -75,6 +75,23 @@ These limits are the same for every library and every size. They were set after 
 
 People with write access: Actions → Benchmark → Run workflow. "small" is a first check: one round with 20 and 50 connections, never shown on the results page. "all" measures all three sizes, one job per size and round, at most 8 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. The weekly run is off until the first complete results are online. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
 
+"libraries" takes `all` or names from [versions.json](versions.json) with commas, such as `zapo` or `zapo@1.14.0, hypermeow`. The same from a terminal:
+
+```sh
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=small -f rounds=1            # first check
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f rounds=8              # everything
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f rounds=8 -f libraries=zapo
+```
+
+A run of some libraries replaces only their rows on the results page. These rules keep the table fair:
+
+- The reference runs twice in every round of every run.
+- Results stand in one table only if they were measured with the same workload, the same measuring code, the same barback, the same base images and the same kind of runner. If one of them changes, all libraries have to run again. The run says so before it starts, and the page keeps the last complete table until the new one is complete.
+- A run of some libraries needs all three sizes and as many rounds as the table on the page, at least 5.
+- Its reference has to agree with the reference of the table: the median has to lie within the lowest and highest round there, with 5% added on both sides. Otherwise the run is flagged and nothing is published.
+
+Older results stay in the history, with version, date and link to the run.
+
 On your own Linux machine with Docker, four cores, 16 GB of memory and a local image `test-server`:
 
 ```sh
@@ -88,6 +105,6 @@ The other sizes are `conns-50` and `conns-500`. `python3 tests/made_up.py DIR` w
 
 ## Add or update a library
 
-Change the version in `versions.json` and in the lock file next to the client, then run `python3 bench.py check`. To measure an unreleased build of Baileys, put its full commit into `versions.json` and remove `notReady` from its two configurations in `bench.json`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
+`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, and start a run for that library. To measure an unreleased build of Baileys, put its full commit into `versions.json` and remove `notReady` from its two configurations in `bench.json`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
 
 The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa in `site/brand/`. The font Geist in `site/fonts/` has [its own license](site/fonts/Geist-LICENSE.txt).

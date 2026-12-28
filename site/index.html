@@ -165,6 +165,7 @@ table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-s
 <div><dt>Relay</dt><dd>Our relay, barback, passes the messages between the accounts. It is written in Rust and optimized to add as little time as possible.</dd></div><div><dt>Margin of error</dt><dd>Allow about {p}% either way. Group messages and the slowest 1% change more from round to round; the thin lines in the charts show how much. Your results may vary with your hardware, network and traffic. The slowest 1% is not shown for 50 accounts, because there are too few messages.</dd></div>
 <div><dt>Settings</dt><dd>Defaults wherever possible. All libraries keep their keys in memory, and all versions are pinned.</dd></div>
 <div><dt>Correctness</dt><dd>One script checks every library’s log for lost, doubled, unreadable and out-of-order messages, and checks the content of every file.</dd></div>
+<div><dt>Updates</dt><dd>A library can be measured again on its own, on the same kind of machine and with the same number of rounds. Baileys 7.3.0 on Node runs next to it, and the new result counts only if Baileys performs as it did before. If the test itself changes, all libraries run again.</dd></div>
 <div><dt>Overloaded</dt><dd>After each part we wait up to three minutes until everything has arrived. If that is not enough, or if messages still start more than a second late at the end of a part, the library was overloaded. Then the page shows no speed for that part, but still counts every message. These limits are the same for every library and were set after a trial run.</dd></div>
 <div><dt>Processor</dt><dd>The relay and the measuring program share one core. The library gets the other three. Go and Rust can use all three, while Node and Bun run a library’s code on one thread, so compare CPU per message too.</dd></div></dl>
 <p class="soft wide">The test server is not WhatsApp: there is no internet delay, no rate limit and no old chat history.</p></section>
@@ -174,13 +175,8 @@ table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-s
 <div><dt>Libraries</dt><dd>Polymorfa maintains <a href="https://github.com/polymorfa/hypermeow">HyperMeow</a>. People at Polymorfa also maintain Baileys and whatsapp-rust. All three follow the same rules as the others.</dd></div>
 <div><dt>Open source</dt><dd>Polymorfa will put a percentage of its 2027 revenue into <a href="https://www.polymorfa.com/open-source">open-source maintenance</a>. <a href="https://sentinel.polymorfa.com/">Sentinel</a> tracks changes in WhatsApp Web.</dd></div></dl></section>
 
-<section class="part" id="refs"><h2>References</h2><p>The exact versions in this comparison, and where to read more.</p>
-<table class="plain refs"><thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">Runs on</th></tr></thead><tbody>
-<tr><th scope="row"><a href="https://github.com/WhiskeySockets/Baileys">Baileys</a></th><td><a href="https://www.npmjs.com/package/baileys/v/7.3.0">7.3.0</a>, <a href="https://www.npmjs.com/package/baileys/v/7.0.0-rc14">7.0.0-rc14</a></td><td>Node, Bun</td></tr>
-<tr><th scope="row"><a href="https://github.com/vinikjkkj/zapo">Zapo</a></th><td><a href="https://www.npmjs.com/package/zapo-js/v/1.14.0">1.14.0</a></td><td>Node, Bun</td></tr>
-<tr><th scope="row"><a href="https://github.com/tulir/whatsmeow">whatsmeow</a></th><td><a href="https://github.com/tulir/whatsmeow/commit/64f7de68a738">64f7de68a738</a></td><td>Go</td></tr>
-<tr><th scope="row"><a href="https://github.com/polymorfa/hypermeow">HyperMeow</a></th><td><a href="https://github.com/polymorfa/hypermeow/commit/16af0ec7cff6">16af0ec7cff6</a></td><td>Go</td></tr>
-<tr><th scope="row"><a href="https://github.com/oxidezap/whatsapp-rust">whatsapp-rust</a></th><td><a href="https://crates.io/crates/whatsapp-rust/0.9.0">0.9.0</a></td><td>Rust</td></tr></tbody></table>
+<section class="part" id="refs"><h2>References</h2><p>The exact versions in this comparison, when each was last measured, and where to read more.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="References"><table class="plain refs"><thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">Runs on</th><th scope="col">Last measured</th></tr></thead><tbody id="vers"></tbody></table></div>
 <dl class="rules"><div><dt>Machines</dt><dd><a href="https://docs.github.com/en/actions/reference/runners/github-hosted-runners">GitHub’s list of its runners</a><br><span id="cpus"></span></dd></div><div><dt>Raw results</dt><dd><a href="data/results.json">All numbers as JSON</a><br><a id="run" href="https://github.com/polymorfa/barfight/actions">The run on GitHub</a></dd></div></dl></section>
 <footer class="foot"><div>{{LOCKUP}}<p>Polymorfa makes barfight, and a WhatsApp API with SDKs for six languages.</p></div>
 <div><b>Polymorfa</b><ul><li><a href="https://www.polymorfa.com/messaging">Messaging API</a></li><li><a href="https://www.polymorfa.com/sdks">SDKs</a></li><li><a href="https://www.polymorfa.com/sandbox">Sandbox</a></li></ul></div>
@@ -255,14 +251,15 @@ fillEx()}
 // counts of all rounds: messages, lost, failed, not finished, twice, unreadable at first, out of order, downloads failed, wrong content
 const PART={group:"Group",direct:"Direct",first:"First message",cpu:"Mixed"};
 function rel(){$("rel").innerHTML=L.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small></th>${l.rel.map((n,i)=>`<td class="${n&&i?"bad":""}">${num(n,0)}</td>`).join("")}</tr>`).join("");
-$("reln").innerHTML=L.flatMap(l=>[...Object.keys(PART).filter(k=>l.over[k]).map(k=>T("{l}: overloaded in the part “{t}” in {k} of {m} runs.",{l:label(l),t:T(PART[k]),k:l.over[k],m:l.runs})),...(l.stopped?[T("{l}: {k} of {m} runs stopped early.",{l:label(l),k:l.stopped,m:l.runs})]:[])]).map(s=>`<li>${s}</li>`).join("");
+$("reln").innerHTML=L.flatMap(l=>[...Object.keys(PART).filter(k=>l.over[k]).map(k=>T("{l}: overloaded in the part “{t}” in {k} of {m} runs.",{l:label(l),t:T(PART[k]),k:l.over[k],m:l.runs})),...(l.noisy?[T("{l}: {k} of {r} rounds disturbed by other load on the machine.",{l:label(l),k:l.noisy})]:[]),...(l.stopped?[T("{l}: {k} of {m} runs stopped early.",{l:label(l),k:l.stopped,m:l.runs})]:[])]).map(s=>`<li>${s}</li>`).join("");
 $("cpus").textContent=D.cpus.map(c=>c.replace(/ cores$/,T(" cores"))).join("; ")}
-const all=()=>{rel();updated();tape();show()};
+const vers=()=>{$("vers").innerHTML=RAW.versions.map(v=>`<tr><th scope="row"><a href="${v.home}">${v.lib}</a></th><td><a href="${v.url}">${v.ver}</a></td><td>${v.rts.join(", ")}</td><td><a href="${v.run}"><time datetime="${v.date}">${new Date(v.date).toLocaleDateString(lang,{day:"numeric",month:"short",year:"numeric"})}</time></a></td></tr>`).join("")};
+const all=()=>{vers();rel();updated();tape();show()};
 // choosing the library from the other corner swaps the two
 $("a").onchange=e=>{const v=+e.target.value;if(v==B)B=A;A=v;all()};$("b").onchange=e=>{const v=+e.target.value;if(v==A)A=B;B=v;all()};
 new ResizeObserver(()=>{if($("plot").clientWidth!=lastW)show()}).observe($("plot"));
 // page texts: the English page is the source, pt-BR.json has the translation of each one
-const page=[],own="#reln,#cpus,#n,#rel,#upd,#sc,#sd,#rounds,#as,#bs,#tabs,#view,#rts,#libs,select,script,#lang";
+const page=[],own="#vers,#reln,#cpus,#n,#rel,#upd,#sc,#sd,#rounds,#as,#bs,#tabs,#view,#rts,#libs,select,script,#lang";
 for(const e of document.querySelectorAll(".site *")){if(e.closest(own))continue;
 if(PT[e.innerHTML.trim()]!=null){const s=e.innerHTML.trim();page.push(()=>e.innerHTML=T(s))}
 else for(const n of e.childNodes)if(n.nodeType==3&&PT[n.data.trim()]!=null){const s=n.data;page.push(()=>n.data=s.replace(s.trim(),T(s.trim())))}

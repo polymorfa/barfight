@@ -44,7 +44,6 @@
  "Polymorfa maintains <a href=\"https://github.com/polymorfa/hypermeow\">HyperMeow</a>. People at Polymorfa also maintain Baileys and whatsapp-rust. All three follow the same rules as the others.": "A Polymorfa mantém o <a href=\"https://github.com/polymorfa/hypermeow\">HyperMeow</a>. Pessoas da Polymorfa também mantêm o Baileys e o whatsapp-rust. Os três seguem as mesmas regras dos demais.",
  "Open source": "Código aberto",
  "Polymorfa will put a percentage of its 2027 revenue into <a href=\"https://www.polymorfa.com/open-source\">open-source maintenance</a>. <a href=\"https://sentinel.polymorfa.com/\">Sentinel</a> tracks changes in WhatsApp Web.": "A Polymorfa vai destinar um percentual da receita de 2027 à <a href=\"https://www.polymorfa.com/pt-br/open-source\">manutenção de código aberto</a>. O <a href=\"https://sentinel.polymorfa.com/\">Sentinel</a> acompanha as mudanças no WhatsApp Web.",
- "The exact versions in this comparison, and where to read more.": "As versões exatas desta comparação e onde saber mais.",
  "Library": "Biblioteca",
  "Version": "Versão",
  "Runs on": "Roda em",
@@ -159,5 +158,10 @@
  "Downloads failed": "Downloads com erro",
  "The message arrived, but the library could not fetch its image, video or document.": "A mensagem chegou, mas a biblioteca não conseguiu baixar a imagem, o vídeo ou o documento.",
  "Baileys 7.4.0: two builds are coming": "Baileys 7.4.0: duas builds a caminho",
- "Build 1 has the speed work and fixes that cost nothing extra. Build 2 adds safeguards that use some CPU, memory, database calls or waiting time. Both will be measured here.": "A Build 1 traz as melhorias de velocidade e correções sem custo extra. A Build 2 acrescenta proteções que usam um pouco de CPU, memória, chamadas ao banco de dados ou tempo de espera. As duas serão medidas aqui."
+ "Build 1 has the speed work and fixes that cost nothing extra. Build 2 adds safeguards that use some CPU, memory, database calls or waiting time. Both will be measured here.": "A Build 1 traz as melhorias de velocidade e correções sem custo extra. A Build 2 acrescenta proteções que usam um pouco de CPU, memória, chamadas ao banco de dados ou tempo de espera. As duas serão medidas aqui.",
+ "The exact versions in this comparison, when each was last measured, and where to read more.": "As versões exatas desta comparação, quando cada uma foi medida pela última vez e onde saber mais.",
+ "Last measured": "Última medição",
+ "Updates": "Atualizações",
+ "{l}: {k} of {r} rounds disturbed by other load on the machine.": "{l}: {k} de {r} rodadas afetadas por outra carga na máquina.",
+ "A library can be measured again on its own, on the same kind of machine and with the same number of rounds. Baileys 7.3.0 on Node runs next to it, and the new result counts only if Baileys performs as it did before. If the test itself changes, all libraries run again.": "Uma biblioteca pode ser medida novamente sozinha, no mesmo tipo de máquina e com o mesmo número de rodadas. O Baileys 7.3.0 no Node roda ao lado dela, e o novo resultado só vale se o Baileys tiver o mesmo desempenho de antes. Se o próprio teste mudar, todas as bibliotecas são medidas de novo."
 }
