@@ -2,14 +2,15 @@
 """Plans, runs and reports the benchmark. Needs Python 3.10+ and Docker, nothing else.
 
   bench.py check                                   pins, settings and workflow agree with each other
-  bench.py plan --runner L --cell C --rounds N     prints the job matrix (GitHub outputs); the cell "all" means every size
+  bench.py plan --runner L --cell C --rounds N     prints the job matrix (GitHub outputs); the cell "all" means every size, "small" a first check with 20 and 50 connections
+  bench.py server                                  fetches the private test server; reads its key from TEST_SERVER_KEY (only on GitHub)
   bench.py build                                   builds the image with all clients
   bench.py round --cell conns-250 --round 0 --out DIR   one complete round: every library once, the reference twice
   bench.py report DIR                              ratios inside each round, then median and spread over the rounds
 
 `round` needs the local image `test-server`. Clients share its network, which has no interface but loopback.
 """
-import argparse, base64, glob, json, math, os, re, statistics, subprocess, sys, time
+import argparse, base64, glob, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(f"{HERE}/bench.json"))
@@ -28,6 +29,7 @@ METRICS = {  # key: (title, unit, digits)
     "firstP50": ("First to new group of 256, p50", "ms", 0), "cpuMixed": ("CPU per message, mixed", "ms", 2), "cpuDm": ("CPU per message, direct", "ms", 2),
     "cpuGroup": ("CPU per message, group", "ms", 3), "cpuFirst": ("CPU per message, first to new groups", "ms", 2), "peakMB": ("Peak memory", "MB", 0), "idleMB": ("Idle memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
 FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "downloadFailed", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
+LOG_LINES = ("stream errored out", "Invalid LID-PN mapping", "no name present, ignoring presence update request", "download failed", "send failed", "member change failed", "read receipt failed", "typing failed", "reconnect", "presence")  # lines a library may log; all others are only counted
 PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32", "cpuFirst": "first-256"}
 
 
@@ -49,19 +51,66 @@ def order(names, r):
     return names
 
 
-def ready(): return [c for c, x in CFG["cells"].items() if "notReady" not in x]
+def ready():
+    """The sizes of a complete comparison."""
+    return [c for c, x in CFG["cells"].items() if "notReady" not in x and not x.get("onlyCheck")]
+
+
+GROUPS = {"all": ready, "small": lambda: ["conns-20", "conns-50"]}
 
 
 def plan(a):
     if a.runner not in CFG["runners"]["allowed"]: sys.exit("refused: not a standard runner label")
-    if a.cell != "all" and a.cell not in CFG["cells"]: sys.exit("refused: unknown cell")
-    if a.cell != "all" and "notReady" in CFG["cells"][a.cell]: sys.exit(f"cell {a.cell} is not ready: {CFG['cells'][a.cell]['notReady']}")
+    if a.cell not in GROUPS and a.cell not in CFG["cells"]: sys.exit("refused: unknown cell")
+    if a.cell not in GROUPS and "notReady" in CFG["cells"][a.cell]: sys.exit(f"cell {a.cell} is not ready: {CFG['cells'][a.cell]['notReady']}")
     if not 1 <= a.rounds <= CFG["rounds"]["max"]: sys.exit(f"refused: 1 to {CFG['rounds']['max']} rounds")
-    cells = sorted(ready(), key=lambda c: -CFG["cells"][c]["n"]) if a.cell == "all" else [a.cell]  # the longest jobs first, so that none of them is left over at the end
+    if a.cell == "small": a.rounds = 1
+    cells = sorted(GROUPS[a.cell](), key=lambda c: -CFG["cells"][c]["n"]) if a.cell in GROUPS else [a.cell]  # the longest jobs first, so that none of them is left over at the end
     minutes = lambda c: min(350, math.ceil((len(configs(c)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
     out = {"runner": a.runner, "cell": a.cell, "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * a.rounds + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
     text = "".join(f"{k}={v}\n" for k, v in out.items()); print(text, end="")
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text)
+
+
+# ---- the private test server ----------------------------------------------------
+def server(a):
+    """Clones one pinned commit of a private repository with a read-only key, checks the file and loads it. Prints only fixed words.
+    The key and the file are gone from the machine when this returns, before any library is on it."""
+    S, key = CFG["server"], os.environ.pop("TEST_SERVER_KEY", ""); d = tempfile.mkdtemp(); shut = lambda path, flags: os.open(path, flags, 0o600)
+    try:
+        if not key: sys.exit("the test server's key is missing")
+        with open(f"{d}/key", "w", opener=shut) as f: f.write(key.replace("\r", "").strip() + "\n")
+        with open(f"{d}/hosts", "w") as f: f.write(S["hostKey"] + "\n")
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+               "GIT_SSH_COMMAND": f"ssh -F /dev/null -i {d}/key -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile={d}/hosts -o GlobalKnownHostsFile=/dev/null"}
+        run = lambda *c, **k: subprocess.run(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **k)
+        run("git", "init", "-q", f"{d}/r")
+        if run("git", "-C", f"{d}/r", "fetch", "-q", "--depth", "1", f"git@github.com:{S['repository']}.git", S["commit"]).returncode or run("git", "-C", f"{d}/r", "checkout", "-q", "--detach", S["commit"]).returncode: sys.exit("could not fetch the test server")
+        os.remove(f"{d}/key"); path = f"{d}/r/{S['file']}"
+        with open(path, "rb") as f:
+            if hashlib.file_digest(f, "sha256").hexdigest() != S["sha256"]: sys.exit("the test server's file has another checksum")
+        z = subprocess.Popen(["zstd", "-dc", path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); loaded = run("docker", "load", "-q", stdin=z.stdout)
+        if loaded.returncode or z.wait() or server_id() not in S["image"]: sys.exit("the test server could not be loaded, or it is another image")
+    finally: shutil.rmtree(d, ignore_errors=True)
+    print("test server ready")
+
+
+def server_id(): return docker("image", "inspect", "-f", "{{.Id}}", SERVER, capture_output=True).stdout.strip()
+
+
+def sha(*parts):
+    h = hashlib.sha256()
+    for p in parts: h.update(p if isinstance(p, bytes) else p.encode()); h.update(b"\0")
+    return h.hexdigest()[:12]
+
+
+def basis(runner, image=None):
+    """What must be the same for results that stand in one table: the workload, the measuring code, the test server, the base images and the kind of runner.
+    The adapter of a library is not part of it, but its hash is kept with each result."""
+    files = sorted(f"harness/{f}" for f in os.listdir(f"{HERE}/harness") if f.endswith(".py")) + ["clients/node/client.mjs", "clients/node/guard.cjs"]
+    code = [open(f"{HERE}/{f}", "rb").read() for f in files] + [inspect.getsource(f) for f in (one, clean, order, ratios)] + [json.dumps({k: CFG[k] for k in ("reference", "cpus", "tmpMB", "p99MinSends")}, sort_keys=True)]
+    return {"workload": sha(open(f"{HERE}/harness/workload.json", "rb").read()), "harness": sha(*code), "server": CFG["server"]["sha256"][:12] if image is None or image in CFG["server"]["image"] else "other",
+            "images": sha(json.dumps(PINS["images"], sort_keys=True)), "runner": runner}
 
 
 # ---- run --------------------------------------------------------------------
@@ -98,6 +147,9 @@ def clean(r):
     for k, name in PHASE_OF.items():
         if out["phases"].get(name, {}).get("overloaded") and not k.startswith("cpu"): out["metrics"][k] = None  # the latency of a queue says nothing about a library
     if out["phases"].get("dm", {}).get("counts", {}).get("planned", 0) < CFG["p99MinSends"]: out["metrics"]["dmP99"] = None  # the slowest 1 % of so few messages is chance
+    out["serverPeakMB"], out["logLines"] = number(r.get("serverPeakMB")), {}
+    for x in r.get("errors") or []:
+        if isinstance(x, dict) and isinstance(x.get("text"), str): k = next((n for n in LOG_LINES if n in x["text"]), "other"); out["logLines"][k] = out["logLines"].get(k, 0) + int(number(x.get("n")) or 0)
     keep = ("clientCores", "serverCores", "harnessCores", "irqCores", "stealCores", "otherCores", "longestBlockMs", "peakMB", "deliveries")
     out["load"] = {name: {k: p(name, k) for k in keep} for name in ("mixed", "dm", "group-32", "first-256")}
     return out
@@ -114,17 +166,24 @@ def one(key, cell, a):
     pin = CFG["cpus"] if a.pin else None
     spec = {**CFG["configs"][key], "n": CFG["cells"][cell]["n"], "records": a.explain}
     try:
-        s = docker("run", "-d", "--name", names[0], "--network", "none", "--dns", "192.0.2.1", "--log-driver", "none", *hard, *(["--cpuset-cpus", pin["harness"]] if pin else []), SERVER, capture_output=True)
+        s = docker("run", "-d", "--name", names[0], "--network", "none", "--dns", "192.0.2.1", "--log-driver", "none", *hard, *(["--cpuset-cpus", pin["harness"]] if pin else []), server_id() or SERVER, capture_output=True)
         if s.returncode: return {"status": "server-error"}  # its message could name the image, so it is not printed
         cmd = ["run", "--name", names[1], "--network", f"container:{names[0]}", "--log-driver", "none", "--tmpfs", "/work:size=3g,mode=1777", "--tmpfs", f"/tmp:size={getattr(a, 'tmp_mb', None) or CFG['tmpMB']}m,mode=1777", *hard, IMAGE, json.dumps(spec)]
         if pin: cmd += ["--harness-cpus", pin["harness"], "--client-cpus", pin["client"]]
         try: c = docker(*cmd, stdout=subprocess.PIPE, stderr=None if a.explain else subprocess.DEVNULL, timeout=CFG["cells"][cell]["runTimeoutMinutes"] * 60)
         except subprocess.TimeoutExpired: return {"status": "run-killed"}
-        try: return json.loads(c.stdout.strip().split("\n")[-1])
+        try: return {**json.loads(c.stdout.strip().split("\n")[-1]), "serverPeakMB": memory_peak(s.stdout.strip())}
         except ValueError:
             oom = docker("inspect", "-f", "{{.State.OOMKilled}}", names[1], capture_output=True).stdout.strip() == "true"
             return {"status": "out-of-memory" if oom else "run-killed" if c.returncode == 137 else "client-died"}
     finally: docker("rm", "-f", *names, capture_output=True)
+
+
+def memory_peak(container):
+    """The highest memory use of a running container, as the kernel counted it (with file cache), or None."""
+    for f in (f"/sys/fs/cgroup/system.slice/docker-{container}.scope/memory.peak", f"/sys/fs/cgroup/docker/{container}/memory.peak"):
+        try: return int(open(f).read()) / 1048576
+        except (OSError, ValueError): pass
 
 
 def machine():
@@ -137,7 +196,7 @@ def machine():
 def round_(a):
     if a.cell not in CFG["cells"] or "notReady" in CFG["cells"][a.cell]: sys.exit("this cell cannot run")
     names = order(configs(a.cell), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
-    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "pinned": a.pin, "machine": machine(), "runs": []}
+    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
         r = one(key, a.cell, a)
         if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
@@ -245,6 +304,13 @@ def report(a):
         for c in names:
             x = [r["metrics"] for q in rs for r in q["runs"] if r["config"] == c and r["status"] == "ok"]
             text.append(f"| {c} | " + " | ".join(spread([m[k] for m in x if m[k] is not None], d) for k, (_, _, d) in METRICS.items()) + " |")
+        text += ["", "<details><summary>Memory, /tmp, CPU and log lines of the runs</summary>", "", "| | Client CPU per message, mixed, ms | Client peak, MB | Test server peak with file cache, MB | /tmp peak, MB | Lines logged as warning or error, all runs |", "|---|" + "---|" * 5]
+        for c in names:
+            x = [r for q in rs for r in q["runs"] if r["config"] == c]; f = lambda v, d=0: spread([y for y in v if y is not None], d); lines = {}
+            for r in x:
+                for k, n in r.get("logLines", {}).items(): lines[k] = lines.get(k, 0) + n
+            text.append(f"| {c} | {f([r['metrics']['cpuMixed'] for r in x], 2)} | {f([r['metrics']['peakMB'] for r in x])} | {f([r.get('serverPeakMB') for r in x])} | {f([r.get('tmpPeakMB') for r in x], 1)} | {', '.join(f'{k}: {n:,}' for k, n in lines.items()) or 'none'} |")
+        text += ["", "</details>"]
         gap = reference_gap(rs)
         text += ["", "</details>", "", f"The reference runs twice in each round. Its two runs differ by {100 * gap[0] - 100:.0f} % in the median (highest {100 * gap[1] - 100:.0f} %); smaller differences between libraries mean nothing." if gap else "", ""]
         text += [f"- round {r['round']}: {'; '.join(map(words, r['noise'][:4]))}" + (f" and {len(r['noise']) - 4} more" if len(r["noise"]) > 4 else "") for r in rs if r["noise"]] + [""]
@@ -269,6 +335,8 @@ def check(a):
         elif x["source"] == "crates.io" and (f'{x["package"]} = "={x["version"]}"' not in read("clients/rust/Cargo.toml") or f'name = "{x["package"]}"\nversion = "{x["version"]}"' not in read("clients/rust/Cargo.lock")): bad.append(f"{name}: cargo files")
     bad += [f"{k}: image without digest" for k, v in PINS["images"].items() if "@sha256:" not in v]
     bad += [f"{k}: unknown library" for k, c in CFG["configs"].items() if c["lib"] not in PINS["libraries"] and "notReady" not in c]
+    S = CFG["server"]
+    if not (re.fullmatch(r"[0-9a-f]{40}", S["commit"]) and re.fullmatch(r"[0-9a-f]{64}", S["sha256"]) and all(re.fullmatch(r"sha256:[0-9a-f]{64}", i) for i in S["image"]) and S["hostKey"].startswith("github.com ssh-ed25519 ")): bad.append("the pins of the test server")
     for f in glob.glob(f"{HERE}/.github/workflows/*"):
         y = open(f).read(); on = re.search(r"^on:\n((?:[ #].*\n|\n)+)", y, re.M).group(1)
         if set(re.findall(r"^  (\w+):", on, re.M)) - {"workflow_dispatch", "schedule"}: bad.append(f"{f}: trigger")
@@ -280,9 +348,10 @@ def check(a):
             if name == "deploy" and (re.findall(r"^    permissions:\n((?:      .*\n)+)", job, re.M) != ["      pages: write\n      id-token: write\n"] or "run:" in job or "secrets." in job or job.count("uses:") != 1): bad.append(f"{f}: deploy job")
             if name != "deploy" and "permissions:" in job: bad.append(f"{f}: {name} has permissions of its own")
             if name != "round" and "secrets." in job: bad.append(f"{f}: {name} reads a secret")
+            if name == "round" and (re.findall(r"secrets\.\w+", job) != ["secrets.TEST_SERVER_KEY"] or "    environment: benchmark\n" not in job or "github.ref == 'refs/heads/main'" not in job or not 0 < job.find("bench.py server") < job.find("clients.tar.zst")): bad.append(f"{f}: the server's key must be used once, on main, before the clients are on the machine")
         for r in re.findall(r"runs-on: (.*)", jobs):
             if r not in CFG["runners"]["allowed"] and r != "${{ needs.plan.outputs.runner }}": bad.append(f"{f}: runner {r}")
-        if json.dumps(CFG["runners"]["allowed"], separators=(",", ":")) not in y: bad.append(f"{f}: runner list differs from bench.json")
+        if "needs.plan.outputs.runner" in jobs and json.dumps(CFG["runners"]["allowed"], separators=(",", ":")) not in y: bad.append(f"{f}: runner list differs from bench.json")
     print("\n".join(bad) or "ok"); sys.exit(bool(bad))
 
 
@@ -291,6 +360,7 @@ if __name__ == "__main__":
     q = s.add_parser("check"); q.set_defaults(f=check)
     q = s.add_parser("plan"); q.set_defaults(f=plan); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default="all"); q.add_argument("--rounds", type=int, default=CFG["rounds"]["default"]); q.add_argument("--first", type=int, default=0, help="number of this run, so that later runs go on with the rotation")
     q = s.add_parser("build"); q.set_defaults(f=build)
-    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
+    q = s.add_parser("server"); q.set_defaults(f=server)
+    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
     q = s.add_parser("report"); q.set_defaults(f=report); q.add_argument("dir"); q.add_argument("--out")
     a = p.parse_args(); a.f(a)

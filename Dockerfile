@@ -28,12 +28,21 @@ RUN set -e; for d in */; do (cd "$d" && npm ci --ignore-scripts --omit=dev --omi
 
 FROM ${BUN_IMAGE} AS bun
 
+# Versions of Baileys that are not on npm yet, from a pinned commit of its public repository. Empty when versions.json names no commit.
+FROM ${NODE_IMAGE} AS node
+FROM ${RUST_IMAGE} AS source
+ARG SOURCE_BUILDS=""
+COPY --from=node /usr/local/ /usr/node/
+COPY clients/node/from-source.sh /
+RUN PATH="/usr/node/bin:$PATH" /from-source.sh "$SOURCE_BUILDS" /out
+
 FROM ${NODE_IMAGE}
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=go /out/ /app/bin/
 COPY --from=rust /out/ /app/bin/
 COPY --from=npm /libs/ /app/clients/node/libs/
+COPY --from=source /out/ /app/clients/node/libs/
 COPY clients/node/*.mjs clients/node/*.cjs /app/clients/node/
 COPY harness/ /app/harness/
 RUN python3 /app/harness/pool.py /app/pool && chmod -R a+rX /app

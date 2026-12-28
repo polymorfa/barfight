@@ -10,9 +10,9 @@ on:
         options: [ubuntu-24.04-arm, ubuntu-24.04]
         default: ubuntu-24.04-arm
       cell:
-        description: Connections. Only "all" updates the results page
+        description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page
         type: choice
-        options: [all, conns-50, conns-250, conns-500]
+        options: [all, small, conns-50, conns-250, conns-500]
         default: all
       rounds:
         description: Complete rounds of each size, one job each (1 to 16)
@@ -80,7 +80,7 @@ jobs:
 
   round:
     needs: [plan, clients]
-    if: contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
+    if: github.ref == 'refs/heads/main' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
     runs-on: ${{ needs.plan.outputs.runner }}
     timeout-minutes: ${{ matrix.minutes }}
     environment: benchmark
@@ -90,25 +90,14 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
-      # First of all, before any other code is on the machine: fetch the private test server and forget the login.
-      - name: Fetch the test server
-        env:
-          IMAGE: ${{ secrets.TEST_SERVER_IMAGE }}
-          PULL_USER: ${{ secrets.TEST_SERVER_USER }}
-          TOKEN: ${{ secrets.TEST_SERVER_TOKEN }}
-        run: |
-          set -euo pipefail
-          export DOCKER_CONFIG="$(mktemp -d)"
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          quiet() { "$@" >/dev/null 2>&1 || { echo "could not fetch the test server"; exit 1; }; }
-          printf %s "$TOKEN" | quiet docker login "${IMAGE%%/*}" -u "$PULL_USER" --password-stdin
-          quiet docker pull -q "$IMAGE"
-          quiet docker tag "$IMAGE" test-server
-          quiet docker rmi "$IMAGE"
-          quiet docker logout "${IMAGE%%/*}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # First of all, before any library is on the machine: fetch the private test server and forget its key.
+      - name: Fetch the test server
+        env:
+          TEST_SERVER_KEY: ${{ secrets.TEST_SERVER_KEY }}
+        run: python3 bench.py server
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: clients.tar.zst
@@ -119,10 +108,11 @@ jobs:
         env:
           CELL: ${{ matrix.cell }}
           ROUND: ${{ matrix.round }}
-        run: python3 bench.py round --cell "$CELL" --round "$ROUND" --out out
+          RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
+        run: python3 bench.py round --runner "$RUNNER_LABEL" --cell "$CELL" --round "$ROUND" --out out
       - name: Remove the test server
         if: always()
-        run: docker rmi -f test-server >/dev/null 2>&1 || true
+        run: docker rmi -f "$(docker image inspect -f '{{.Id}}' test-server)" >/dev/null 2>&1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

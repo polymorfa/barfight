@@ -97,7 +97,26 @@ class Overload(unittest.TestCase):
             self.assertLess(3 * most, bench.CFG["tmpMB"] * 1048576)
 
 
+class Server(unittest.TestCase):
+    def test_no_key_no_server(self):
+        os.environ.pop("TEST_SERVER_KEY", None)
+        with self.assertRaises(SystemExit) as e: bench.server(None)
+        self.assertEqual(str(e.exception), "the test server's key is missing")
+
+    def test_a_result_names_what_it_was_measured_with(self):
+        b = bench.basis("ubuntu-24.04-arm"); self.assertEqual(set(b), {"workload", "harness", "server", "images", "runner"}); self.assertEqual(b, bench.basis("ubuntu-24.04-arm", bench.CFG["server"]["image"][0]))
+        self.assertEqual(bench.basis("ubuntu-24.04-arm", "sha256:0")["server"], "other")
+
+    def test_log_lines_leave_only_as_known_words(self):
+        c = bench.clean({"errors": [{"text": "error | stream errored out | secret", "n": 20}, {"text": "secret", "n": 2}, {"text": "warn | other secret", "n": 1}]}); self.assertEqual(c["logLines"], {"stream errored out": 20, "other": 3})
+
+
 class Refuse(unittest.TestCase):
+    def test_the_small_check_is_one_round_and_never_a_comparison(self):
+        import argparse, contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()) as out: bench.plan(argparse.Namespace(runner="ubuntu-24.04-arm", cell="small", rounds=8, first=3))
+        jobs = json.loads(next(l for l in out.getvalue().split("\n") if l.startswith("jobs="))[5:]); self.assertEqual(sorted(j["cell"] for j in jobs), ["conns-20", "conns-50"]); self.assertNotIn("conns-20", bench.ready())
+
     def test_other_runners_cells_and_sizes(self):
         import argparse
         for over in ({"runner": "ubuntu-24.04-16core"}, {"runner": "self-hosted"}, {"cell": "stores"}, {"cell": "x"}, {"rounds": 17}, {"rounds": 0}):
