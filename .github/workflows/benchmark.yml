@@ -1,0 +1,192 @@
+name: Benchmark
+
+# Only people who may start workflows, and one weekly run. Never on pushes, pull requests or comments.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Standard runner label
+        type: choice
+        options: [ubuntu-24.04-arm, ubuntu-24.04]
+        default: ubuntu-24.04-arm
+      cell:
+        description: What to compare
+        type: choice
+        options: [main, conns-500, conns-1000]
+        default: main
+      rounds:
+        description: Complete rounds, one job each (1 to 16)
+        type: number
+        default: 8
+      new-page:
+        description: Start a new results page (only for the first one, or after the published results were lost)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 3 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runner: ${{ steps.plan.outputs.runner }}
+      cell: ${{ steps.plan.outputs.cell }}
+      rounds: ${{ steps.plan.outputs.rounds }}
+      parallel: ${{ steps.plan.outputs.parallel }}
+      minutes: ${{ steps.plan.outputs.minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 bench.py check
+      - id: plan
+        env:
+          RUNNER_LABEL: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
+          CELL: ${{ inputs.cell || 'main' }}
+          ROUNDS: ${{ inputs.rounds || 8 }}
+        run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
+
+  # Compiles the clients once. This job has no secret.
+  clients:
+    needs: plan
+    if: contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
+    runs-on: ${{ needs.plan.outputs.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients.tar.zst
+          key: clients-${{ needs.plan.outputs.runner }}-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python3 bench.py build
+          docker save "$(jq -r .name bench.json)-clients" | zstd -q -T0 -o clients.tar.zst
+
+  round:
+    needs: [plan, clients]
+    if: contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
+    runs-on: ${{ needs.plan.outputs.runner }}
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.minutes) }}
+    environment: benchmark
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
+      matrix:
+        round: ${{ fromJSON(needs.plan.outputs.rounds) }}
+    steps:
+      # First of all, before any other code is on the machine: fetch the private test server and forget the login.
+      - name: Fetch the test server
+        env:
+          IMAGE: ${{ secrets.TEST_SERVER_IMAGE }}
+          PULL_USER: ${{ secrets.TEST_SERVER_USER }}
+          TOKEN: ${{ secrets.TEST_SERVER_TOKEN }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          quiet() { "$@" >/dev/null 2>&1 || { echo "could not fetch the test server"; exit 1; }; }
+          printf %s "$TOKEN" | quiet docker login "${IMAGE%%/*}" -u "$PULL_USER" --password-stdin
+          quiet docker pull -q "$IMAGE"
+          quiet docker tag "$IMAGE" test-server
+          quiet docker rmi "$IMAGE"
+          quiet docker logout "${IMAGE%%/*}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients.tar.zst
+          key: clients-${{ needs.plan.outputs.runner }}-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+          fail-on-cache-miss: true
+      - run: zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst
+      - name: One complete round
+        env:
+          CELL: ${{ needs.plan.outputs.cell }}
+          ROUND: ${{ matrix.round }}
+        run: python3 bench.py round --cell "$CELL" --round "$ROUND" --out out
+      - name: Remove the test server
+        if: always()
+        run: docker rmi -f test-server >/dev/null 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: round-${{ matrix.round }}
+          path: out/*.json
+          retention-days: 5
+          if-no-files-found: ignore
+
+  report:
+    needs: [plan, round]
+    if: always() && needs.round.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: round-*
+          path: rounds
+      - run: python3 bench.py report rounds --out report.md >/dev/null && cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report.md
+          retention-days: 5
+
+  # Turns a complete comparison into the results page. Reads only; anything missing or unknown stops it, and the page stays as it is.
+  page:
+    needs: [plan, round]
+    if: github.ref == 'refs/heads/main' && needs.round.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: round-*
+          path: rounds
+      - env:
+          EXPECTED: ${{ needs.plan.outputs.rounds }}
+          RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
+          NEW_PAGE: ${{ inputs.new-page && '--new-page' || '' }}
+        run: python3 publish.py --rounds rounds --expected "$EXPECTED" --runner "$RUNNER_LABEL" --run-id "$GITHUB_RUN_ID" --out _site $NEW_PAGE
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+          retention-days: 1
+
+  # The only job that may write anything, and it runs nothing but GitHub's own action.
+  deploy:
+    needs: page
+    if: github.ref == 'refs/heads/main' && needs.page.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

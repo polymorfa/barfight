@@ -1,0 +1,27 @@
+{
+  "seed": 20261223,
+  "phases": [
+    { "name": "mixed", "warmS": 5, "windowS": 30, "rate": 0.25 },
+    { "name": "dm", "warmS": 3, "windowS": 25, "rate": 0.5 },
+    { "name": "group-32", "warmS": 3, "windowS": 25, "rate": 0.5 },
+    { "name": "first-256", "warmS": 1, "windowS": 20, "rate": 8 }
+  ],
+  "mixed": { "dmText": 0.55, "groupText": 0.30, "reactEditQuote": 0.05, "image": 0.08, "video": 0.019, "document": 0.001 },
+  "reactEditQuoteSplit": { "reaction": 0.5, "quote": 0.4, "edit": 0.1 },
+  "groupMix": { "8": 0.5, "32": 0.35, "256": 0.15 },
+  "mediaBytes": { "image": 100000, "video": 2000000, "document": 16000000 },
+  "readShare": 0.3,
+  "typingShare": 0.3,
+  "typingLeadMs": 1200,
+  "newContactShare": 0.02,
+  "contactsPerBot": 8,
+  "sendersPerGroup": 4,
+  "groupsPerBotAndSize": 1,
+  "memberChangeShare": 0.01,
+  "textLength": { "median": 45, "sigma": 0.9, "min": 14, "max": 600 },
+  "settleSeconds": 8,
+  "connectConcurrency": 16,
+  "watchdog": { "everyMs": 5000, "limitMs": 10000, "slowMs": 2000 },
+  "serverLimits": { "timerLateP99Ms": 50, "requestP99Ms": 100, "coresShare": 0.6 },
+  "minFreeMemoryPct": 8
+}

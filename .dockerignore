@@ -1,0 +1,6 @@
+*
+!clients
+!harness
+clients/rust/target
+**/node_modules
+**/__pycache__

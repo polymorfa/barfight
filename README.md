@@ -1,0 +1,74 @@
+# barfight
+
+Benchmarks for WhatsApp libraries
+
+This repository measures how fast WhatsApp client libraries send and receive messages, and how much CPU and memory they need. It runs on GitHub's free runners, against barback on the same machine. barback is Polymorfa's own WhatsApp test server, written in Rust. No message goes to WhatsApp.
+
+Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in it. People at Polymorfa also work on Baileys. The clients, the workload and the rules are in this repository, so you can check them. Corrections from maintainers of any library are welcome.
+
+## What is compared
+
+| Library | Version | Runs on |
+|---|---|---|
+| [Baileys](https://github.com/WhiskeySockets/Baileys) | 7.3.0 and 7.0.0-rc14 | Node.js, Bun |
+| [zapo](https://www.npmjs.com/package/zapo-js) | 1.14.0 | Node.js, Bun |
+| [whatsmeow](https://github.com/tulir/whatsmeow) | commit `64f7de68a738` | Go |
+| [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
+| [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
+
+Only published versions are compared. The one exception are builds of an upcoming version: they are marked as such, and none is switched on now. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
+
+## What is measured
+
+One process opens 200 connections, and they write to each other with end-to-end encryption.
+
+| Phase | Traffic |
+|---|---|
+| Connect | 200 new logins, 16 at a time |
+| Mixed, 30 s | direct and group texts, replies, reactions, edits, images, videos, a few documents |
+| Direct, 25 s | texts to one person |
+| Group, 25 s | texts to groups of 32 |
+| First message, 20 s | the first message to 8 new groups of 256; members without a connection exist only as addresses |
+
+Reported are the latency from the scheduled time to the arrival (p50 and p99), CPU time per received message, peak memory, the time to connect everything, and the messages that were lost, doubled, unreadable, out of order or wrong. Unreadable means that a message could not be decrypted at the first attempt; if the library asks for it again and it arrives, it is not lost. Memory is what belongs to the process alone, without shared program files.
+
+## How
+
+- The send times come from one seeded schedule, the same for every library. [`harness/analyze.py`](harness/analyze.py) judges the logs of all clients the same way.
+- **One job is one complete round.** All libraries run one after another on the same machine. Each round starts at another library, and every second one runs backwards.
+- GitHub's machines are shared and differ from job to job. So a result is a **ratio to Baileys 7.3.0 on Node.js in the same round**. The report shows the median of these ratios and the lowest and highest. Absolute values are only there for orientation.
+- Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is.
+- barback and the harness share core 0, the client has cores 1 to 3.
+- Every run records the CPU model, time taken by other guests of the host (steal), other load and the speed of a core. A round over the limits in [bench.json](bench.json) is marked as noisy and stays in the report. The limits were set before the first round.
+- Clients have no network except loopback. Any attempt to leave the machine fails the run.
+
+## Limits of this benchmark
+
+- barback is not WhatsApp. It has no internet latency, no rate limits and no old history. Its code is private, so you can't repeat the runs without access to it.
+- Go and Rust can use all three client cores. Node.js and Bun run a library's code on one thread. Compare CPU per message, not only latency.
+- All libraries keep their keys in memory. A database costs more, in each library a different amount. The two Go libraries ship only SQL stores, so they use [an in-memory store of this repository](clients/go/memstore.go).
+- Defaults are used wherever possible. Baileys has the cache for keys that its README recommends and no cache for group data. Baileys logs warnings only.
+- Every client writes one line per message and checks the hash of each file. This is a larger share of the work for the cheaper libraries.
+- 200 connections in one process at a steady, moderate rate. Other loads can give another order.
+- A difference smaller than the one between the two reference runs means nothing.
+
+## Run it
+
+People with write access: Actions → Benchmark → Run workflow. The report is on the summary page of the run. It also runs once a week. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
+
+On your own Linux machine with Docker, four cores, 16 GB of memory and a local image `test-server`:
+
+```sh
+python3 bench.py check
+python3 bench.py build
+for r in 0 1 2; do python3 bench.py round --round $r --out out; done
+python3 bench.py report out
+```
+
+`--cell conns-500` and `--cell conns-1000` use more connections. Two more comparisons are planned and refused for now: Bun compiled ahead of time with its experimental flag `--aot`, and SQLite against Postgres.
+
+## Add or update a library
+
+Change the version in `versions.json` and in the lock file next to the client, then run `python3 bench.py check`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
+
+The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa.

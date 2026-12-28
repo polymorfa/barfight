@@ -1,0 +1,160 @@
+// One adapter per library. Each turns the library's own API into the same small
+// set of operations; none of them adds behaviour the library does not have.
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+export const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+const MIME = { I: 'image/jpeg', V: 'video/mp4', F: 'application/pdf' }
+const TYPE = { I: 'image', V: 'video', F: 'document' }
+
+function makeLogger(h) {
+	// Baileys logs (object, text), zapo logs (text, object)
+	const note = (level, a, b) => {
+		const [o, m] = typeof a === 'string' ? [b, a] : [a, b]
+		const d = o?.err ?? o?.error ?? o
+		h.onLog(level, m ?? '', typeof d === 'string' ? d : (d?.message ?? o?.message ?? o?.reason ?? ''))
+	}
+	const l = { level: 'warn', trace() {}, debug() {}, info() {}, warn: (o, m) => note('warn', o, m), error: (o, m) => note('error', o, m), fatal: (o, m) => note('error', o, m) }
+	l.child = () => l
+	return l
+}
+
+/** The parts of a decrypted message the harness looks at, from the shared protobuf shape. */
+function read(id, message, out) {
+	const m = message.ephemeralMessage?.message ?? message.deviceSentMessage?.message ?? message
+	const edit = m.protocolMessage?.editedMessage ?? m.editedMessage?.message?.protocolMessage?.editedMessage
+	if (edit) return out({ id, kind: 'E', text: edit.conversation ?? edit.extendedTextMessage?.text, ref: (m.protocolMessage ?? m.editedMessage.message.protocolMessage).key?.id })
+	if (m.reactionMessage) return out({ id, kind: 'R', text: m.reactionMessage.text, ref: m.reactionMessage.key?.id })
+	const media = m.imageMessage ? 'I' : m.videoMessage ? 'V' : m.documentMessage || m.documentWithCaptionMessage ? 'F' : null
+	if (media) return out({ id, kind: media, text: (m.imageMessage ?? m.videoMessage ?? m.documentMessage ?? m.documentWithCaptionMessage.message.documentMessage).caption, media: true })
+	const text = m.conversation ?? m.extendedTextMessage?.text
+	if (text == null) return
+	const ref = m.extendedTextMessage?.contextInfo?.stanzaId
+	out({ id, kind: ref ? 'Q' : 'T', text, ref })
+}
+
+export async function load(cfg, h) {
+	const log = makeLogger(h)
+	const scan = code => fetch(cfg.control, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'link', code }) }).then(r => { if (!r.ok) throw new Error('link ' + r.status) })
+	return cfg.kind === 'zapo' ? zapo(cfg, h, log, scan) : baileys(cfg, h, log, scan)
+}
+
+async function zapo(cfg, h, log, scan) {
+	const m = await import(pathToFileURL(join(cfg.path, 'dist/esm/index.js')).href)
+	let mk = () => m.createStore({})
+	if (cfg.opts.includes('sqlite')) {
+		const { createSqliteStore } = await import(pathToFileURL(join(cfg.sqlitePath, 'dist/index.js')).href)
+		mkdirSync(cfg.tmp, { recursive: true })
+		const p = Object.fromEntries(['auth', 'signal', 'preKey', 'session', 'identity', 'senderKey', 'appState', 'privacyToken'].map(k => [k, 'sqlite']))
+		Object.assign(p, { messages: 'memory', threads: 'memory', contacts: 'memory' }) // Baileys does not store these either
+		const store = m.createStore({ backends: { sqlite: createSqliteStore({ path: join(cfg.tmp, 'zapo.sqlite') }) }, providers: p })
+		mk = () => store
+	}
+	const root = Buffer.from(cfg.key, 'hex') // the test server signs with its own key
+	return i => new Promise((ok, bad) => {
+		const c = new m.WaClient({ store: mk(), sessionId: 's' + i, chatSocketUrls: [cfg.url], testHooks: { noiseRootCa: { publicKey: new Uint8Array(root), serial: 0 } } }, log)
+		let scanned, first = true, dead = false
+		const connect = () => { if (!dead) c.connect().catch(e => { if (first) bad(e); else { h.onLog('warn', 'reconnect', e?.message); setTimeout(connect, 500) } }) }
+		c.on('auth_qr', ({ qr }) => { if (scanned !== qr) { scanned = qr; scan(qr).catch(bad) } })
+		c.on('connection', e => {
+			if (e.status === 'open') {
+				c.presence.send('available').catch(e => h.onLog('warn', 'presence', e?.message))
+				h.onOpen(i)
+				if (first) {
+					first = false
+					ok({ raw: c, pn: c.getCredentials()?.meJid, ...ops })
+				}
+			} else if (e.status === 'close' && !first) {
+				h.onClose(i, e.reason ?? '')
+				if (e.isLogout) { dead = true; h.onLog('error', 'logged out', String(e.reason)) } else setTimeout(connect, 0)
+			} else if (e.status === 'close') h.onClose(i, e.reason ?? '')
+		})
+		c.on('message', e => { if (!e.key.fromMe && e.message) read(e.key.id, e.message, x => h.onMessage(i, x, e)) })
+		c.on('message_unavailable', e => h.onUndecryptable(i, e.key?.id ?? e.stanzaId))
+		const key = (chat, ref, author, fromMe) => ({ remoteJid: chat, id: ref, fromMe, ...(chat.endsWith('@g.us') ? { participant: author } : {}) })
+		const ops = {
+			text: (chat, text, id) => c.message.send(chat, { type: 'text', text }, { id }),
+			quote: (chat, text, id, ref, author) => c.message.send(chat, { type: 'text', text }, { id, quote: { ...key(chat, ref, author, false), message: { conversation: 'quoted' } } }),
+			react: (chat, emoji, id, ref, author) => c.message.send(chat, { type: 'reaction', emoji, target: key(chat, ref, author, false) }, { id }),
+			edit: (chat, text, id, ref) => c.message.send(chat, { protocolMessage: { key: { remoteJid: chat, fromMe: true, id: ref }, type: 14, editedMessage: { conversation: text }, timestampMs: Date.now() } }, { id }),
+			media: (chat, kind, data, caption, id, thumb) => c.message.send(chat, { type: TYPE[kind], media: data, mimetype: MIME[kind], caption, jpegThumbnail: thumb, ...(kind === 'F' ? { fileName: 'file.pdf' } : { width: 640, height: 480 }) }, { id }),
+			download: raw => c.message.downloadBytes(raw),
+			typing: chat => c.presence.sendChatstate(chat, { state: 'composing' }),
+			read: raw => c.message.sendReceipt(raw, { type: 'read' }),
+			members: (group, who, add) => add ? c.group.addParticipants(group, [who]) : c.group.removeParticipants(group, [who])
+		}
+		connect()
+	})
+}
+
+async function baileys(cfg, h, log, scan) {
+	const m = await import(pathToFileURL(join(cfg.path, 'lib/index.js')).href)
+	if (m.WA_CERT_DETAILS?.PUBLIC_KEY) { m.WA_CERT_DETAILS.PUBLIC_KEY = Buffer.from(cfg.key, 'hex'); m.WA_CERT_DETAILS.SERIAL = 0 }
+	const make = m.makeWASocket ?? m.default
+	return async i => {
+		let creds, save = () => {}, keys
+		if (cfg.opts.includes('sqlite')) {
+			mkdirSync(cfg.tmp, { recursive: true })
+			const st = await m.useSqliteAuthState({ dbPath: join(cfg.tmp, 's' + i + '.db') })
+			creds = st.state.creds; keys = st.state.keys; save = st.saveCreds
+		} else {
+			creds = m.initAuthCreds()
+			const store = new Map()
+			keys = {
+				get: async (t, ids) => { const o = {}, b = store.get(t); for (const id of ids) { const v = b?.get(id); if (v != null) o[id] = v } return o },
+				set: async d => { for (const t in d) { let b = store.get(t); if (!b) store.set(t, b = new Map()); for (const id in d[t]) d[t][id] == null ? b.delete(id) : b.set(id, d[t][id]) } },
+				clear: async () => store.clear()
+			}
+		}
+		if (!creds.registrationId) creds.registrationId = 1 + i // some releases can draw 0
+		const cached = m.makeCacheableSignalKeyStore(keys, log)
+		const groups = new Map()
+		let sock
+		const ops = {
+			text: (chat, text, id) => sock.sendMessage(chat, { text }, { messageId: id }),
+			quote: (chat, text, id, ref, author) => sock.sendMessage(chat, { text }, { messageId: id, quoted: { key: { remoteJid: chat, id: ref, fromMe: false, participant: chat.endsWith('@g.us') ? author : undefined }, message: { conversation: 'quoted' } } }),
+			react: (chat, emoji, id, ref, author) => sock.sendMessage(chat, { react: { text: emoji, key: { remoteJid: chat, id: ref, fromMe: false, participant: chat.endsWith('@g.us') ? author : undefined } } }, { messageId: id }),
+			edit: (chat, text, id, ref) => sock.sendMessage(chat, { text, edit: { remoteJid: chat, id: ref, fromMe: true } }, { messageId: id }),
+			media: (chat, kind, data, caption, id, thumb) => sock.sendMessage(chat, { [TYPE[kind]]: data, mimetype: MIME[kind], caption, jpegThumbnail: thumb, ...(kind === 'F' ? { fileName: 'file.pdf' } : { width: 640, height: 480 }) }, { messageId: id }),
+			download: raw => typeof sock.downloadMediaMessage === 'function' ? sock.downloadMediaMessage(raw, 'buffer', {}) : m.downloadMediaMessage(raw, 'buffer', {}, { logger: log, reuploadRequest: sock.updateMediaMessage }),
+			typing: chat => sock.sendPresenceUpdate('composing', chat),
+			read: raw => sock.readMessages([raw.key]),
+			members: async (group, who, add) => { await sock.groupParticipantsUpdate(group, [who], add ? 'add' : 'remove'); groups.delete(group) }
+		}
+		return new Promise((ok, bad) => {
+			let scanned, first = true, dead = false
+			const start = () => {
+				if (dead) return
+				const s = make({
+					auth: { creds, keys: cached }, waWebSocketUrl: cfg.url, logger: log, getMessage: h.getMessage,
+					...(cfg.opts.includes('gcache') ? { cachedGroupMetadata: async jid => { let g = groups.get(jid); if (!g) groups.set(jid, g = await s.groupMetadata(jid)); return g } } : {})
+				})
+				s.ev.on('creds.update', u => { Object.assign(creds, u); return save() })
+				s.ev.on('connection.update', u => {
+					if (u.qr && scanned !== u.qr) { scanned = u.qr; scan(u.qr).catch(bad) }
+					if (u.connection === 'open') {
+						sock = s
+						h.onOpen(i)
+						if (first) { first = false; ok({ raw: s, pn: creds.me.id, lid: creds.me.lid, current: () => sock, ...ops }) }
+					}
+					if (u.connection === 'close') {
+						const code = u.lastDisconnect?.error?.output?.statusCode
+						h.onClose(i, u.lastDisconnect?.error?.message ?? '')
+						if (code === m.DisconnectReason.loggedOut) { dead = true; h.onLog('error', 'logged out', ''); if (first) bad(new Error('logged out')) } else start()
+					}
+				})
+				s.ev.on('group-participants.update', u => groups.delete(u.id))
+				s.ev.on('messages.upsert', e => {
+					for (const x of e.messages) {
+						if (x.key.fromMe) continue
+						if (x.messageStubType === m.WAMessageStubType.CIPHERTEXT) h.onUndecryptable(i, x.key.id)
+						else if (x.message) read(x.key.id, x.message, y => h.onMessage(i, y, x))
+					}
+				})
+			}
+			start()
+		})
+	}
+}
