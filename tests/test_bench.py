@@ -12,13 +12,13 @@ SPEC = [(p["name"], p["warmS"], p["windowS"], p["rate"]) for p in W["phases"]]
 def fake(values, **over):
     """A complete round with made-up numbers: {config: factor}."""
     load = {p: {k: 0 for k in ("stealCores", "otherCores")} for p in ("mixed", "dm", "group-32", "first-256")}
-    runs = [{"config": c, "status": "ok", "phases": {}, "metrics": {k: 10 * values.get(c, 1) for k in bench.METRICS}, "load": load, "serverLimited": [], "calibrationMs": 20} for c in bench.order(bench.configs("main"), 0)]
+    runs = [{"config": c, "status": "ok", "phases": {}, "metrics": {k: 10 * values.get(c, 1) for k in bench.METRICS}, "load": load, "serverLimited": [], "calibrationMs": 20} for c in bench.order(bench.configs("conns-250"), 0)]
     return {"runs": runs, **over}
 
 
 class Order(unittest.TestCase):
     def test_every_library_once_and_the_reference_twice(self):
-        names = bench.configs("main")
+        names = bench.configs("conns-250")
         for r in range(40):
             o = bench.order(names, r)
             self.assertEqual(sorted(o), sorted(names + [bench.CFG["reference"]]))
@@ -26,19 +26,19 @@ class Order(unittest.TestCase):
             self.assertGreaterEqual(b - a, 4)
 
     def test_each_library_starts_a_round_equally_often(self):
-        names = bench.configs("main"); first = [bench.order(names, r)[0] for r in range(len(names))]
+        names = bench.configs("conns-250"); first = [bench.order(names, r)[0] for r in range(len(names))]
         self.assertEqual(sorted(first), sorted(names))
 
     def test_builds_that_are_not_released_stay_out(self):
-        self.assertFalse([c for c in bench.configs("main") if "7.4.0" in c]); self.assertEqual(sum("7.4.0" in c for c in bench.CFG["configs"]), 4)
+        self.assertFalse([c for c in bench.configs("conns-250") if "7.4.0" in c]); self.assertEqual(sum("7.4.0" in c for c in bench.CFG["configs"]), 4)
 
 
 class Schedule(unittest.TestCase):
     def test_same_seed_same_schedule(self):
-        self.assertEqual(schedule.phases(W, 60, SPEC), schedule.phases(W, 60, SPEC))
+        self.assertEqual(schedule.phases(W, 50, SPEC), schedule.phases(W, 50, SPEC))
 
     def test_first_messages_go_to_groups_nobody_wrote_to(self):
-        groups, prime, phases = schedule.phases(W, 200, SPEC)
+        groups, prime, phases = schedule.phases(W, 250, SPEC)
         first = {e[4] for name, _, _, ev in phases if name == "first-256" for e in ev}
         before = {e[4] for e in prime} | {e[4] for name, _, _, ev in phases if name != "first-256" for e in ev}
         self.assertEqual(len(first), 8); self.assertFalse(first & before)
@@ -79,12 +79,12 @@ class Overload(unittest.TestCase):
 
     def test_the_report_shows_state_counts_and_reasons(self):
         import argparse, contextlib, io, tempfile
-        c = bench.clean(self.raw()); r = fake({}); r.update(schema=2, cell="main", round=0, machine={"cpu": "x", "cores": 4})
+        c = bench.clean(self.raw()); r = fake({}); r.update(schema=2, cell="conns-250", round=0, machine={"cpu": "x", "cores": 4})
         for x in r["runs"]:
             if x["config"] == "zapo-node": x["phases"] = c["phases"]; x["metrics"] = {**x["metrics"], "dmP50": None}
         r["noise"] = bench.noise(r)
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
-            json.dump(r, open(f"{d}/main-0.json", "w")); bench.report(argparse.Namespace(dir=d, out=None))
+            json.dump(r, open(f"{d}/x-0.json", "w")); bench.report(argparse.Namespace(dir=d, out=None))
         text = out.getvalue(); row = next(l for l in text.split("\n") if l.startswith("| zapo-node | 1 |"))
         self.assertEqual(row, "| zapo-node | 1 | 0 | 9 | 5 | 0 | 1 | 2 | 1 | 0 | 0 | 1 | 0 |"); self.assertIn("| overloaded |", text); self.assertIn("no-space 2", text); self.assertIn("zapo-node was **overloaded** in the phase dm in 1 of 1", text)
 
@@ -92,7 +92,7 @@ class Overload(unittest.TestCase):
         self.assertEqual(W["overload"], {"drainLimitS": 180, "stallBeats": 15, "lateStartMs": 1000}); self.assertFalse([c for c in [*bench.CFG["configs"].values(), *bench.CFG["cells"].values()] if "overload" in c or "tmpMB" in c])
 
     def test_tmp_holds_the_media_of_the_largest_phase_three_times(self):
-        for cell in ("main", "conns-500", "conns-1000"):
+        for cell in bench.ready():
             most = max(sum(W["mediaBytes"][{"I": "image", "V": "video", "F": "document"}[e[2]]] for e in ev if e[2] in "IVF") for _, _, _, ev in schedule.phases(W, bench.CFG["cells"][cell]["n"], SPEC)[2])
             self.assertLess(3 * most, bench.CFG["tmpMB"] * 1048576)
 
@@ -101,7 +101,7 @@ class Refuse(unittest.TestCase):
     def test_other_runners_cells_and_sizes(self):
         import argparse
         for over in ({"runner": "ubuntu-24.04-16core"}, {"runner": "self-hosted"}, {"cell": "stores"}, {"cell": "x"}, {"rounds": 17}, {"rounds": 0}):
-            with self.assertRaises(SystemExit): bench.plan(argparse.Namespace(**{"runner": "ubuntu-24.04-arm", "cell": "main", "rounds": 1, "first": 0, **over}))
+            with self.assertRaises(SystemExit): bench.plan(argparse.Namespace(**{"runner": "ubuntu-24.04-arm", "cell": "conns-250", "rounds": 1, "first": 0, **over}))
 
 
 if __name__ == "__main__": unittest.main()

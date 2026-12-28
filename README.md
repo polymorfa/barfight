@@ -2,9 +2,9 @@
 
 Benchmarks for WhatsApp libraries
 
-This repository measures how fast WhatsApp client libraries send and receive messages, and how much CPU and memory they need. It runs on GitHub's free runners, against barback on the same machine. barback is Polymorfa's own WhatsApp test server, written in Rust. No message goes to WhatsApp.
+This repository measures how fast WhatsApp client libraries send and receive messages, and how much CPU and memory they need. It runs on GitHub's free runners, against barback on the same machine. barback is Polymorfa's own WhatsApp test server, written in Rust. No message goes to WhatsApp. The results are at [barfight.polymorfa.com](https://barfight.polymorfa.com).
 
-Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in it. People at Polymorfa also work on Baileys. The clients, the workload and the rules are in this repository, so you can check them. Corrections from maintainers of any library are welcome.
+Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in it. People at Polymorfa also maintain Baileys and whatsapp-rust. The clients, the workload and the rules are in this repository, so you can check them. Corrections from maintainers of any library are welcome.
 
 ## What is compared
 
@@ -16,26 +16,28 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
 
-Only published versions are compared. The one exception are builds of an upcoming version: they are marked as such, and none is switched on now. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
+Only published versions are compared. The one exception is builds of an upcoming version of Baileys. They are built from a pinned commit of its public repository and marked as unreleased. None is switched on now. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
 
 ## What is measured
 
-One process opens 200 connections, and they write to each other with end-to-end encryption.
+One process opens 50, 250 or 500 connections, and they write to each other with end-to-end encryption. Each size is a comparison of its own.
 
 | Phase | Traffic |
 |---|---|
-| Connect | 200 new logins, 16 at a time |
+| Connect | one new login per connection, 16 at a time |
 | Mixed, 30 s | direct and group texts, replies, reactions, edits, images, videos, a few documents |
 | Direct, 25 s | texts to one person |
 | Group, 25 s | texts to groups of 32 |
 | First message, 20 s | the first message to 8 new groups of 256; members without a connection exist only as addresses |
 
-Reported are the latency from the scheduled time to the arrival (p50 and p99), CPU time per received message, peak memory, the time to connect everything, and the messages that were lost, doubled, unreadable, out of order or wrong. Unreadable means that a message could not be decrypted at the first attempt; if the library asks for it again and it arrives, it is not lost. Memory is what belongs to the process alone, without shared program files.
+The rate per connection is the same for every size; only the first messages are always 8. Reported are the latency from the scheduled time to the arrival (p50), CPU time per received message, peak memory, the time to connect everything, and the messages that were lost, doubled, unreadable, out of order or wrong. Unreadable means that a message could not be decrypted at the first attempt; if the library asks for it again and it arrives, it is not lost. Memory is what belongs to the process alone, without shared program files.
+
+The slowest 1% (p99) is shown only for direct messages, and only when at least 1,000 of them are planned in a run. That is the case with 250 and 500 connections. With 50 connections about 6 messages would decide it. The group phase sends too few messages for it at every size: 20, 96 and 207. The p50 of groups with 50 connections rests on 20 messages to 31 receivers each, so it is less exact.
 
 ## How
 
 - The send times come from one seeded schedule, the same for every library. [`harness/analyze.py`](harness/analyze.py) judges the logs of all clients the same way.
-- **One job is one complete round.** All libraries run one after another on the same machine. Each round starts at another library, and every second one runs backwards.
+- **One job is one complete round of one size.** All libraries run one after another on the same machine. Each round starts at another library, and every second one runs backwards.
 - GitHub's machines are shared and differ from job to job. So a result is a **ratio to Baileys 7.3.0 on Node.js in the same round**. The report shows the median of these ratios and the lowest and highest. Absolute values are only there for orientation.
 - Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is.
 - barback and the harness share core 0, the client has cores 1 to 3.
@@ -65,26 +67,26 @@ These limits are the same for every library and every size. They were set after 
 - Defaults are used wherever possible. Baileys has the cache for keys that its README recommends and no cache for group data. Baileys logs warnings only.
 - barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.
 - Every client writes one line per message and checks the hash of each file. This is a larger share of the work for the cheaper libraries.
-- 200 connections in one process at a steady, moderate rate. Other loads can give another order.
+- Up to 500 connections in one process at a steady, moderate rate. Other loads can give another order.
 - A difference smaller than the one between the two reference runs means nothing.
 
 ## Run it
 
-People with write access: Actions → Benchmark → Run workflow. The report is on the summary page of the run. It also runs once a week. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
+People with write access: Actions → Benchmark → Run workflow. One start measures all three sizes, one job per size and round, at most 8 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. The weekly run is off until the first complete results are online. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
 
 On your own Linux machine with Docker, four cores, 16 GB of memory and a local image `test-server`:
 
 ```sh
 python3 bench.py check
 python3 bench.py build
-for r in 0 1 2; do python3 bench.py round --round $r --out out; done
+for r in 0 1 2; do python3 bench.py round --cell conns-250 --round $r --out out; done
 python3 bench.py report out
 ```
 
-`--cell conns-500` uses 500 connections. 1,000 are too many for a runner with four cores, so this repository refuses them; results for that size come from another setup and are marked as such. Two more comparisons are planned and refused for now: Bun compiled ahead of time with its experimental flag `--aot`, and SQLite against Postgres.
+The other sizes are `conns-50` and `conns-500`. `python3 tests/made_up.py DIR` writes an example of the results page with made-up numbers and a notice that says so. Two more comparisons are planned and refused for now: Bun compiled ahead of time with its experimental flag `--aot`, and SQLite against Postgres.
 
 ## Add or update a library
 
-Change the version in `versions.json` and in the lock file next to the client, then run `python3 bench.py check`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
+Change the version in `versions.json` and in the lock file next to the client, then run `python3 bench.py check`. To measure an unreleased build of Baileys, put its full commit into `versions.json` and remove `notReady` from its two configurations in `bench.json`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
 
-The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa.
+The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa in `site/brand/`. The font Geist in `site/fonts/` has [its own license](site/fonts/Geist-LICENSE.txt).

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Benchmarks for WhatsApp libraries: speed, CPU, memory and reliability."><title>barfight: benchmarks for WhatsApp libraries</title>
+<style>
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(fonts/Geist.woff2) format('woff2')}
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#0a0a0a;--soft:#666;--line:#e5e5e5;--track:#f3f3f3;--rest:#b3b3b3;--focus:#767676;--l0:#ee6238;--l1:#868b96;--l2:#5a54e0;--l3:#0f9b6c;--l4:#3399e0;--l5:#b5307c;--l6:#8a6d00;--l7:#008c9a;--field:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a0a0a;--panel:#111;--ink:#fafafa;--soft:#a1a1a1;--line:#262626;--track:#1f1f1f;--rest:#5e5e5e;--focus:#8a8a8a;--l0:#e5633a;--l1:#868b96;--l2:#736cf0;--l3:#2fa35f;--l4:#4a9fe6;--l5:#c94a93;--l6:#a98a1f;--l7:#22939e;--field:#0a0a0a}}
+*{box-sizing:border-box}
+.site{background:var(--bg);color:var(--ink);font:400 16px/1.5 Geist,system-ui,sans-serif;padding:16px 24px 32px;border-radius:12px}
+.in{max-width:1080px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:4px 16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:6px;margin-left:-8px}.slash{color:var(--rest);font-size:22px;font-weight:300;line-height:1}
+.name{font-size:19px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-left:3px}
+.promo{position:relative;display:inline-flex}.promo.open{z-index:35}
+.pm{color:var(--ink);display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:6px}.pm:hover{background:var(--track)}.pm svg{height:22px;width:auto;display:block}
+.promo.open:after{content:"";pointer-events:none;background:#202726;border-top:1px solid #ffffff20;border-left:1px solid #ffffff20;width:12px;height:12px;position:absolute;top:calc(100% + 4px);left:50%;transform:translate(-50%) rotate(45deg)}
+.card{position:absolute;top:calc(100% + 10px);left:0;width:min(310px,calc(100vw - 48px));padding:16px;color:#e6e6e3;background:linear-gradient(155deg,#202726 0%,#16191b 72%);border:1px solid #ffffff20;border-radius:12px;box-shadow:0 14px 35px #0003,0 2px 6px #0002}
+.card[hidden]{display:none}.card .pitch{color:#d4d5d9;font-size:13px;line-height:1.5;margin:0 0 8px;padding-right:32px}.card .credit{color:#a2a5aa;font-size:12px;margin-bottom:12px}.credit a{color:#e6e6e3;text-underline-offset:2px}
+.card button{position:absolute;top:2px;right:2px;width:44px;height:44px;display:grid;place-items:center;background:none;border:0;border-radius:6px;color:#d4d5d9;cursor:pointer}.card button:hover{background:#ffffff14;color:#fff}
+.cta{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 12px;border-radius:6px;background:#fff;color:#111214;font-size:13px;font-weight:600;text-decoration:none}.cta:hover{background:#e6e6e3}.card :focus-visible{outline:2px solid #fff;outline-offset:1px}
+a{color:inherit;text-underline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:0 20px}nav button{font:inherit;background:none;border:0;cursor:pointer}nav :is(a,button){color:var(--soft);font-size:15px;padding:10px 0;text-decoration:none}nav :is(a,button):hover,.foot a:hover{color:var(--ink);text-decoration:underline}
+:is(a,select,.scroll,nav button):focus-visible,.check input:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+p{margin:0;text-wrap:pretty}.soft{color:var(--soft)}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+h1{font-size:clamp(34px,6vw,64px);font-weight:500;line-height:1.05;letter-spacing:-.055em;margin:64px auto 16px;max-width:15ch;text-align:center;text-wrap:balance}
+.lead{max-width:46ch;margin:auto;text-align:center;font-size:18px;line-height:1.4}
+.upd{margin-top:14px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}.upd time{color:var(--ink)}
+h2{font-size:clamp(28px,3vw,38px);font-weight:500;line-height:1.08;letter-spacing:-.045em;margin:0 0 10px}
+section.part{margin-top:80px}
+fieldset{border:0;padding:0;margin:0;min-width:0}legend{padding:0}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--track);border-radius:10px;padding:3px}
+.seg label{position:relative}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:block;border-radius:8px;padding:5px 12px;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;color:var(--soft);transition:color .15s}
+.seg label:hover span{color:var(--ink)}
+.seg input:checked+span{background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.seg input:focus-visible+span{outline:2px solid var(--focus);outline-offset:1px}
+.seg input:disabled{cursor:not-allowed}.seg input:disabled+span,.seg label:hover input:disabled+span{color:var(--soft);font-weight:400}
+.conn{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;margin:32px 0 20px;font-size:14px}.conn b{font-weight:500}
+/* the two corners */
+.tape{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+.corners{display:grid;grid-template-columns:1fr 1fr}
+.corner{padding:16px 24px 18px;min-width:0}
+.corner{background:color-mix(in srgb,var(--c) 11%,var(--bg));color:color-mix(in srgb,var(--c) 62%,var(--ink));transition:background .15s}
+.corner label{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.corner select{appearance:none;display:block;width:100%;height:52px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:10px;color:var(--ink);font:500 20px/1.2 Geist,system-ui,sans-serif;letter-spacing:-.03em;cursor:pointer;padding:0 44px 0 14px;text-overflow:ellipsis;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23808080' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4-4 4 4M6 12l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center;transition:box-shadow .15s}
+.corner select:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.corner select:focus-visible{outline:2px solid var(--c);outline-offset:2px;border-radius:10px}
+.corner option{color:#0a0a0a;background:#fff;font:16px system-ui}
+.corner p{font-size:14px;margin-top:10px}
+.scale{padding:14px 24px;border-bottom:1px solid var(--line);font-size:15px;color:var(--soft)}.scale b{font-weight:500;color:var(--ink)}
+.rounds{list-style:none;margin:0;padding:4px 24px}
+.rounds li{display:grid;grid-template-columns:270px 1fr;gap:8px 28px;align-items:center;padding:18px 0}
+.rounds li+li{border-top:1px solid var(--line)}
+.what b{display:block;font-size:17px;font-weight:500;letter-spacing:-.02em;line-height:1.3}.what small{display:block;color:var(--soft);font-size:14px;line-height:1.4}.what span{display:block;font-size:15px;margin-top:4px}
+.duel{display:grid;gap:8px}
+.side{display:grid;grid-template-columns:172px 1fr;gap:12px;align-items:center;font-size:14px;line-height:20px}
+.side>span{color:var(--soft);white-space:nowrap}
+.run{display:flex;align-items:center;gap:10px;padding-right:84px}
+.run i{height:16px;min-width:3px;flex:none;border-radius:0 4px 4px 0;transition:width .15s cubic-bezier(.4,0,.2,1)}
+.run i{background:var(--c)}
+.run em{font-style:normal;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--soft);margin-right:-84px}
+.side.win>span,.win em{color:var(--ink);font-weight:500}
+.madeup{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;margin:0;width:max-content;max-width:calc(100vw - 32px);background:var(--panel);border:2px dashed currentColor;border-radius:10px;padding:8px 16px;font-weight:500;text-align:center}.madeup[hidden]{display:none}
+.note{margin-top:12px;text-align:center;font-size:14px}
+/* Polymorfa notices */
+.by{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 18px;margin-top:40px;padding:16px 20px;border:1px solid var(--line);border-radius:16px;text-decoration:none;transition:border-color .15s}
+a.by:hover{border-color:var(--rest)}.gos{display:flex;gap:8px}.gos a{text-decoration:none}.gos a:hover{background:var(--track)}.by svg.logo{height:26px;width:auto;display:block}
+.by b{font-weight:500;letter-spacing:-.02em}.by p{font-size:15px;line-height:1.45}.by .go{font-size:14px;font-weight:500;white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:8px 15px}
+a.by:hover .go{background:var(--track)}.by:focus-visible{border-radius:16px}
+/* explorer */
+.ex{border:1px solid var(--line);border-radius:16px;margin-top:20px;background:var(--panel);overflow:hidden}
+.tabs{display:flex;flex-wrap:wrap;gap:0 4px;padding:0 14px;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-size:14px;color:var(--soft);background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:13px 9px 11px;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}.tabs [aria-selected=true]{color:var(--ink);font-weight:500;border-color:var(--ink)}
+.tabs button:focus-visible,.pick button:focus-visible,th button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:4px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 232px}
+.view{padding:20px 24px 18px;min-width:0}
+.vh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px 20px;min-height:36px}.vh h3{margin:0}.vh p{font-size:14px;max-width:52ch;margin-top:3px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px}
+.plotbox{position:relative;margin-top:14px;min-height:120px}.plotbox svg{display:block;width:100%;overflow:visible;font-family:inherit}
+.plotbox text{fill:var(--soft);font-size:12.5px;font-variant-numeric:tabular-nums}.plotbox .nm{fill:var(--ink);font-size:14px;font-weight:500}.plotbox .nm tspan{font-weight:400;fill:var(--soft)}.plotbox .num{fill:var(--ink);font-size:14px;font-weight:500}
+.grid{stroke:var(--line);stroke-width:1}.wh{stroke:var(--ink);stroke-width:1.5;opacity:.65}
+.hit{fill:transparent}.g:hover .bar1{filter:brightness(1.1)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;border-radius:8px;padding:8px 11px;white-space:nowrap;z-index:5}.tip b{font-weight:500;display:block}.tip[hidden]{display:none}
+.vf{font-size:13px;margin-top:12px}
+.pick{border-left:1px solid var(--line);padding:18px 18px 20px;font-size:14px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.ph b{font-weight:500}.pick button{font:inherit;font-size:13px;color:var(--soft);background:none;border:0;padding:4px 0;cursor:pointer}.pick button:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.pick label{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer}.pick label:not(:has(:checked)){color:var(--soft)}
+.pick input{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid var(--rest);border-radius:5px;cursor:pointer;flex:none;display:grid;place-items:center}
+.pick input:checked{background:var(--c,var(--ink));border-color:var(--c,var(--ink))}.pick input:checked:after{content:"";width:8px;height:4px;border:solid var(--bg);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.pick input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rts{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:10px}
+.soon{border-top:1px solid var(--line);margin-top:10px;padding-top:12px;color:var(--soft);font-size:13px;line-height:1.5}.soon b{display:block;color:var(--ink);font-weight:500;font-size:14px}
+th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}th button:hover{color:var(--ink)}th[aria-sort=ascending] button{color:var(--ink);font-weight:500}
+.scroll{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:10px 0 10px 14px;border-bottom:1px solid var(--line);vertical-align:bottom;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}thead th{color:var(--soft);font-weight:400;line-height:1.3;white-space:normal}
+tbody th{font-weight:500}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--c)}tbody th small{font-weight:400;color:var(--soft);font-size:14px}
+.best{font-weight:500}.best span{background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 7px;margin-right:-7px}td:last-child,thead th:last-child{padding-right:10px}
+.wide{max-width:64ch}h3{font-size:18px;line-height:1.25;font-weight:500;letter-spacing:-.03em;margin:36px 0 0}
+.rules{margin:16px 0 24px;display:grid;grid-template-columns:1fr 1fr;gap:22px 44px;font-size:15px}.rules dt{font-weight:500}.rules dd{margin:2px 0 0;color:var(--soft);text-wrap:pretty}.rules dd a:hover{color:var(--ink)}
+table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-space:normal;vertical-align:top}.plain :is(th,td):not(:first-child){padding-left:20px}.plain :is(tbody th,td:nth-child(2)){white-space:nowrap}
+
+.rel td{font-variant-numeric:tabular-nums;color:var(--soft)}.rel td.bad{color:var(--ink);font-weight:500}
+.relnotes{margin:12px 0 0;padding:0;list-style:none;font-size:14px}.relnotes li{margin-top:4px}.rel td{white-space:nowrap}.rel{min-width:860px!important}
+.over{color:var(--soft);font-weight:400;font-size:14px}
+.refs{margin-top:16px;font-size:15px}.refs td:last-child{color:var(--soft)}
+.foot{margin-top:88px;padding-top:28px;border-top:1px solid var(--line);display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:28px 24px;font-size:14px}
+.foot svg{height:26px;width:auto;display:block;margin-bottom:12px}.foot b{font-weight:500;display:block;margin-bottom:6px}
+.foot ul{list-style:none;margin:0;padding:0}.foot li a{color:var(--soft);text-decoration:none;display:inline-block;padding:4px 0}
+.foot p{color:var(--soft);max-width:30ch}
+@media(max-width:860px){.rounds li{grid-template-columns:1fr;gap:12px}}
+@media(max-width:820px){.cols{grid-template-columns:1fr}.pick{border-left:0;border-top:1px solid var(--line)}.libs{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}}
+@media(max-width:700px){.by{grid-template-columns:auto 1fr}.by>.go,.by>.gos{grid-column:2;justify-self:start;margin-top:4px}.foot{grid-template-columns:1fr 1fr}.foot>div:first-child{grid-column:1/-1}}
+@media(max-width:600px){.site{padding:12px 16px 28px}h1{margin-top:40px}.lead{font-size:17px}.corners{grid-template-columns:1fr}.corner{padding:12px 14px 14px}.corner select{height:48px;font-size:18px}.corner p{margin-top:8px}.scale{padding:12px 14px}.rounds{padding:2px 14px}.rounds li{grid-template-columns:1fr;gap:12px;padding:16px 0}.side{grid-template-columns:1fr;gap:2px}.duel{gap:10px}
+.view{padding:16px 14px}.tabs{padding:0 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 88%,#0003)}.tabs button{flex:none;margin-bottom:0}.tabs button{padding:11px 8px 9px}.pick{padding:14px}.libs{gap:0 8px}.libs label{font-size:13px;gap:7px;white-space:nowrap}.rules{grid-template-columns:1fr}.plain :is(th,td):not(:first-child){padding-left:12px}.plain :is(td){white-space:normal!important}section.part{margin-top:64px}.ctl{width:100%}.seg{width:100%;justify-content:space-between}.seg label span{padding-left:8px;padding-right:8px}.plain.rel{font-size:13px}.rel thead th{font-size:12px}.rel th small{font-size:13px}.rel th small{display:block;margin-left:16px}.plain.rel :is(th,td):not(:first-child){padding-left:8px;padding-right:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><div class="site"><div class="in">
+<div class="top"><div class="brand"><div class="promo" id="promo"><a class="pm" id="pm" href="https://polymorfa.com" target="_blank" rel="noopener noreferrer" aria-label="Polymorfa" title="Polymorfa: WhatsApp API and SDKs">{{SYMBOL}}
+</a>
+<section class="card" id="card" role="dialog" aria-label="About Polymorfa" hidden><button type="button" id="cx" aria-label="Close Polymorfa card" title="Close Polymorfa card"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+<p class="pitch">Polymorfa is the developer of barfight and has SDKs in TypeScript, Go, Python, PHP, Rust and C# and an API for linked-device messaging.</p>
+<p class="credit">Polymorfa is made by <a href="https://github.com/purpshell" target="_blank" rel="noopener noreferrer">@purpshell</a> and <a href="https://github.com/jlucaso1" target="_blank" rel="noopener noreferrer">@jlucaso1</a>.</p>
+<a class="cta" href="https://polymorfa.com" target="_blank" rel="noopener noreferrer">Learn more <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7"/></svg></a></section></div><span class="slash" aria-hidden="true">/</span><div class="name">barfight</div></div><nav aria-label="Links"><a href="#results">Results</a><a href="#how">Methodology</a><a href="#refs">References</a><a href="https://github.com/polymorfa/barfight">GitHub</a><button type="button" id="lang" lang="pt-BR">Português</button></nav></div>
+<p class="madeup" id="madeup" hidden>Example with made-up numbers. These are not results.</p>
+<h1>Benchmarks for WhatsApp libraries</h1>
+<p class="lead soft">Every library sends the same encrypted messages through the same test server, on the same machine, one after another.</p>
+<p class="upd soft" id="upd"></p><noscript><p class="lead">This page needs JavaScript to show the results.</p></noscript>
+<fieldset class="conn"><legend class="sr">Open connections</legend><b aria-hidden="true">Open connections</b><div class="seg" id="n">
+</div></fieldset>
+<div class="tape"><div class="corners">
+<div class="corner a"><label for="a">Choose the first library</label><select id="a"></select><p id="as"></p></div>
+<div class="corner b"><label for="b">Choose the second library</label><select id="b"></select><p id="bs"></p></div></div>
+<p class="scale"><b id="sc"></b> <span id="sd"></span></p><ol class="rounds" id="rounds"></ol></div>
+<p class="note soft">Shorter bars are better. Results may vary, so a difference under {p}% counts as about equal.</p>
+<a class="by" href="https://www.polymorfa.com/messaging" target="_blank" rel="noopener noreferrer">{{SYMBOL}}<p><b>By Polymorfa: one API for WhatsApp</b><br><span class="soft">Connect numbers through linked devices or Meta’s Cloud API, without running a library yourself.</span></p><span class="go">Messaging API&nbsp;↗</span></a>
+<section class="part" id="results"><h2>Speed</h2>
+<div class="ex"><div class="tabs" role="tablist" aria-label="Charts" id="tabs"></div>
+<div class="cols"><div class="view" id="view" role="tabpanel"><div class="vh"><div><h3 id="vt"></h3><p class="soft" id="vd"></p></div><div class="ctl" id="ctl"></div></div>
+<div class="plotbox" id="plot"></div><p class="soft vf" id="vf"></p></div>
+<div class="pick"><div class="ph"><b>Libraries</b><button type="button" id="reset">Reset</button></div>
+<div class="rts" id="rts"></div><div class="libs" id="libs"></div>
+<div class="soon"><b>Baileys 7.4.0: coming with the release</b><span>It will be measured here once it is out.</span></div></div></div></div>
+<div class="by">{{SYMBOL}}<p><b>The test server behind barfight also powers Polymorfa Sandbox</b><br><span class="soft">Connect your own client through Bridge and test it on a simulated WhatsApp network, without a phone.</span></p><span class="gos"><a class="go" href="https://www.polymorfa.com/sandbox" target="_blank" rel="noopener noreferrer">Sandbox&nbsp;↗</a><a class="go" href="https://docs.polymorfa.com/api/bridge/get-bridge-route" target="_blank" rel="noopener noreferrer">Bridge&nbsp;↗</a></span></div>
+</section>
+<section class="part"><h2>Reliability</h2><p class="wide">With {n} accounts, over {r} rounds. Every message was followed from its planned time to its arrival, and it counts once for each person who should receive it. Baileys 7.3.0 on Node runs twice in each round, so it has twice as many.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability"><table class="plain rel"><thead><tr><th scope="col">Library</th><th scope="col">Messages</th><th scope="col">Lost</th><th scope="col">Failed</th><th scope="col">Not finished</th><th scope="col">Delivered twice</th><th scope="col">Unreadable at first</th><th scope="col">Out of order</th><th scope="col">Wrong content</th></tr></thead><tbody id="rel"></tbody></table></div>
+<ul class="relnotes soft" id="reln"></ul><dl class="rules"><div><dt>Lost</dt><dd>The library reported the message as sent, but it never arrived.</dd></div><div><dt>Failed</dt><dd>The library returned an error instead of sending the message.</dd></div><div><dt>Not finished</dt><dd>The message was still on its way when the longest waiting time, three minutes, was over.</dd></div><div><dt>Unreadable at first</dt><dd>An unreadable message is sent again by itself, so it arrives a little later.</dd></div></dl></section>
+<section class="part" id="how"><h2>Methodology</h2>
+<p class="wide">One process opens {n} connections, and they write to each other with <a href="https://signal.org/docs/specifications/doubleratchet/">end-to-end encryption</a>. Every library gets the same messages at the same times.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Parts of the test"><table class="plain"><thead><tr><th scope="col">Part</th><th scope="col">Length</th><th scope="col">What happens</th></tr></thead><tbody>
+<tr><th scope="row">Connect</th><td>varies</td><td>{n} new logins, 16 at a time</td></tr>
+<tr><th scope="row">Mixed</th><td>30 s</td><td>Direct and group texts, replies, reactions, edits, images, videos and documents</td></tr>
+<tr><th scope="row">Direct</th><td>25 s</td><td>Texts to one person</td></tr>
+<tr><th scope="row">Group</th><td>25 s</td><td>Texts to groups of 32</td></tr>
+<tr><th scope="row">First message</th><td>20 s</td><td>The first message to new groups of 256. Members without a connection exist only as addresses.</td></tr></tbody></table></div>
+<h3>Same rules for everyone</h3><dl class="rules">
+<div><dt>Order</dt><dd>All libraries run on the same machine, one after another. Each round starts with a different one, and every second round runs backwards.</dd></div>
+<div><dt>Comparison</dt><dd><a href="https://docs.github.com/en/actions/reference/runners/github-hosted-runners">GitHub’s machines</a> differ, so libraries are only compared within one round. Baileys 7.3.0 on Node runs twice per round. The gap between its two runs shows how exact that round is. The values shown are the median of Baileys 7.3.0 on Node, multiplied by each library’s ratio to it inside the rounds.</dd></div>
+<div><dt>Result</dt><dd>You see the median of all rounds. A round disturbed by other load stays in and is counted at the top of this page. The limits for that were set before the first round.</dd></div>
+<div><dt>Relay</dt><dd>Our relay, barback, passes the messages between the accounts. It is written in Rust and optimized to add as little time as possible.</dd></div><div><dt>Margin of error</dt><dd>Allow about {p}% either way. Group messages and the slowest 1% change more from round to round; the thin lines in the charts show how much. Your results may vary with your hardware, network and traffic. The slowest 1% is not shown for 50 accounts, because there are too few messages.</dd></div>
+<div><dt>Settings</dt><dd>Defaults wherever possible. All libraries keep their keys in memory, and all versions are pinned.</dd></div>
+<div><dt>Correctness</dt><dd>One script checks every library’s log for lost, doubled, unreadable and out-of-order messages, and checks the content of every file.</dd></div>
+<div><dt>Overloaded</dt><dd>After each part we wait up to three minutes until everything has arrived. If that is not enough, or if messages still start more than a second late at the end of a part, the library was overloaded. Then the page shows no speed for that part, but still counts every message. These limits are the same for every library and were set after a trial run.</dd></div>
+<div><dt>Processor</dt><dd>The relay and the measuring program share one core. The library gets the other three. Go and Rust can use all three, while Node and Bun run a library’s code on one thread, so compare CPU per message too.</dd></div></dl>
+<p class="soft wide">The test server is not WhatsApp: there is no internet delay, no rate limit and no old chat history.</p></section>
+<section class="part" id="polymorfa"><h2>What Polymorfa contributes</h2><dl class="rules">
+<div><dt>barback</dt><dd>Polymorfa’s own WhatsApp test server, written in Rust. The libraries log in, encrypt and send as they would with WhatsApp, but no message leaves the machine. barback is private.</dd></div>
+<div><dt>The benchmark</dt><dd>The workload, the test programs for each library, the checks and this page. All of it is open, so you can check it or suggest a correction.</dd></div>
+<div><dt>Libraries</dt><dd>Polymorfa maintains <a href="https://github.com/polymorfa/hypermeow">HyperMeow</a>. People at Polymorfa also maintain Baileys and whatsapp-rust. All three follow the same rules as the others.</dd></div>
+<div><dt>Open source</dt><dd>Polymorfa will put a percentage of its 2027 revenue into <a href="https://www.polymorfa.com/open-source">open-source maintenance</a>. <a href="https://sentinel.polymorfa.com/">Sentinel</a> tracks changes in WhatsApp Web.</dd></div></dl></section>
+
+<section class="part" id="refs"><h2>References</h2><p>The exact versions in this comparison, and where to read more.</p>
+<table class="plain refs"><thead><tr><th scope="col">Library</th><th scope="col">Version</th><th scope="col">Runs on</th></tr></thead><tbody>
+<tr><th scope="row"><a href="https://github.com/WhiskeySockets/Baileys">Baileys</a></th><td><a href="https://www.npmjs.com/package/baileys/v/7.3.0">7.3.0</a>, <a href="https://www.npmjs.com/package/baileys/v/7.0.0-rc14">7.0.0-rc14</a></td><td>Node, Bun</td></tr>
+<tr><th scope="row"><a href="https://github.com/vinikjkkj/zapo">Zapo</a></th><td><a href="https://www.npmjs.com/package/zapo-js/v/1.14.0">1.14.0</a></td><td>Node, Bun</td></tr>
+<tr><th scope="row"><a href="https://github.com/tulir/whatsmeow">whatsmeow</a></th><td><a href="https://github.com/tulir/whatsmeow/commit/64f7de68a738">64f7de68a738</a></td><td>Go</td></tr>
+<tr><th scope="row"><a href="https://github.com/polymorfa/hypermeow">HyperMeow</a></th><td><a href="https://github.com/polymorfa/hypermeow/commit/16af0ec7cff6">16af0ec7cff6</a></td><td>Go</td></tr>
+<tr><th scope="row"><a href="https://github.com/oxidezap/whatsapp-rust">whatsapp-rust</a></th><td><a href="https://crates.io/crates/whatsapp-rust/0.9.0">0.9.0</a></td><td>Rust</td></tr></tbody></table>
+<dl class="rules"><div><dt>Machines</dt><dd><a href="https://docs.github.com/en/actions/reference/runners/github-hosted-runners">GitHub’s list of its runners</a><br><span id="cpus"></span></dd></div><div><dt>Raw results</dt><dd><a href="data/results.json">All numbers as JSON</a><br><a id="run" href="https://github.com/polymorfa/barfight/actions">The run on GitHub</a></dd></div></dl></section>
+<footer class="foot"><div>{{LOCKUP}}<p>Polymorfa makes barfight, and a WhatsApp API with SDKs for six languages.</p></div>
+<div><b>Polymorfa</b><ul><li><a href="https://www.polymorfa.com/messaging">Messaging API</a></li><li><a href="https://www.polymorfa.com/sdks">SDKs</a></li><li><a href="https://www.polymorfa.com/sandbox">Sandbox</a></li></ul></div>
+<div><b>Open source</b><ul><li><a href="https://www.polymorfa.com/open-source">Our pledge</a></li><li><a href="https://github.com/polymorfa/hypermeow">HyperMeow</a></li><li><a href="https://sentinel.polymorfa.com/">Sentinel</a></li></ul></div>
+<div><b>barfight</b><ul><li><a href="#how">Methodology</a></li><li><a href="#refs">References</a></li><li><a href="https://github.com/polymorfa/barfight">GitHub</a></li></ul></div></footer>
+</div></div>
+<script>
+const PT={{PT}},RAW={{DATA}};
+// the chosen number of connections. Every text with {n}, {r} or {p} follows it: connections, rounds, percent that count as equal
+let D=RAW.sizes.find(s=>s.n==new URLSearchParams(location.search).get("n"))??RAW.sizes.find(s=>s.n==RAW.start),N=D.n;const BASE=()=>({n:N,r:D.rounds,p:D.margin});
+let lang="en";const T=(s,v={})=>(lang=="en"?s:PT[s]??s).replace(/\{(\w)\}/g,(m,x)=>v[x]??BASE()[x]??m),num=(v,d)=>v.toLocaleString(lang,{minimumFractionDigits:d,maximumFractionDigits:d});
+const M=[["group","Group message","Typical time until a message to a group is delivered","ms","To 32 people, while all {n} accounts are active"],["direct","Direct message","Typical time until a direct message is delivered","ms","To one person, while all {n} accounts are active"],["first","First message to a big group","Typical time until the first message to a new group with 256 members is delivered","ms","256 members, while all {n} accounts are active"],["cpu","CPU per message","Processor time per message","ms","Average across the traffic of {n} accounts"],["mem","Memory for {n} accounts","Highest memory use of all {n} accounts together","MB","Highest use, all accounts together"],["conn","Connecting {n} accounts","Time until all {n} accounts are connected","s","From the first login until the last one is ready"]];
+const LIBS=[...new Set(D.rows.map(r=>r.lib))],col=l=>`var(--l${LIBS.indexOf(l.lib??l)%8})`;
+let L;const build=()=>{L=D.rows.map(x=>{const o={...x,r:x.v};for(const k in x.v)o[k]=x.v[k][0];return o})};build();
+const $=i=>document.getElementById(i),P={group:1,direct:2,p99:1,first:0,cpu:2,cpuD:2,cpuG:2,cpuF:2,idle:0,mem:0,conn:1},f=(v,k)=>num(v,P[k]);
+const same=(x,y)=>Math.max(x,y)/Math.min(x,y)<1+D.margin/100,times=(x,y)=>num(Math.max(x,y)/Math.min(x,y),1)+"×";
+const less=(x,y)=>Math.round((1-x/y)*100)+"%";
+const verdict=(k,w,l)=>{const q=l[k]/w[k];const p=k=="cpu"||k=="mem";return T(p?`{w} uses {n} less ${k=="cpu"?"CPU":"memory"}`:q<1.5?"{w} is {n} faster":"{w} is {n} as fast",{w:label(w),n:p?less(w[k],l[k]):q<1.5?Math.round((q-1)*100)+"%":num(q,1)+"×"})};
+const label=l=>["Go","Rust"].includes(l.rt)?l.lib:l.lib+" "+l.rt;
+const has=(l,k)=>l[k]!=null;let A=0,B=4;
+// why a library has no value: the part was overloaded in half of the rounds or more, or nothing was measured
+const none=(l,k)=>T(l.over[k]?"overloaded":l.stopped?"stopped early":"no value");
+function tape(){const a=L[A],b=L[B];for(const[s,i]of[["a",A],["b",B]]){$(s).value=i}const colB=a.lib==b.lib?`color-mix(in srgb,${col(b)} 50%,var(--rest))`:col(b);document.querySelector(".corner.a").style.setProperty("--c",col(a));document.querySelector(".corner.b").style.setProperty("--c",colB);let wa=0,wb=0;
+const side=(l,k,u,mx,c,win)=>`<div class="side ${win?"win":""}" style="--c:${c}"><span>${label(l)}</span><div class="run">${has(l,k)?`<i style="width:${l[k]/mx*100}%"></i><em>${f(l[k],k)} ${u}</em>`:`<b class="over">${none(l,k)}</b>`}</div></div>`;let known=0;
+$("rounds").innerHTML=M.map(([k,n,,u,c])=>{const x=a[k],y=b[k],both=x!=null&&y!=null,mx=Math.max(x??0,y??0),eq=both&&same(x,y);if(both){known++;if(!eq)x<y?wa++:wb++}
+return`<li><div class="what"><b>${T(n,{n:N})}</b><small>${T(c,{n:N})}</small><span>${!both?T("No comparison"):eq?T("About equal"):verdict(k,x<y?a:b,x<y?b:a)}</span></div><div class="duel">${side(a,k,u,mx,col(a),both&&(eq||x<y))}${side(b,k,u,mx,colB,both&&(eq||y<x))}</div></li>`}).join("");
+$("sc").textContent=T("{n} WhatsApp accounts at once.",{n:N});$("sd").textContent=T("One program runs them all, and they keep writing to each other.");
+const t=n=>T("Better in {n} of {m}",{n,m:known});$("as").textContent=t(wa);$("bs").textContent=t(wb)}
+// when the results were last updated, in the reader's own time zone
+function updated(){const d=new Date(RAW.updated),s=(d-Date.now())/1e3,[n,un]=[[31536e3,"year"],[2592e3,"month"],[86400,"day"],[3600,"hour"],[60,"minute"]].find(([n])=>Math.abs(s)>=n)??[60,"minute"];
+$("upd").innerHTML=T("Last updated {d} ({r})",{d:`<time datetime="${RAW.updated}">${d.toLocaleString(lang,{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",timeZoneName:"short"})}</time>`,r:new Intl.RelativeTimeFormat(lang,{numeric:"auto"}).format(Math.trunc(s/n),un)})+"<br>"+T(D.noisy?"{r} rounds, {k} of them disturbed by other load on the machine":"{r} rounds, none of them disturbed",{k:D.noisy})}
+setInterval(updated,3e4);
+// the explorer: name, explanation and unit of every measurement
+const Q={group:["Group message",M[0][2],"ms"],direct:["Direct message",M[1][2],"ms"],p99:["Direct message, slowest 1%","99 of 100 direct messages are delivered within this time","ms"],first:["First message to a big group",M[2][2],"ms"],
+cpu:["CPU, mixed traffic","Processor time per message","ms"],cpuD:["CPU, direct messages","Processor time per message","ms"],cpuG:["CPU, group messages","Processor time per message","ms"],cpuF:["CPU, first messages","Processor time per message","ms"],
+mem:["Peak memory",M[4][2],"MB"],idle:["Idle memory","Memory of all {n} accounts together while nothing is sent","MB"],conn:["Connecting {n} accounts",M[5][2],"s"]};
+const TABS=[["Messages",[["group","Group"],["direct","Direct"],["p99","Slowest 1%"],["first","Big group"]]],["CPU",[["cpu","Mixed traffic"],["cpuD","Direct"],["cpuG","Group"],["cpuF","First message"]]],["Memory",[["mem","Peak"],["idle","Idle"]]],["Connecting",[["conn"]]],["Table",null]];
+const START=()=>({libs:new Set(LIBS.filter(x=>!x.includes("rc14"))),rts:new Set(["Node","Bun"])});
+let tab=0,sub={},sort="group",on=START(),lastW=0;
+const vis=()=>L.filter(l=>on.libs.has(l.lib)&&(!["Node","Bun"].includes(l.rt)||on.rts.has(l.rt)));
+const u=(v,k)=>f(v,k)+" "+Q[k][2],esc=s=>s.replace(/"/g,"&quot;");
+function ticks(hi,n){const raw=hi/n,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(m=>m*p>=raw)*p,o=[];for(let v=0;v<=hi*1.0001;v+=s)o.push(+v.toFixed(6));return o}
+const tk=v=>v.toLocaleString(lang,{maximumFractionDigits:2});
+const tipFor=(l,ks)=>`<b>${label(l)}</b>`+ks.map(k=>!has(l,k)?`${T(Q[k][0])}: ${none(l,k)}`:`${T(Q[k][0],{n:N})}: ${u(l[k],k)}<br><span style="opacity:.7">${T("{a} to {b} in {r} rounds",{a:f(l.r[k][1],k),b:u(l.r[k][2],k)})}</span>`).join("<br>");
+function hover(rows,ks){const box=$("plot"),tip=box.querySelector(".tip");box.querySelectorAll(".g").forEach((g,i)=>{const move=e=>{tip.innerHTML=tipFor(rows[i],ks);tip.hidden=false;const b=box.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(0,Math.min(x+14,b.width-w))+"px";tip.style.top=(y-h-12<0?y+18:y-h-12)+"px"};g.onpointermove=move;g.onpointerdown=move;g.onpointerleave=()=>tip.hidden=true})}
+const low=k=>(a,b)=>(a[k]??1/0)-(b[k]??1/0)||0;
+function bars(k){const R=vis().sort(low(k)),W=lastW,small=W<560,left=small?0:196,right=74,rh=small?52:42,bh=small?16:20,H=R.length*rh+30,max=Math.max(0,...R.filter(l=>has(l,k)).map(l=>l.r[k][2]))||1,X=v=>left+v/max*(W-left-right);
+const t=ticks(max,small?3:5);let s=t.map(v=>`<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="0" y2="${H-26}"/><text x="${X(v)}" y="${H-8}" text-anchor="${v||!small?"middle":"start"}">${tk(v)}</text>`).join("");
+R.forEach((l,i)=>{const y=i*rh+(small?22:(rh-bh)/2);if(!has(l,k)){s+=`<g class="g"><rect fill="var(--panel)" x="${left}" y="${y-2}" width="${W-left}" height="${bh+4}"/><text class="nm" x="0" y="${small?y-6:y+bh/2+5}">${l.lib} <tspan>${l.rt}</tspan></text><text x="${left+4}" y="${y+bh/2+5}">${none(l,k)}</text><rect class="hit" x="0" y="${i*rh}" width="${W}" height="${rh}"/></g>`;return}const[m,lo,hi]=l.r[k],w=Math.max(3,X(m)-left),q=Math.min(4,w);s+=`<g class="g"><text class="nm" x="0" y="${small?y-6:y+bh/2+5}">${l.lib} <tspan>${l.rt}</tspan></text><path class="bar1" fill="${col(l)}" d="M${left} ${y}h${w-q}q${q} 0 ${q} ${q}v${bh-2*q}q0 ${q} ${-q} ${q}h${q-w}z"/><path class="wh" fill="none" d="M${X(lo)} ${y+bh/2}H${X(hi)}M${X(lo)} ${y+bh/2-4}v8M${X(hi)} ${y+bh/2-4}v8"/><text class="num" x="${X(Math.max(m,hi))+8}" y="${y+bh/2+5}">${f(m,k)}</text><rect class="hit" x="0" y="${i*rh}" width="${W}" height="${rh}"/></g>`});
+$("plot").innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T(Q[k][0],{n:N})+": "+R.map(l=>label(l)+" "+(has(l,k)?u(l[k],k):none(l,k))).join(", "))}">${s}</svg><div class="tip" hidden></div>`;hover(R,[k])}
+const COLS=()=>["group","direct","p99","first","cpu","idle","mem","conn"].filter(shownKey);
+function table(){if(!shownKey(sort))sort="group";const R=vis().sort(low(sort));$("plot").innerHTML=`<div class="scroll" tabindex="0" role="region" aria-label="${T("Table")}" style="margin:0"><table><thead><tr><th scope="col">${T("Library")}</th>${COLS().map(k=>`<th scope="col" ${k==sort?'aria-sort="ascending"':""}><button type="button" data-k="${k}">${T(Q[k][0],{n:N})}, ${Q[k][2]}${k==sort?"&nbsp;↑":""}</button></th>`).join("")}</tr></thead><tbody>${R.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small></th>${COLS().map(k=>`<td class="${has(l,k)&&l[k]==Math.min(...R.map(x=>x[k]??1/0))?"best":""}"><span>${has(l,k)?f(l[k],k):none(l,k)}</span></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+$("plot").querySelectorAll("th button").forEach(b=>b.onclick=()=>{sort=b.dataset.k;table();$("plot").querySelector(`[data-k=${sort}]`).focus()})}
+const seg=(name,o,v)=>`<div class="seg">${o.map(([k,n])=>`<label><input type="radio" name="${name}" value="${k}" ${k==v?"checked":""}><span>${T(n)}</span></label>`).join("")}</div>`;
+// a measurement that no library has at this size, such as the slowest 1% with too few messages, is left out
+const shownKey=k=>L.some(l=>has(l,k)||l.over[k]),subs=i=>TABS[i][1]?.filter(([k])=>shownKey(k)),at=i=>{const c=subs(i);return c?.some(([k])=>k==sub[i])?sub[i]:c?.[0]?.[0]};
+function controls(){const c=subs(tab);$("ctl").innerHTML=c?.length>1?seg("sub",c,at(tab)):""}
+$("ctl").onchange=e=>{sub[tab]=e.target.value;show()};
+function show(){lastW=$("plot").clientWidth;const[name,c]=TABS[tab],k=c?at(tab):null;
+$("vt").textContent=k?T(Q[k][0],{n:N}):T(name);$("vd").textContent=k?T(Q[k][1],{n:N})+", "+Q[k][2]:"";
+$("vf").textContent=T("Measured with {n} accounts at once.",{n:N})+" "+T(k?"Shorter bars are better. The thin line runs from the lowest to the highest of {r} rounds.":"Median of {r} rounds. Choose a column to sort by it. The lowest value is marked.");
+if(!vis().length)$("plot").textContent=T("Choose at least one library.");else k?bars(k):table()}
+function fillEx(){$("tabs").innerHTML=TABS.map(([n],i)=>`<button type="button" role="tab" aria-controls="view" aria-selected="${i==tab}" tabindex="${i==tab?0:-1}">${T(n)}</button>`).join("");
+const go=(i,fo)=>{tab=i;[...$("tabs").children].forEach((b,j)=>{b.setAttribute("aria-selected",j==i);b.tabIndex=j==i?0:-1});if(fo)$("tabs").children[i].focus();const b=$("tabs").children[i];$("tabs").scrollTo({left:b.offsetLeft-$("tabs").offsetLeft-40,behavior:"smooth"});controls();show()};
+[...$("tabs").children].forEach((b,i)=>{b.onclick=()=>go(i);b.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();go((i+d+TABS.length)%TABS.length,1)}}});
+$("rts").innerHTML=["Node","Bun"].map(r=>`<label><input type="checkbox" value="${r}" ${on.rts.has(r)?"checked":""}>${r}</label>`).join("");
+$("libs").innerHTML=LIBS.map(n=>`<label style="--c:${col(n)}"><input type="checkbox" value="${n}" ${on.libs.has(n)?"checked":""}>${n}</label>`).join("");controls()}
+for(const[i,s]of[["rts","rts"],["libs","libs"]])$(i).onchange=e=>{on[s][e.target.checked?"add":"delete"](e.target.value);show()};
+$("reset").onclick=()=>{on=START();fillEx();show()};
+function fill(){for(const s of["a","b"])$(s).innerHTML=L.map((l,i)=>`<option value="${i}">${label(l)}</option>`).join("");
+fillEx()}
+// counts of all rounds: messages, lost, failed, not finished, twice, unreadable at first, out of order, wrong content
+const PART={group:"Group",direct:"Direct",first:"First message",cpu:"Mixed"};
+function rel(){$("rel").innerHTML=L.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small></th>${l.rel.map((n,i)=>`<td class="${n&&i?"bad":""}">${num(n,0)}</td>`).join("")}</tr>`).join("");
+$("reln").innerHTML=L.flatMap(l=>[...Object.keys(PART).filter(k=>l.over[k]).map(k=>T("{l}: overloaded in the part “{t}” in {k} of {m} runs.",{l:label(l),t:T(PART[k]),k:l.over[k],m:l.runs})),...(l.stopped?[T("{l}: {k} of {m} runs stopped early.",{l:label(l),k:l.stopped,m:l.runs})]:[])]).map(s=>`<li>${s}</li>`).join("");
+$("cpus").textContent=D.cpus.map(c=>c.replace(/ cores$/,T(" cores"))).join("; ")}
+const all=()=>{rel();updated();tape();show()};
+// choosing the library from the other corner swaps the two
+$("a").onchange=e=>{const v=+e.target.value;if(v==B)B=A;A=v;all()};$("b").onchange=e=>{const v=+e.target.value;if(v==A)A=B;B=v;all()};
+new ResizeObserver(()=>{if($("plot").clientWidth!=lastW)show()}).observe($("plot"));
+// page texts: the English page is the source, pt-BR.json has the translation of each one
+const page=[],own="#reln,#cpus,#n,#rel,#upd,#sc,#sd,#rounds,#as,#bs,#tabs,#view,#rts,#libs,select,script,#lang";
+for(const e of document.querySelectorAll(".site *")){if(e.closest(own))continue;
+if(PT[e.innerHTML.trim()]!=null){const s=e.innerHTML.trim();page.push(()=>e.innerHTML=T(s))}
+else for(const n of e.childNodes)if(n.nodeType==3&&PT[n.data.trim()]!=null){const s=n.data;page.push(()=>n.data=s.replace(s.trim(),T(s.trim())))}
+for(const a of["aria-label","title"]){const s=e.getAttribute(a);if(PT[s]!=null)page.push(()=>e.setAttribute(a,T(s)))}
+const h=e.getAttribute("href");if(h&&/^https:..(www.polymorfa.com.|docs.github.com.en)/.test(h))page.push(()=>e.setAttribute("href",lang=="en"?h:h.replace("polymorfa.com/","polymorfa.com/pt-br/").replace("github.com/en","github.com/pt")))}
+$("n").innerHTML=RAW.sizes.map(s=>`<label><input type="radio" name="n" value="${s.n}" ${s==D?"checked":""}><span>${s.n}</span></label>`).join("");$("run").href=RAW.run;$("madeup").hidden=!RAW.example;
+$("n").onchange=e=>{D=RAW.sizes.find(s=>s.n==e.target.value);N=D.n;build();page.forEach(x=>x());controls();all()};
+const TITLE=document.title;function setLang(l){lang=l;document.documentElement.lang=l;document.title=T(TITLE);page.forEach(x=>x());$("lang").textContent=l=="en"?"Português":"English";$("lang").lang=l=="en"?"pt-BR":"en";fill();all()}
+$("lang").onclick=()=>{const l=lang=="en"?"pt-BR":"en";try{localStorage.setItem("barfight.lang",l)}catch{}setLang(l)};
+let l0=new URLSearchParams(location.search).get("lang");try{l0??=localStorage.getItem("barfight.lang")}catch{}l0??=navigator.language;
+setLang(/^pt/i.test(l0)?"pt-BR":"en");
+// a closed card stays closed on later visits
+const K="barfight.polymorfa-card.dismissed";function card(o,focus){$("card").hidden=!o;$("promo").classList.toggle("open",o);if(!o){try{localStorage.setItem(K,"1")}catch{}if(focus)$("pm").focus({preventScroll:true})}}
+let shown=true;try{shown=!localStorage.getItem(K)}catch{}if(shown)card(true);
+$("cx").onclick=()=>card(false,true);$("pm").onclick=()=>card(false);
+document.addEventListener("pointerdown",e=>{if(!$("card").hidden&&!$("promo").contains(e.target))card(false)});
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&!$("card").hidden)card(false,$("promo").contains(document.activeElement))});
+</script></body></html>

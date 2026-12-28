@@ -1,6 +1,6 @@
 name: Benchmark
 
-# Only people who may start workflows, and one weekly run. Never on pushes, pull requests or comments.
+# Only people who may start workflows. Never on pushes, pull requests or comments.
 on:
   workflow_dispatch:
     inputs:
@@ -10,20 +10,21 @@ on:
         options: [ubuntu-24.04-arm, ubuntu-24.04]
         default: ubuntu-24.04-arm
       cell:
-        description: What to compare
+        description: Connections. Only "all" updates the results page
         type: choice
-        options: [main, conns-500]
-        default: main
+        options: [all, conns-50, conns-250, conns-500]
+        default: all
       rounds:
-        description: Complete rounds, one job each (1 to 16)
+        description: Complete rounds of each size, one job each (1 to 16)
         type: number
         default: 8
       new-page:
         description: Start a new results page (only for the first one, or after the published results were lost)
         type: boolean
         default: false
-  schedule:
-    - cron: '23 3 * * 0'
+  # The weekly run is off until the first complete results page is online. Then remove the two #.
+  # schedule:
+  #   - cron: '23 3 * * 0'
 
 permissions:
   contents: read
@@ -43,9 +44,8 @@ jobs:
     outputs:
       runner: ${{ steps.plan.outputs.runner }}
       cell: ${{ steps.plan.outputs.cell }}
-      rounds: ${{ steps.plan.outputs.rounds }}
+      jobs: ${{ steps.plan.outputs.jobs }}
       parallel: ${{ steps.plan.outputs.parallel }}
-      minutes: ${{ steps.plan.outputs.minutes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +54,7 @@ jobs:
       - id: plan
         env:
           RUNNER_LABEL: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
-          CELL: ${{ inputs.cell || 'main' }}
+          CELL: ${{ inputs.cell || 'all' }}
           ROUNDS: ${{ inputs.rounds || 8 }}
         run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
 
@@ -82,13 +82,13 @@ jobs:
     needs: [plan, clients]
     if: contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
     runs-on: ${{ needs.plan.outputs.runner }}
-    timeout-minutes: ${{ fromJSON(needs.plan.outputs.minutes) }}
+    timeout-minutes: ${{ matrix.minutes }}
     environment: benchmark
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
       matrix:
-        round: ${{ fromJSON(needs.plan.outputs.rounds) }}
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
       # First of all, before any other code is on the machine: fetch the private test server and forget the login.
       - name: Fetch the test server
@@ -117,7 +117,7 @@ jobs:
       - run: zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst
       - name: One complete round
         env:
-          CELL: ${{ needs.plan.outputs.cell }}
+          CELL: ${{ matrix.cell }}
           ROUND: ${{ matrix.round }}
         run: python3 bench.py round --cell "$CELL" --round "$ROUND" --out out
       - name: Remove the test server
@@ -126,10 +126,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: round-${{ matrix.round }}
+          name: round-${{ matrix.cell }}-${{ matrix.round }}
           path: out/*.json
           retention-days: 5
           if-no-files-found: ignore
+          overwrite: true # for a job that is run again
 
   report:
     needs: [plan, round]
@@ -149,12 +150,13 @@ jobs:
         with:
           name: report
           path: report.md
+          overwrite: true
           retention-days: 5
 
-  # Turns a complete comparison into the results page. Reads only; anything missing or unknown stops it, and the page stays as it is.
+  # Turns a complete comparison of all sizes into the results page, once. Reads only; anything missing or unknown stops it, and the page stays as it is.
   page:
     needs: [plan, round]
-    if: github.ref == 'refs/heads/main' && needs.round.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.cell == 'all' && needs.round.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -166,7 +168,7 @@ jobs:
           pattern: round-*
           path: rounds
       - env:
-          EXPECTED: ${{ needs.plan.outputs.rounds }}
+          EXPECTED: ${{ needs.plan.outputs.jobs }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
           NEW_PAGE: ${{ inputs.new-page && '--new-page' || '' }}
         run: python3 publish.py --rounds rounds --expected "$EXPECTED" --runner "$RUNNER_LABEL" --run-id "$GITHUB_RUN_ID" --out _site $NEW_PAGE

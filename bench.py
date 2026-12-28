@@ -2,9 +2,9 @@
 """Plans, runs and reports the benchmark. Needs Python 3.10+ and Docker, nothing else.
 
   bench.py check                                   pins, settings and workflow agree with each other
-  bench.py plan --runner L --cell C --rounds N     prints the job matrix (GitHub outputs)
+  bench.py plan --runner L --cell C --rounds N     prints the job matrix (GitHub outputs); the cell "all" means every size
   bench.py build                                   builds the image with all clients
-  bench.py round --cell main --round 0 --out DIR   one complete round: every library once, the reference twice
+  bench.py round --cell conns-250 --round 0 --out DIR   one complete round: every library once, the reference twice
   bench.py report DIR                              ratios inside each round, then median and spread over the rounds
 
 `round` needs the local image `test-server`. Clients share its network, which has no interface but loopback.
@@ -24,11 +24,11 @@ PHASES = ("prime", "mixed", "dm", "group-32", "first-256")
 COUNTS, REASONS = tuple(analyze.COUNTS), tuple(analyze.REASON_NAMES)
 STAGES = ("send", "way to the server", "server", "receiver")
 METRICS = {  # key: (title, unit, digits)
-    "dmP50": ("Direct p50", "ms", 2), "dmP99": ("Direct p99", "ms", 1), "groupP50": ("Group of 32 p50", "ms", 2), "groupP99": ("Group of 32 p99", "ms", 1),
+    "dmP50": ("Direct p50", "ms", 2), "dmP99": ("Direct p99", "ms", 1), "groupP50": ("Group of 32 p50", "ms", 2),
     "firstP50": ("First to new group of 256, p50", "ms", 0), "cpuMixed": ("CPU per message, mixed", "ms", 2), "cpuDm": ("CPU per message, direct", "ms", 2),
-    "cpuGroup": ("CPU per message, group", "ms", 3), "peakMB": ("Peak memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
+    "cpuGroup": ("CPU per message, group", "ms", 3), "cpuFirst": ("CPU per message, first to new groups", "ms", 2), "peakMB": ("Peak memory", "MB", 0), "idleMB": ("Idle memory", "MB", 0), "connectS": ("Connect all", "s", 1)}
 FAULTS = ("lost", "failed", "notFinished", "duplicated", "undecryptable", "outOfOrder", "wrongPayload", "wrongHash", "mediaMissing", "mediaUnfinished", "unexpectedReceiver")
-PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "groupP99": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32"}
+PHASE_OF = {"dmP50": "dm", "dmP99": "dm", "groupP50": "group-32", "firstP50": "first-256", "cpuMixed": "mixed", "cpuDm": "dm", "cpuGroup": "group-32", "cpuFirst": "first-256"}
 
 
 def docker(*a, **k): return subprocess.run(["docker", *a], text=True, **k)
@@ -49,20 +49,24 @@ def order(names, r):
     return names
 
 
+def ready(): return [c for c, x in CFG["cells"].items() if "notReady" not in x]
+
+
 def plan(a):
     if a.runner not in CFG["runners"]["allowed"]: sys.exit("refused: not a standard runner label")
-    if a.cell not in CFG["cells"]: sys.exit("refused: unknown cell")
-    if "notReady" in CFG["cells"][a.cell]: sys.exit(f"cell {a.cell} is not ready: {CFG['cells'][a.cell]['notReady']}")
+    if a.cell != "all" and a.cell not in CFG["cells"]: sys.exit("refused: unknown cell")
+    if a.cell != "all" and "notReady" in CFG["cells"][a.cell]: sys.exit(f"cell {a.cell} is not ready: {CFG['cells'][a.cell]['notReady']}")
     if not 1 <= a.rounds <= CFG["rounds"]["max"]: sys.exit(f"refused: 1 to {CFG['rounds']['max']} rounds")
-    out = {"runner": a.runner, "cell": a.cell, "parallel": CFG["rounds"]["maxParallel"], "rounds": json.dumps([a.first * a.rounds + k for k in range(a.rounds)]),
-           "minutes": min(350, math.ceil((len(configs(a.cell)) + 1) * CFG["cells"][a.cell]["runTimeoutMinutes"] + 20))}
+    cells = sorted(ready(), key=lambda c: -CFG["cells"][c]["n"]) if a.cell == "all" else [a.cell]  # the longest jobs first, so that none of them is left over at the end
+    minutes = lambda c: min(350, math.ceil((len(configs(c)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
+    out = {"runner": a.runner, "cell": a.cell, "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * a.rounds + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
     text = "".join(f"{k}={v}\n" for k, v in out.items()); print(text, end="")
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text)
 
 
 # ---- run --------------------------------------------------------------------
 def build(a):
-    args = [x for k, v in PINS["images"].items() for x in ("--build-arg", f"{k}={v}")]
+    args = [x for k, v in {**PINS["images"], "SOURCE_BUILDS": " ".join(f"{k}={x['commit']}" for k, x in PINS["libraries"].items() if x.get("commit"))}.items() for x in ("--build-arg", f"{k}={v}")]
     sys.exit(docker("build", *args, "-t", IMAGE, HERE).returncode)
 
 
@@ -78,9 +82,9 @@ def clean(r):
     p = lambda phase, *k: number(get("phases", phase, *k))
     ms = get("connect", "wallMs")
     out = {"status": r.get("status") if r.get("status") in STATUS else "client-died", "correct": r.get("correct") is True,
-           "metrics": {"dmP50": p("dm", "latency", "p50"), "dmP99": p("dm", "latency", "p99"), "groupP50": p("group-32", "latency", "p50"), "groupP99": p("group-32", "latency", "p99"), "firstP50": p("first-256", "latency", "p50"),
-                       "cpuMixed": p("mixed", "cpuMsPerMessage"), "cpuDm": p("dm", "cpuMsPerMessage"), "cpuGroup": p("group-32", "cpuMsPerMessage"), "peakMB": number(r.get("peakMB")), "connectS": number(ms / 1000) if number(ms) else None},
-           "retries": number(r.get("retries")), "leaveAttempts": number(r.get("leaveAttempts")), "idleMB": number(r.get("idleMB")), "peakRssMB": number(r.get("peakRssMB")), "swapMB": number(r.get("swapMB")), "tmpPeakMB": number(r.get("tmpPeakMB")),
+           "metrics": {"dmP50": p("dm", "latency", "p50"), "dmP99": p("dm", "latency", "p99"), "groupP50": p("group-32", "latency", "p50"), "firstP50": p("first-256", "latency", "p50"),
+                       "cpuMixed": p("mixed", "cpuMsPerMessage"), "cpuDm": p("dm", "cpuMsPerMessage"), "cpuGroup": p("group-32", "cpuMsPerMessage"), "cpuFirst": p("first-256", "cpuMsPerMessage"), "peakMB": number(r.get("peakMB")), "idleMB": number(r.get("idleMB")), "connectS": number(ms / 1000) if number(ms) else None},
+           "retries": number(r.get("retries")), "leaveAttempts": number(r.get("leaveAttempts")), "peakRssMB": number(r.get("peakRssMB")), "swapMB": number(r.get("swapMB")), "tmpPeakMB": number(r.get("tmpPeakMB")),
            "calibrationMs": number(r.get("calibrationMs")), "wallS": number(r.get("wallS")), "probeMaxMs": number(get("watchdog", "maxMs")), "serverLimited": [x for x in r.get("serverLimited") or [] if x in ("probe", "mixed", "dm", "group-32", "first-256")]}
     count = lambda *path: max(0, int(number(get(*path)) or 0))
     out["phases"] = {}
@@ -93,6 +97,7 @@ def clean(r):
                        for name in PHASES for x in (get("correctness", name, "disorder") or [])[:20] if isinstance(x, dict)][:50]
     for k, name in PHASE_OF.items():
         if out["phases"].get(name, {}).get("overloaded") and not k.startswith("cpu"): out["metrics"][k] = None  # the latency of a queue says nothing about a library
+    if out["phases"].get("dm", {}).get("counts", {}).get("planned", 0) < CFG["p99MinSends"]: out["metrics"]["dmP99"] = None  # the slowest 1 % of so few messages is chance
     keep = ("clientCores", "serverCores", "harnessCores", "irqCores", "stealCores", "otherCores", "longestBlockMs", "peakMB", "deliveries")
     out["load"] = {name: {k: p(name, k) for k in keep} for name in ("mixed", "dm", "group-32", "first-256")}
     return out
@@ -199,7 +204,7 @@ def table(rounds, names):
     rs = [ratios(r) for r in rounds]
     def cell(c, k):
         over = sum(any(overloaded(x, k) for x in r["runs"] if x["config"] == c) for r in rounds); v = [r[c][k] for r in rs if k in r.get(c, {})]
-        text = "1" if c == CFG["reference"] else spread(v)
+        text = ("1" if any(x["metrics"][k] is not None for r in rounds for x in ref_runs(r)) else "–") if c == CFG["reference"] else spread(v)
         return text if not over else "overloaded" if over == len(rounds) or not v and c != CFG["reference"] else f"{text}, overloaded in {over} of {len(rounds)}"
     out = ["| | " + " | ".join(t for t, _, _ in METRICS.values()) + " |", "|---|" + "---|" * len(METRICS)]
     return out + [f"| {c} | " + " | ".join(cell(c, k) for k in METRICS) + " |" for c in names]
@@ -224,6 +229,7 @@ def report(a):
         rs = sorted((r for r in rounds if r["cell"] == cell), key=lambda r: r["round"]); names = configs(cell); quiet = [r for r in rs if not r["noise"]]
         text += [f"## {CFG['cells'][cell]['n']} connections", "", f"{len(rs)} complete rounds, {len(rs) - len(quiet)} of them marked noisy. Machines: " + ", ".join(sorted({r['machine']['cpu'] + ' x' + str(r['machine']['cores']) for r in rs})) + ".", "",
                  f"**Compared with {ref} in the same round.** Below 1 is less time, CPU or memory. Median over all rounds, lowest and highest in brackets.", "", *table(rs, names), ""]
+        if all(x["metrics"]["dmP99"] is None for r in rs for x in ref_runs(r)): text += [f"No p99 at this size: the direct phase has fewer than {CFG['p99MinSends']:,} messages, so the slowest 1 % would be chance.", ""]
         if quiet and len(quiet) < len(rs): text += ["The same, from the quiet rounds only:", "", *table(quiet, names), ""]
         text += ["**Messages**, all rounds together. A message counts once per receiver. These counts are complete, also for overloaded phases.", "",
                  "| | Runs | Runs that broke off | Expected | Received | after a retry | Lost | Not sent: the library gave an error | Not finished | Doubled | Unreadable at first | Out of order | Wrong content |", "|---|" + "---|" * 12]
@@ -255,6 +261,10 @@ def check(a):
             d = f"clients/node/libs/{name}"; lock = json.loads(read(f"{d}/package-lock.json"))["packages"]
             if json.loads(read(f"{d}/package.json"))["dependencies"] != {x["package"]: x["version"]} or lock[f"node_modules/{x['package']}"]["version"] != x["version"]: bad.append(f"{name}: package files")
             if any(k and "integrity" not in v for k, v in lock.items()): bad.append(f"{name}: a package without checksum")
+        elif x["source"] == "git":  # only a full commit of one public repository, and nothing is measured without it
+            if x["url"] != "https://github.com/WhiskeySockets/Baileys" or not re.fullmatch(r"[a-z0-9.-]+", name) or not (x["commit"] is None or re.fullmatch(r"[0-9a-f]{40}", x["commit"])): bad.append(f"{name}: source")
+            bad += [f"{k}: switched on without a commit" for k, c in CFG["configs"].items() if c["lib"] == name and "notReady" not in c and not x["commit"]]
+            bad += [f"{k}: not marked as unreleased" for k, c in CFG["configs"].items() if c["lib"] == name and not c.get("upcoming")]
         elif x["source"] == "go" and f"\t{x['package']} {x['version']}\n" not in read(f"clients/go/{name}.mod"): bad.append(f"{name}: go.mod")
         elif x["source"] == "crates.io" and (f'{x["package"]} = "={x["version"]}"' not in read("clients/rust/Cargo.toml") or f'name = "{x["package"]}"\nversion = "{x["version"]}"' not in read("clients/rust/Cargo.lock")): bad.append(f"{name}: cargo files")
     bad += [f"{k}: image without digest" for k, v in PINS["images"].items() if "@sha256:" not in v]
@@ -279,8 +289,8 @@ def check(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = p.add_subparsers(required=True)
     q = s.add_parser("check"); q.set_defaults(f=check)
-    q = s.add_parser("plan"); q.set_defaults(f=plan); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default="main"); q.add_argument("--rounds", type=int, default=CFG["rounds"]["default"]); q.add_argument("--first", type=int, default=0, help="number of this run, so that later runs go on with the rotation")
+    q = s.add_parser("plan"); q.set_defaults(f=plan); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default="all"); q.add_argument("--rounds", type=int, default=CFG["rounds"]["default"]); q.add_argument("--first", type=int, default=0, help="number of this run, so that later runs go on with the rotation")
     q = s.add_parser("build"); q.set_defaults(f=build)
-    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--cell", default="main"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
+    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
     q = s.add_parser("report"); q.set_defaults(f=report); q.add_argument("dir"); q.add_argument("--out")
     a = p.parse_args(); a.f(a)

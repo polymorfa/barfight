@@ -21,7 +21,7 @@ The workflow runs only on standard runners, which are free for public repositori
    - `TEST_SERVER_IMAGE`: the full image name with its digest, `registry/owner/name@sha256:…`
    - `TEST_SERVER_USER`: the name of the machine account
    - `TEST_SERVER_TOKEN`: its token
-3. Optional: required reviewers for the environment. Someone then has to approve every run, the weekly one too.
+3. Optional: required reviewers for the environment. Someone then has to approve every round, those of the weekly run too.
 
 The image must be private, and must not be linked to this repository, because a linked package can inherit the repository's access.
 
@@ -35,9 +35,13 @@ A complete comparison on `main` updates https://barfight.polymorfa.com. Set it u
 4. Cloudflare: `CNAME`, name `barfight`, target `polymorfa.github.io`, **DNS only** (grey cloud). No wildcard record.
 5. When the DNS check is green and the certificate is there (up to 24 hours): turn on Enforce HTTPS.
 6. Settings → Environments → `github-pages`: limit it to the branch `main`.
-7. Start the workflow once with "new page" ticked. Never tick it again unless the published results are lost.
+7. Start the workflow once with "all" and "new page" ticked. Never tick it again unless the published results are lost.
 
 Before you ever turn Pages off, remove the custom domain or delete the repository, delete the DNS record first.
+
+A run of all three sizes with 8 rounds has 24 jobs, at most 8 at the same time. If a few jobs fail, use "Re-run failed jobs" within 5 days: the finished rounds are kept, and the page follows when all are there. The time limits in `bench.json` are estimates from another machine. Check them against the first real run.
+
+The weekly run is switched off in `benchmark.yml` until the first complete page is online. Remove the two `#` there to switch it on.
 
 The history lives in `data/results.json` on the page itself, so no job needs write access to the repository. The job `page` reads that file, checks it, adds the new comparison and builds the site. The job `deploy` publishes it; it is the only one with `pages: write` and `id-token: write`, and it runs only GitHub's action. An incomplete comparison, a value that [`publish.py`](../publish.py) doesn't know, or a published file that is missing or broken stops the job, and the page stays as it was. To recover the history after a loss, commit a saved copy as `site/saved-results.json` and start with "new page". Download a copy now and then.
 
