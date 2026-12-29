@@ -168,7 +168,7 @@ def report(a):
                     v, b = ([x["metrics"][name] for x in r["runs"] if x["config"] == n and x["status"] == "ok" and x["metrics"][name] is not None] for n in (k, base))
                     if v and b: q.append(statistics.mean(v) / statistics.mean(b))
                 cols.append(show(q, 2) and show(q, 2) + "×")
-            text.append(f"| {k} | " + " | ".join(cols) + " |")
+            if any(cols): text.append(f"| {k} | " + " | ".join(cols) + " |")
         if s["name"] == "stores":
             text += ["", "| | Setup | Durability | Changes saved per message, mixed / direct | SQL statements per message, mixed / direct | Messages to Postgres and back per message, mixed | Postgres CPU per message, mixed, ms | Postgres idle / peak memory, MB | Written to disk per message, mixed, kB | One question to Postgres, ms | A safe write of 4 kB on this disk, ms | Connections to Postgres | Size of the database, MB | Changes saved per message, group of 32 | SQL statements per message, group of 32 | New connections to Postgres per message, direct / group of 32 |", "|---|---|---|" + "---:|" * 13]
             for k, c in s["configs"].items():

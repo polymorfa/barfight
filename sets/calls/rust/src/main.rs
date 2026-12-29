@@ -79,7 +79,7 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
         .with_http_client(http_client(cfg)).with_runtime(TokioRuntime)
         .with_version((2, 3000, 1027934701)) // the default asks web.whatsapp.com for the current version
         .with_push_name("bench")
-        .on_event_for(&[EventKind::Messages, EventKind::PairingQrCode, EventKind::Connected, EventKind::IncomingCall], move |event, client| {
+        .on_event_for(&[EventKind::Messages, EventKind::PairingQrCode, EventKind::Connected, EventKind::IncomingCall, EventKind::UndecryptableMessage], move |event, client| {
             let (up, offer, msg, control) = (up.clone(), offer.clone(), msg.clone(), control.clone());
             async move {
                 match &*event {
@@ -89,6 +89,7 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
                         let _ = up.try_send(());
                     }); }
                     Event::Messages(batch) => for x in batch.iter() { if x.message.conversation.as_deref() == Some("hello") { let _ = msg.try_send(()); } },
+                    Event::UndecryptableMessage(_) => note("error undecryptable".into()),
                     Event::IncomingCall(x) if matches!(&x.action, CallAction::Offer { .. }) => { let _ = offer.try_send((**x).clone()); }
                     _ => {}
                 }
@@ -97,14 +98,16 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
     within(60, "login", ready.recv()).await?;
     Ok(Peer { bot, calls, msgs, mic, source, speaker, sink })
 }
+/// The account, not its device: what lid() returns names the device too.
+fn address(p: &Peer) -> Result<whatsapp_rust::Jid, AnyError> { Ok(p.bot.client().lid().ok_or("no address")?.to_non_ad()) }
 async fn prime(a: &Peer, b: &Peer) -> Result<(), AnyError> {
     let mut m = waproto::whatsapp::Message::default(); m.conversation = Some("hello".into());
-    a.bot.client().send_message(b.bot.client().lid().ok_or("no address")?, m).await?;
+    a.bot.client().send_message(address(b)?, m).await?;
     within(10, "first message", b.msgs.recv()).await
 }
 async fn dial(a: Arc<Peer>, b: Arc<Peer>, t: Instant) -> Result<(f64, CallHandle, CallHandle), AnyError> {
     let at = ms(t);
-    let ca = a.bot.client().voip().call(&b.bot.client().lid().ok_or("no address")?).audio(a.source.clone(), a.speaker.clone()).start().await?;
+    let ca = a.bot.client().voip().call(&address(&b)?).audio(a.source.clone(), a.speaker.clone()).start().await?;
     let offer = within(30, "answer", b.calls.recv()).await?;
     let cb = b.bot.client().voip().accept(&offer).audio(b.source.clone(), b.speaker.clone()).start().await?;
     Ok((at, ca, cb))
@@ -112,7 +115,7 @@ async fn dial(a: Arc<Peer>, b: Arc<Peer>, t: Instant) -> Result<(f64, CallHandle
 
 fn main() {
     tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap().block_on(async {
-        if let Err(e) = run().await { say("error", json!({ "message": e.to_string() })); std::process::exit(2) }
+        if let Err(e) = run().await { for (k, n) in LOGS.lock().unwrap().take().unwrap_or_default() { eprintln!("{n} {k}") } say("error", json!({ "message": e.to_string() })); std::process::exit(2) }
     });
 }
 async fn run() -> Result<(), AnyError> {
