@@ -11,6 +11,7 @@ RUN set -e; grep -q 'container := newMemContainer(logger{})' main.go; sed -i 's/
     for lib in whatsmeow:go.mau.fi/whatsmeow hypermeow:github.com/polymorfa/hypermeow; do \
       name=${lib%%:*}; path=${lib#*:}; mkdir -p "/build/$name" /out; \
       for f in main.go memstore.go store.go; do sed "s#LIBRARY#$path#" $f > "/build/$name/$f"; done; \
+      if [ -f $name.store.go ]; then cp $name.store.go "/build/$name/extra.go"; fi; \
       cp $name.mod "/build/$name/go.mod"; cp $name.sum "/build/$name/go.sum"; \
       (cd "/build/$name" && CGO_ENABLED=1 GOFLAGS=-mod=readonly go build -trimpath -o "/out/$name" .); \
     done

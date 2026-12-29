@@ -82,8 +82,8 @@ class Store:
         if self.kind == "sqlite": o["writes"] = sqlite_writes()
         if self.pg:
             x, y = self.pg.ask("SELECT pg_snapshot_xmax(pg_current_snapshot()), pg_current_wal_insert_lsn() - '0/0', pg_database_size('postgres')")[0], self.pg.ask("SELECT coalesce(sum(calls) FILTER (WHERE query !~* '^(begin|commit|rollback)'), 0), coalesce(sum(calls), 0), count(*) FILTER (WHERE query ~* 'synchronous_commit') FROM pg_stat_statements WHERE query !~ 'pg_stat|pg_current|^SELECT \\$1$'")[0]
-            c, connections = lines(f"{GROUP}/cpu.stat"), self.pg.ask("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND application_name <> 'harness'")[0][0]
-            o |= {"writes": int(x[0]), "logBytes": int(float(x[1])), "sizeMB": int(x[2]) / 1048576, "statements": int(float(y[0])), "roundTrips": int(float(y[1])), "commitSettings": int(y[2]), "cpuMs": c.get("usage_usec", 0) / 1000 if c else None, "connections": int(connections), "written": written(f"{GROUP}/io.stat"), "MB": self.memory()}
+            c, connections = lines(f"{GROUP}/cpu.stat"), self.pg.ask("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND application_name <> 'harness'")[0][0]; opened = self.pg.ask("SELECT sessions FROM pg_stat_database WHERE datname = 'postgres'")[0][0]
+            o |= {"writes": int(x[0]), "logBytes": int(float(x[1])), "sizeMB": int(x[2]) / 1048576, "statements": int(float(y[0])), "roundTrips": int(float(y[1])), "commitSettings": int(y[2]), "cpuMs": c.get("usage_usec", 0) / 1000 if c else None, "connections": int(connections), "opened": int(opened), "written": written(f"{GROUP}/io.stat"), "MB": self.memory()}
         elif self.kind: o["sizeMB"] = sum(os.path.getsize(f) for f in glob.glob(f"{DIR}/*") if os.path.exists(f)) / 1048576
         return o
 
@@ -123,7 +123,7 @@ class Run(run.Run):
 def store(r, res):
     """What the database did: until all were connected, and in each phase."""
     kind = r.store and r.store.kind; m = r.marks
-    def between(a, b): return {k: b[k] - a[k] for k in ("writes", "statements", "roundTrips", "logBytes", "cpuMs", "written", "clientWritten") if a.get(k) is not None and b.get(k) is not None}
+    def between(a, b): return {k: b[k] - a[k] for k in ("writes", "statements", "roundTrips", "opened", "logBytes", "cpuMs", "written", "clientWritten") if a.get(k) is not None and b.get(k) is not None}
     out = {"kind": kind, "fsyncMs": res.get("fsyncMs"), "roundTripMs": r.store and r.store.trip}
     if len(m) > 1: out["connect"] = between(m[0], m[1])
     if len(m) > 2: out |= {"idleMB": m[2].get("MB"), "phases": {p["name"]: between(m[3 + 2 * k], m[4 + 2 * k]) for k, p in enumerate(run.W["phases"]) if len(m) > 4 + 2 * k}}

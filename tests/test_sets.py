@@ -29,7 +29,8 @@ class Sets(unittest.TestCase):
         for name in sets.SETS:
             s = sets.load(name); self.assertIn(s["reference"], s["configs"])
             for k, c in s["configs"].items():
-                self.assertIn(f"{k.split('/')[0]}/{s['pairs']}", s["configs"]); self.assertIn(c["lib"].split("+")[0], bench.PINS["libraries"]); self.assertEqual("store" in c, "durability" in c)
+                self.assertIn(f"{k.split('/')[0]}/{s['pairs']}", s["configs"]); self.assertIn(c["lib"].split("+")[0], bench.PINS["libraries"]); self.assertEqual("store" in c, "durability" in c); self.assertEqual("store" in c, "setup" in c)
+                if c["runtime"] == "go" and "store" in c: self.assertIn(f'"{c["opts"][0].split(":")[1]}"', open(f"{ROOT}/sets/stores/go/store.go").read() + open(f"{ROOT}/sets/stores/go/hypermeow.store.go").read())
             if "postgres" in s: self.assertIn("@sha256:", s["postgres"]["image"])
             self.assertFalse(set(s["configs"]) & set(s["empty"]))
 

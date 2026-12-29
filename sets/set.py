@@ -12,7 +12,7 @@ from bench import docker, number, sha
 
 SETS = sorted(os.path.basename(os.path.dirname(f)) for f in glob.glob(f"{HERE}/*/set.json"))
 NAMES = ("bench-server", "bench-client", "bench-postgres"); VOLUMES = ("bench-store", "bench-postgres")
-KEYS = ("writes", "statements", "roundTrips", "logBytes", "cpuMs", "written", "clientWritten")
+KEYS = ("writes", "statements", "roundTrips", "opened", "logBytes", "cpuMs", "written", "clientWritten")
 
 
 def load(name):
@@ -72,7 +72,7 @@ def one(s, key, cell):
     """As bench.one(), with a folder on the disk for the store and, if the configuration needs it, Postgres beside the client."""
     c = s["configs"][key]; clear = lambda: (docker("rm", "-f", *NAMES, capture_output=True), docker("volume", "rm", "-f", *VOLUMES, capture_output=True)); clear()
     hard = ["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--ulimit", "nofile=65536:65536", "--pids-limit", "4096"]
-    spec = {**{k: v for k, v in c.items() if k != "durability"}, "n": s["cells"][cell]["n"], "records": False}
+    spec = {**{k: v for k, v in c.items() if k not in ("durability", "setup")}, "n": s["cells"][cell]["n"], "records": False}
     try:
         r = docker("run", "-d", "--name", NAMES[0], "--network", "none", "--dns", "192.0.2.1", "--log-driver", "none", *hard, "--cpuset-cpus", s["cpus"]["harness"], bench.server_id() or bench.SERVER, capture_output=True)
         if r.returncode: return {"status": "server-error", "why": "no container"}  # its message could name the image, so it is not printed
@@ -170,13 +170,13 @@ def report(a):
                 cols.append(show(q, 2) and show(q, 2) + "×")
             text.append(f"| {k} | " + " | ".join(cols) + " |")
         if s["name"] == "stores":
-            text += ["", "| | Durability | Changes saved per message, mixed / direct | SQL statements per message, mixed / direct | Messages to Postgres and back per message, mixed | Postgres CPU per message, mixed, ms | Postgres idle / peak memory, MB | Written to disk per message, mixed, kB | One question to Postgres, ms | A safe write of 4 kB on this disk, ms | Connections to Postgres | Size of the database, MB |", "|---|---|" + "---:|" * 10]
+            text += ["", "| | Setup | Durability | Changes saved per message, mixed / direct | SQL statements per message, mixed / direct | Messages to Postgres and back per message, mixed | Postgres CPU per message, mixed, ms | Postgres idle / peak memory, MB | Written to disk per message, mixed, kB | One question to Postgres, ms | A safe write of 4 kB on this disk, ms | Connections to Postgres | Size of the database, MB | Changes saved per message, group of 32 | SQL statements per message, group of 32 | New connections to Postgres per message, direct / group of 32 |", "|---|---|---|" + "---:|" * 13]
             for k, c in s["configs"].items():
                 if not c.get("store") or not good(k): continue
-                g = good(k); two = lambda key, d: " / ".join(show([per(x, p, key) for x in g], d) for p in ("mixed", "dm")); f = lambda key, d: show([x["store"][key] for x in g], d)
+                g = good(k); of = lambda g, key, d, p='group-32': show([per(x, p, key) for x in g], d); two = lambda key, d: " / ".join(show([per(x, p, key) for x in g], d) for p in ("mixed", "dm")); f = lambda key, d: show([x["store"][key] for x in g], d)
                 disk = show([v / 1000 for x in g if (v := (per(x, "mixed", "written") or 0) + (per(x, "mixed", "clientWritten") or 0))], 1)
                 pg = c["store"] == "postgres"
-                text.append(f"| {k} | {c['durability']} | {two('writes', 2)} | {two('statements', 1) if pg else 'not counted'} | {show([per(x, 'mixed', 'roundTrips') for x in g], 1) if pg else ''} | {show([per(x, 'mixed', 'cpuMs') for x in g], 2) if pg else ''} | {f('idleMB', 0) + ' / ' + f('peakMB', 0) if pg else ''} | {disk} | {f('roundTripMs', 2)} | {f('fsyncMs', 2)} | {f('connections', 0) if pg else ''} | {f('sizeMB', 1)} |")
+                text.append(f"| {k} | {c['setup']} | {c['durability']} | {two('writes', 2)} | {two('statements', 1) if pg else 'not counted'} | {show([per(x, 'mixed', 'roundTrips') for x in g], 1) if pg else ''} | {show([per(x, 'mixed', 'cpuMs') for x in g], 2) if pg else ''} | {f('idleMB', 0) + ' / ' + f('peakMB', 0) if pg else ''} | {disk} | {f('roundTripMs', 2)} | {f('fsyncMs', 2)} | {f('connections', 0) if pg else ''} | {f('sizeMB', 1)} | {of(g, 'writes', 2)} | {of(g, 'statements', 1) if pg else 'not counted'} | {of(g, 'opened', 2, 'dm') + ' / ' + of(g, 'opened', 2) if pg else ''} |")
         text += ["", "Faults, runs that ended early and known lines of the logs:", ""]
         for r in rs:
             for x in r["runs"]:
