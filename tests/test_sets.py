@@ -53,6 +53,10 @@ class Sets(unittest.TestCase):
         s = sets.load("stores"); self.assertEqual(sets.choice(s, "zapo/sqlite"), [s["reference"], "zapo/sqlite"]); self.assertEqual(len(sets.choice(s, "all")), len(s["configs"]))
         with self.assertRaises(SystemExit): sets.choice(s, "nothing")
 
+    def test_a_missing_copy_is_not_put_down_to_the_test_server(self):
+        self.assertIn("its receiver got no copy", sets.words({"code": "lostInServer", "config": "a/b", "value": 3}))
+        x = {"code": "serverBusy", "config": "a/b", "value": None}; self.assertEqual(sets.words(x), bench.words(x))
+
     def test_the_report_shows_a_run_that_failed_and_the_empty_cells(self):
         s = sets.load("stores"); ok = sets.clean(s, result()); dead = sets.clean(s, {"status": "client-died", "why": "exit 1"})
         with tempfile.TemporaryDirectory() as d:

@@ -15,6 +15,12 @@ NAMES = ("bench-server", "bench-client", "bench-postgres"); VOLUMES = ("bench-st
 KEYS = ("writes", "statements", "roundTrips", "opened", "logBytes", "cpuMs", "written", "clientWritten")
 
 
+def words(x):
+    """bench.words, but a message without a copy for its receiver is not put down to the test server: a sender without keys for a device leaves it out."""
+    if x["code"] == "lostInServer": return f"{x['config']}: {x['value']} times a message was accepted and its receiver got no copy, also counted when the sender had no keys for that device and left it out"
+    return bench.words(x)
+
+
 def load(name):
     if name not in SETS: sys.exit("refused: unknown set")
     s = json.load(open(f"{HERE}/{name}/set.json")); s["name"] = name; bench.CFG["reference"] = s["reference"]; return s
@@ -131,7 +137,7 @@ def round_(a):
         c = clean(s, r); c |= {"repeated": bench.REPEAT} if r.get("again") else {}; res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
         m, d = c["metrics"], c["store"]; bad = {k: v for k in bench.FAULTS if (v := bench.total(c, k))}; over = bench.overloaded(c)
         print(f"{at + 1:>2}/{len(order)} {key:<28} {c['status'] if c['status'] != 'ok' else 'ok' if c['correct'] else 'WRONG'} {c.get('why', '')} {bad or ''} {'OVERLOADED ' + ','.join(over) if over else ''} dm {m['dmP50']} ms, group {m['groupP50']} ms, cpu {m['cpuMixed']} ms, peak {m['peakMB']} MB, connect {m['connectS']} s, {c['wallS']} s {c['storeLines'] or ''}", flush=True)
-    if len(names) == len(s["configs"]): res["noise"] = bench.noise(res); print("noise:", "; ".join(map(bench.words, res["noise"])) or "none")
+    if len(names) == len(s["configs"]): res["noise"] = bench.noise(res); print("noise:", "; ".join(map(words, res["noise"])) or "none")
     json.dump(res, open(path, "w"), indent=1)
 
 
@@ -182,7 +188,7 @@ def report(a):
             for x in r["runs"]:
                 bad = {k: v for k in bench.FAULTS if (v := bench.total(x, k))}; bits = [x["status"] + ": " + x["why"] if x["status"] != "ok" else "", ", ".join(f"{k} {v}" for k, v in bad.items()), "overloaded: " + ", ".join(bench.overloaded(x)) if bench.overloaded(x) else "", "log: " + ", ".join(f"{k} {v}" for k, v in (x["storeLines"] | x["logLines"]).items()) if x["storeLines"] or x["logLines"] else "", "server busy: " + ", ".join(x["serverLimited"]) if x["serverLimited"] else ""]
                 if any(bits): text.append(f"- round {r['round']}, {x['config']}: " + "; ".join(filter(None, bits)))
-            text.append(f"- round {r['round']}: {r['machine']['cpu']}, {sum(x['wallS'] or 0 for x in r['runs']) / 60:.0f} minutes of runs; noise: {'; '.join(map(bench.words, r.get('noise') or [])) or 'none'}")
+            text.append(f"- round {r['round']}: {r['machine']['cpu']}, {sum(x['wallS'] or 0 for x in r['runs']) / 60:.0f} minutes of runs; noise: {'; '.join(map(words, r.get('noise') or [])) or 'none'}")
         text.append("")
     text = "\n".join(text); print(text)
     if a.out: open(a.out, "w").write(text)
