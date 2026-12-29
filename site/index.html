@@ -91,6 +91,7 @@ a.by:hover .go{background:var(--track)}.by:focus-visible{border-radius:16px}
 .pick input{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid var(--rest);border-radius:5px;cursor:pointer;flex:none;display:grid;place-items:center}
 .pick input:checked{background:var(--c,var(--ink));border-color:var(--c,var(--ink))}.pick input:checked:after{content:"";width:8px;height:4px;border:solid var(--bg);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .pick input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.cutnote{font-size:14px;margin-top:10px}.cutnote:empty{display:none}.pick label:has(:disabled),.pick :disabled{cursor:not-allowed}.pick label:has(:disabled){opacity:.5}
 .rts{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:10px}
 .soon{border-top:1px solid var(--line);margin-top:10px;padding-top:12px;color:var(--soft);font-size:13px;line-height:1.5}.soon b{display:block;color:var(--ink);font-weight:500;font-size:14px}
 th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}th button:hover{color:var(--ink)}th[aria-sort=ascending] button{color:var(--ink);font-weight:500}
@@ -141,9 +142,9 @@ table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-s
 <section class="part" id="results"><h2>Speed</h2>
 <div class="ex"><div class="tabs" role="tablist" aria-label="Charts" id="tabs"></div>
 <div class="cols"><div class="view" id="view" role="tabpanel"><div class="vh"><div><h3 id="vt"></h3><p class="soft" id="vd"></p></div><div class="ctl" id="ctl"></div></div>
-<div class="plotbox" id="plot"></div><p class="soft vf" id="vf"></p></div>
+<div class="plotbox" id="plot"></div><p class="cutnote" id="cut" role="status"></p><p class="soft vf" id="vf"></p></div>
 <div class="pick"><div class="ph"><b>Libraries</b><button type="button" id="reset">Reset</button></div>
-<div class="rts" id="rts"></div><div class="libs" id="libs"></div>
+<div class="rts" id="rts"></div><div class="rts" id="ends"></div><div class="libs" id="libs"></div>
 <div class="soon"><b>Baileys 7.4.0 is not released yet</b><span>One build has the speed work and the reliability fixes.</span> <span id="up" hidden>We built it from its source code and measured it here.</span></div></div></div></div>
 <div class="by">{{SYMBOL}}<p><b>The test server behind barfight also powers Polymorfa Sandbox</b><br><span class="soft">Connect your own client through Bridge and test it on a simulated WhatsApp network, without a phone.</span></p><span class="gos"><a class="go" href="https://www.polymorfa.com/sandbox" target="_blank" rel="noopener noreferrer">Sandbox&nbsp;↗</a><a class="go" href="https://docs.polymorfa.com/api/bridge/get-bridge-route" target="_blank" rel="noopener noreferrer">Bridge&nbsp;↗</a></span></div>
 </section>
@@ -218,39 +219,47 @@ const Q={group:["Group message",M[0][2],"ms"],direct:["Direct message",M[1][2],"
 cpu:["CPU, mixed traffic","Processor time per message","ms"],cpuD:["CPU, direct messages","Processor time per message","ms"],cpuG:["CPU, group messages","Processor time per message","ms"],cpuF:["CPU, first messages","Processor time per message","ms"],
 mem:["Peak memory",M[4][2],"MB"],idle:["Idle memory","Memory of all {n} accounts together while nothing is sent","MB"],conn:["Connecting {n} accounts",M[5][2],"s"]};
 const TABS=[["Messages",[["group","Group"],["direct","Direct"],["p99","Slowest 1%"],["first","Big group"]]],["CPU",[["cpu","Mixed traffic"],["cpuD","Direct"],["cpuG","Group"],["cpuF","First message"]]],["Memory",[["mem","Peak"],["idle","Idle"]]],["Connecting",[["conn"]]],["Table",null]];
-const START=()=>({libs:new Set(LIBS.filter(x=>!x.includes("rc14"))),rts:new Set(["Node","Bun"])});
+const ENDS=["Best","Worst"];const START=()=>({libs:new Set(LIBS.filter(x=>!x.includes("rc14"))),rts:new Set(["Node","Bun"]),ends:new Set(ENDS)});
 let tab=0,sub={},sort="group",on=START(),lastW=0;
 const vis=()=>L.filter(l=>on.libs.has(l.lib)&&(!["Node","Bun"].includes(l.rt)||on.rts.has(l.rt)));
+// the best and the worst library in the open chart can be hidden, but one with a value always stays. A library without a value is neither
+let cut={};function ends(k){const R=vis().filter(l=>has(l,k)).sort(low(k)),off=ENDS.filter(e=>!on.ends.has(e)).slice(0,Math.max(0,R.length-1));cut={};for(const e of off)cut[e]=e=="Best"?R[0]:R.at(-1);
+for(const i of $("ends").querySelectorAll("input")){i.checked=!cut[i.value];i.disabled=i.checked&&off.length>=R.length-1}
+$("cut").textContent=off.length?T("Hidden: {x}",{x:off.map(e=>label(cut[e])+" ("+T(e).toLowerCase()+")").join(", ")}):""}
+const seen=()=>vis().filter(l=>!Object.values(cut).includes(l));
 const u=(v,k)=>f(v,k)+"\u00a0"+Q[k][2],esc=s=>s.replace(/"/g,"&quot;");
 function ticks(hi,n){const raw=hi/n,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(m=>m*p>=raw)*p,o=[];for(let v=0;v<=hi*1.0001;v+=s)o.push(+v.toFixed(6));return o}
 const tk=v=>v.toLocaleString(lang,{maximumFractionDigits:2});
 const tipFor=(l,ks)=>`<b>${label(l)}</b>`+ks.map(k=>!has(l,k)?`${T(Q[k][0])}: ${none(l,k)}`:`${T(Q[k][0],{n:N})}: ${u(l[k],k)}<br><span style="opacity:.7">${T("{a} to {b} in {r} rounds",{r:l.ran?l.runs:D.rounds,a:u(l.r[k][1],k),b:u(l.r[k][2],k)})}</span>`).join("<br>");
 function hover(rows,ks){const box=$("plot"),tip=box.querySelector(".tip");box.querySelectorAll(".g").forEach((g,i)=>{const move=e=>{tip.innerHTML=tipFor(rows[i],ks);tip.hidden=false;const b=box.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(0,Math.min(x+14,b.width-w))+"px";tip.style.top=(y-h-12<0?y+18:y-h-12)+"px"};g.onpointermove=move;g.onpointerdown=move;g.onpointerleave=()=>tip.hidden=true})}
 const low=k=>(a,b)=>(a[k]??1/0)-(b[k]??1/0)||0;
-function bars(k){const R=vis().sort(low(k)),W=lastW,small=W<560,left=small?0:196,right=14+8.4*Math.max(0,...R.filter(l=>has(l,k)).map(l=>u(l[k],k).length)),rh=small?52:42,bh=small?16:20,H=R.length*rh+30,max=Math.max(0,...R.filter(l=>has(l,k)).map(l=>l.r[k][2]))||1,X=v=>left+v/max*(W-left-right);
+function bars(k){const R=seen().sort(low(k)),W=lastW,small=W<560,left=small?0:196,right=14+8.4*Math.max(0,...R.filter(l=>has(l,k)).map(l=>u(l[k],k).length)),rh=small?52:42,bh=small?16:20,H=R.length*rh+30,max=Math.max(0,...R.filter(l=>has(l,k)).map(l=>l.r[k][2]))||1,X=v=>left+v/max*(W-left-right);
 const t=ticks(max,small?3:5);let s=t.map(v=>`<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="0" y2="${H-26}"/><text x="${X(v)}" y="${H-8}" text-anchor="${v||!small?"middle":"start"}">${tk(v)}&nbsp;${Q[k][2]}</text>`).join("");
 const nm=(l,y)=>`<text class="nm" x="0" y="${small?y-6:y+bh/2+(l.up?-2:5)}">${l.lib} <tspan>${l.rt}</tspan>${l.up?small?`<tspan> · ${T(NEW)}</tspan>`:`<tspan class="up" x="0" dy="15">${T(NEW)}</tspan>`:""}</text>`;
 R.forEach((l,i)=>{const y=i*rh+(small?22:(rh-bh)/2);if(!has(l,k)){s+=`<g class="g"><rect fill="var(--panel)" x="${left}" y="${y-2}" width="${W-left}" height="${bh+4}"/>${nm(l,y)}<text x="${left+4}" y="${y+bh/2+5}">${none(l,k)}</text><rect class="hit" x="0" y="${i*rh}" width="${W}" height="${rh}"/></g>`;return}const[m,lo,hi]=l.r[k],w=Math.max(3,X(m)-left),q=Math.min(4,w);s+=`<g class="g">${nm(l,y)}<path class="bar1" fill="${col(l)}" d="M${left} ${y}h${w-q}q${q} 0 ${q} ${q}v${bh-2*q}q0 ${q} ${-q} ${q}h${q-w}z"/><path class="wh" fill="none" d="M${X(lo)} ${y+bh/2}H${X(hi)}M${X(lo)} ${y+bh/2-4}v8M${X(hi)} ${y+bh/2-4}v8"/><text class="num" x="${X(Math.max(m,hi))+8}" y="${y+bh/2+5}">${u(m,k)}</text><rect class="hit" x="0" y="${i*rh}" width="${W}" height="${rh}"/></g>`});
 $("plot").innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(T(Q[k][0],{n:N})+": "+R.map(l=>label(l)+" "+(has(l,k)?u(l[k],k):none(l,k))).join(", "))}">${s}</svg><div class="tip" hidden></div>`;hover(R,[k])}
 const COLS=()=>["group","direct","p99","first","cpu","idle","mem","conn"].filter(shownKey);
-function table(){if(!shownKey(sort))sort="group";const R=vis().sort(low(sort));$("plot").innerHTML=`<div class="scroll" tabindex="0" role="region" aria-label="${T("Table")}" style="margin:0"><table><thead><tr><th scope="col">${T("Library")}</th>${COLS().map(k=>`<th scope="col" ${k==sort?'aria-sort="ascending"':""}><button type="button" data-k="${k}">${T(Q[k][0],{n:N})}${k==sort?"&nbsp;↑":""}</button></th>`).join("")}</tr></thead><tbody>${R.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small>${mark(l)}</th>${COLS().map(k=>`<td class="${has(l,k)&&l[k]==Math.min(...R.map(x=>x[k]??1/0))?"best":""}"><span>${has(l,k)?u(l[k],k):none(l,k)}</span></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-$("plot").querySelectorAll("th button").forEach(b=>b.onclick=()=>{sort=b.dataset.k;table();$("plot").querySelector(`[data-k=${sort}]`).focus()})}
+function table(){const R=seen().sort(low(sort));$("plot").innerHTML=`<div class="scroll" tabindex="0" role="region" aria-label="${T("Table")}" style="margin:0"><table><thead><tr><th scope="col">${T("Library")}</th>${COLS().map(k=>`<th scope="col" ${k==sort?'aria-sort="ascending"':""}><button type="button" data-k="${k}">${T(Q[k][0],{n:N})}${k==sort?"&nbsp;↑":""}</button></th>`).join("")}</tr></thead><tbody>${R.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small>${mark(l)}</th>${COLS().map(k=>`<td class="${has(l,k)&&l[k]==Math.min(...vis().map(x=>x[k]??1/0))?"best":""}"><span>${has(l,k)?u(l[k],k):none(l,k)}</span></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+$("plot").querySelectorAll("th button").forEach(b=>b.onclick=()=>{sort=b.dataset.k;show();$("plot").querySelector(`[data-k=${sort}]`).focus()})}
 const seg=(name,o,v)=>`<div class="seg">${o.map(([k,n])=>`<label><input type="radio" name="${name}" value="${k}" ${k==v?"checked":""}><span>${T(n)}</span></label>`).join("")}</div>`;
 // a measurement that no library has at this size, such as the slowest 1% with too few messages, is left out
 const shownKey=k=>L.some(l=>has(l,k)||l.over[k]),subs=i=>TABS[i][1]?.filter(([k])=>shownKey(k)),at=i=>{const c=subs(i);return c?.some(([k])=>k==sub[i])?sub[i]:c?.[0]?.[0]};
 function controls(){const c=subs(tab);$("ctl").innerHTML=c?.length>1?seg("sub",c,at(tab)):""}
 $("ctl").onchange=e=>{sub[tab]=e.target.value;show()};
-function show(){lastW=$("plot").clientWidth;const[name,c]=TABS[tab],k=c?at(tab):null;
+function show(){lastW=$("plot").clientWidth;const[name,c]=TABS[tab],k=c?at(tab):null;if(!shownKey(sort))sort="group";ends(k??sort);
 $("vt").textContent=k?T(Q[k][0],{n:N}):T(name);$("vd").textContent=k?T(Q[k][1],{n:N}):"";
 $("vf").textContent=T("Measured with {n} accounts at once.",{n:N})+" "+T(k?"Shorter bars are better. The thin line runs from the lowest to the highest of {r} rounds.":"Median of {r} rounds. Choose a column to sort by it. The lowest value is marked.");
 const gone=k?[]:COLS().filter(refOver);if(k&&refOver(k))$("vf").textContent=T("Measured with {n} accounts at once.",{n:N})+" "+why();else if(gone.length)$("vf").textContent+=" "+T("No values for {t}: {w}, the reference for all comparisons, was overloaded in that part.",{t:gone.map(x=>T(Q[x][0],{n:N}).toLowerCase()).join("; "),w:D.ref});
-for(const l of vis())if(l.ran)$("vf").textContent+=" "+T(USED,{l:label(l),k:l.runs,m:l.ran});if(!vis().length)$("plot").textContent=T("Choose at least one library.");else k?bars(k):table()}
+for(const l of seen())if(l.ran)$("vf").textContent+=" "+T(USED,{l:label(l),k:l.runs,m:l.ran});if(!vis().length)$("plot").textContent=T("Choose at least one library.");else k?bars(k):table()}
 function fillEx(){$("tabs").innerHTML=TABS.map(([n],i)=>`<button type="button" role="tab" aria-controls="view" aria-selected="${i==tab}" tabindex="${i==tab?0:-1}">${T(n)}</button>`).join("");
 const go=(i,fo)=>{tab=i;[...$("tabs").children].forEach((b,j)=>{b.setAttribute("aria-selected",j==i);b.tabIndex=j==i?0:-1});if(fo)$("tabs").children[i].focus();const b=$("tabs").children[i];$("tabs").scrollTo({left:b.offsetLeft-$("tabs").offsetLeft-40,behavior:"smooth"});controls();show()};
 [...$("tabs").children].forEach((b,i)=>{b.onclick=()=>go(i);b.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();go((i+d+TABS.length)%TABS.length,1)}}});
 $("rts").innerHTML=["Node","Bun"].map(r=>`<label><input type="checkbox" value="${r}" ${on.rts.has(r)?"checked":""}>${r}</label>`).join("");
+$("ends").innerHTML=ENDS.map(e=>`<label><input type="checkbox" value="${e}">${T(e)}</label>`).join("");
 $("libs").innerHTML=LIBS.map(n=>`<label style="--c:${col(n)}"><input type="checkbox" value="${n}" ${on.libs.has(n)?"checked":""}>${n}</label>`).join("");controls()}
 for(const[i,s]of[["rts","rts"],["libs","libs"]])$(i).onchange=e=>{on[s][e.target.checked?"add":"delete"](e.target.value);show()};
+// a box that had no effect stays as it looks, so one click never changes the other end
+$("ends").onchange=()=>{on.ends=new Set([...$("ends").querySelectorAll(":checked")].map(i=>i.value));show()};
 $("reset").onclick=()=>{on=START();fillEx();show()};
 function fill(){for(const s of["a","b"])$(s).innerHTML=L.map((l,i)=>`<option value="${i}">${label(l)}${l.up?` (${T(NEW)})`:""}</option>`).join("");
 fillEx()}
@@ -266,7 +275,7 @@ const all=()=>{vers();rel();updated();tape();show()};
 $("a").onchange=e=>{const v=+e.target.value;if(v==B)B=A;A=v;all()};$("b").onchange=e=>{const v=+e.target.value;if(v==A)A=B;B=v;all()};
 new ResizeObserver(()=>{if($("plot").clientWidth!=lastW)show()}).observe($("plot"));
 // page texts: the English page is the source, pt-BR.json has the translation of each one
-const page=[],own="#vers,#reln,#cpus,#n,#rel,#upd,#sc,#sd,#rounds,#as,#bs,#tabs,#view,#rts,#libs,select,script,#lang";
+const page=[],own="#vers,#reln,#cpus,#n,#rel,#upd,#sc,#sd,#rounds,#as,#bs,#tabs,#view,#rts,#ends,#libs,select,script,#lang";
 for(const e of document.querySelectorAll(".site *")){if(e.closest(own))continue;
 if(PT[e.innerHTML.trim()]!=null){const s=e.innerHTML.trim();page.push(()=>e.innerHTML=T(s))}
 else for(const n of e.childNodes)if(n.nodeType==3&&PT[n.data.trim()]!=null){const s=n.data;page.push(()=>n.data=s.replace(s.trim(),T(s.trim())))}
