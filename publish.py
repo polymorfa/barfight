@@ -5,18 +5,21 @@
   publish.py --results DIR --expected JOBS --libraries L --runner R --run-id N --out _site
   JOBS is the list of jobs that `bench.py plan` printed. Every size and every round of it must be there.
   publish.py --rebuild --runner R --out _site                builds the page again from the published results, after a change of its texts
+  publish.py --gather DIR --libraries L --run-id N           fetches the rounds of earlier runs of the same commit, for a run of some libraries
   --previous URL_OR_FILE   the published results; by default the ones of the site
   --new-page               starts from site/saved-results.json, or from nothing when that file does not exist
 
 Results are kept for each configuration (a library on a runtime). A **set** is everything measured with the same workload, measuring code,
 test server, base images and kind of runner (`basis` in bench.py). Only results of one set stand together on the page.
 A run of some libraries replaces only their rows, and only when the reference it measured agrees with the one of the set.
+It needs as many rounds on each processor as the set has. Missing ones can be measured later: all rounds of the same commit are put
+together, and the first ones on each processor count, whatever their result.
 When the basis changes, a new set begins. The page keeps the old one until every library has a result in the new one.
 
 It copies only known fields, checks every value of the result against a strict description, and stops with an error
 when anything is missing, unknown or too large. Then nothing is published and the page stays as it is.
 """
-import argparse, datetime, json, math, os, re, shutil, statistics, sys, urllib.error, urllib.request
+import argparse, datetime, json, math, os, re, shutil, statistics, subprocess, sys, urllib.error, urllib.request
 from fractions import Fraction
 
 import bench
@@ -57,10 +60,10 @@ def many(rule, lo=0, hi=1000):
         if not isinstance(v, list) or not lo <= len(v) <= hi: fail(at, "not a list of allowed length")
         for i, x in enumerate(v): rule(x, f"{at}[{i}]")
     return f
-def fields(**rules):
+def fields(may=(), **rules):
     def f(v, at):
-        if not isinstance(v, dict) or set(v) != set(rules): fail(at, "missing or unknown field")
-        for k, r in rules.items(): r(v[k], f"{at}.{k}")
+        if not isinstance(v, dict) or not set(rules) - set(may) <= set(v) <= set(rules): fail(at, "missing or unknown field")
+        for k in v: rules[k](v[k], f"{at}.{k}")
     return f
 def table(keys, rule):
     def f(v, at):
@@ -76,7 +79,7 @@ DATE, CPUS = text(r"20\d\d-[01]\d-[0-3]\dT[0-2]\d:[0-5]\dZ"), many(text(r"[A-Za-
 CELLS = [c for c, x in CFG["cells"].items() if not x.get("onlyCheck")]
 GAP = maybe(many(number(1, 10000), 2, 2))
 PHASE = fields(overloaded=COUNT, counts=table(bench.COUNTS, COUNT), failedWhy=table(bench.REASONS, COUNT))
-SIZE = fields(connections=whole(1, 10000), noisyRounds=whole(0, 64), referenceGap=GAP, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
+SIZE = fields(may=("ran",), ran=whole(1, 1000), connections=whole(1, 10000), noisyRounds=whole(0, 64), referenceGap=GAP, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
               messages=fields(runs=COUNT, brokeOff=COUNT, overloaded=table(bench.PHASES, COUNT), counts=table(bench.COUNTS, COUNT)), phases=table(bench.PHASES, PHASE))
 ENTRY = fields(set=WORD12, config=one_of(*CONFIGS), library=one_of(*LIBRARIES), version=text(r"[0-9A-Za-z.+-]{1,64}"), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, adapter=WORD12, commit=text(r"[0-9a-f]{40}"),
                date=DATE, runId=whole(), runnerImages=many(text(r"[A-Za-z0-9 ._-]{0,64}"), 1, 64), cpus=CPUS, rounds=whole(1, 64), sizes=table(CELLS, SIZE))
@@ -137,17 +140,53 @@ def comparison(rounds, expected, names):
 def cpu(r): return f"{r['machine']['cpu']}, {r['machine']['cores']} cores"
 
 
-def run_of(rounds, jobs, libs, runner, run_id, date):
-    """A whole run: all sizes, the same number of rounds of each, everything measured with the pinned basis. Something missing or one too many stops it."""
+def valid(r, names):
+    """Whether a round can count: nothing outside the libraries stopped it, and the reference finished twice. What the libraries themselves did plays no part."""
+    return sorted(x["config"] for x in r["runs"]) == sorted(names + [CFG["reference"]]) and len(bench.ref_runs(r)) == 2 and not any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in r["runs"])
+
+
+def choose(table, rounds, libs):
+    """The rounds that count for some libraries: on each processor the first ones that ran, as many as the published run has there and at least two.
+    Only the processor and the order decide, never a result. Returns them and {size: how many ran}."""
+    out, ran, short, least = [], {}, [], CFG["single"]["minRoundsPerProcessor"]; names = bench.configs(bench.ready()[0], libs)
+    for cell in bench.ready():
+        mine = sorted((r for r in rounds if r["cell"] == cell), key=lambda r: r["round"]); ran[cell] = len(mine)
+        if len({r["round"] for r in mine}) != len(mine): raise Refused("a round is there twice")
+        for t, was in types(table[cell]).items():
+            k = max(least, len(was)); x = [r for r in mine if cpu(r) == t and valid(r, names)][:k]; out += x
+            if len(x) < k: short.append(f"{CFG['cells'][cell]['n']} connections: {len(x)} of {k} on {t}")
+    if short: raise Refused("more rounds are needed. " + "; ".join(short) + ". Start more rounds of these sizes from the same commit, then \"add\"")
+    return sorted(out, key=lambda r: r["round"]), ran
+
+
+def gather(out, run_id, libs, old):
+    """Fetches the rounds of all earlier runs of this commit since these libraries were last published. None is left out, so nobody can choose between them."""
+    last = max((e["runId"] for e in old["history"] if e["library"] in libs), default=0)
+    gh = lambda *c: subprocess.run(["gh", *c], check=True, capture_output=True, text=True).stdout; repo = CFG["repository"]
+    runs = json.loads(gh("api", f"repos/{repo}/actions/workflows/benchmark.yml/runs?head_sha={os.environ['GITHUB_SHA']}&per_page=100"))
+    if runs["total_count"] > 100: raise Refused("too many runs of this commit")
+    for r in runs["workflow_runs"]:
+        if not last < r["id"] < run_id: continue
+        if r["status"] != "completed": raise Refused(f"run {r['id']} has not ended")
+        files = json.loads(gh("api", f"repos/{repo}/actions/runs/{r['id']}/artifacts?per_page=100")); names = [x for x in files["artifacts"] if x["name"].startswith("round-")]
+        if files["total_count"] > 100 or any(x["expired"] for x in names): raise Refused(f"rounds of run {r['id']} are not there any more. Start again with a new commit")
+        if names: gh("run", "download", str(r["id"]), "-R", repo, "-p", "round-*", "-D", f"{out}/{r['id']}")
+        print(f"run {r['id']}: {len(names)} rounds")
+
+
+def run_of(rounds, jobs, libs, runner, run_id, date, count=None, ran=None):
+    """A whole run: all sizes, the same number of rounds of each, everything measured with the pinned basis. Something missing or one too many stops it.
+    `count` and `ran` come with rounds that were chosen for a published set: its number of rounds, and how many ran at each size."""
     cells = bench.ready(); plan = {c: [j["round"] for j in jobs if j["cell"] == c] for c in {j["cell"] for j in jobs}}
     if set(plan) != set(cells) or {r["cell"] for r in rounds} != set(cells): raise Refused("not every size is there")
-    n = len(plan[cells[0]])
-    if {len(p) for p in plan.values()} != {n}: raise Refused("the sizes have different numbers of rounds")
+    n = count or len(plan[cells[0]])
+    if not count and {len(p) for p in plan.values()} != {n}: raise Refused("the sizes have different numbers of rounds")
     if n < CFG["rounds"]["publishMin"]: raise Refused(f"the page needs at least {CFG['rounds']['publishMin']} rounds")
     want = bench.basis(runner)
     if any(r["basis"] != want for r in rounds): raise Refused("a round was measured with another workload, measuring code, test server or runner")
     if len({r["commit"] for r in rounds}) != 1: raise Refused("the rounds come from different commits")
     names = bench.configs(cells[0], libs); parts = {c: comparison([r for r in rounds if r["cell"] == c], plan[c], names) for c in cells}; key = set_id(want)
+    for c in ran or (): parts[c] = ({k: {**x, "ran": ran[c]} for k, x in parts[c][0].items()}, *parts[c][1:])
     same = {"set": key, "commit": rounds[0]["commit"], "date": date, "runId": run_id, "runnerImages": sorted({r["runnerImage"] for r in rounds}), "cpus": sorted({cpu(r) for r in rounds}), "rounds": n}
     entries = [{**same, "config": c, "library": (x := CFG["configs"][c])["lib"], "version": version(x["lib"]), "runtime": x["runtime"], "upcoming": x.get("upcoming", False), "adapter": adapter(x["runtime"]), "sizes": {s: parts[s][0][c] for s in cells}} for c in names]
     return {"id": key, "entries": entries, "set": {"basis": want, "runId": run_id, "date": date, "rounds": n, "reference": {s: parts[s][1] for s in cells}}, "detail": {s: parts[s][2] for s in cells}}
@@ -189,14 +228,12 @@ def reference(r, k):
 
 
 def usable(stored, detail):
-    """Why no library can be added to this set, if there is a reason: the set itself has too few rounds on one of its processors."""
-    least = CFG["single"]["minRoundsPerProcessor"]
+    """Why no library can be added to this set, if there is a reason: on one of its processors the reference has no value to compare with. One round on a processor is enough."""
     for cell, metrics in stored.items():
         for t, rounds in types(detail[cell]).items():
             at = f"at {CFG['cells'][cell]['n']} connections the published run has"
-            if len(rounds) < least: raise Refused(f"{at} only {len(rounds)} round on {t}, and {least} are needed to compare with. All libraries have to run again")
             for k in metrics:
-                if sum(reference(r, k) is not None for r in rounds) < least: raise Refused(f"{at} fewer than {least} rounds on {t} with a value of the reference for {bench.METRICS[k][0]}. All libraries have to run again")
+                if all(reference(r, k) is None for r in rounds): raise Refused(f"{at} no round on {t} with a value of the reference for {bench.METRICS[k][0]}. All libraries have to run again")
 
 
 def agrees(stored, old, new):
@@ -241,8 +278,9 @@ def weigh(entry, old, new):
     return out
 
 
-def unreleased(entries):
-    """A build that is not released yet gets a row only if all its messages were sent and arrived. Otherwise the cause has to be found first."""
+def unreleased(page, entries):
+    """Before a build that is not released gets its first row, the cause of lost or unsent messages has to be found. From then on it is treated like every other library."""
+    entries = [e for e in entries if e["library"] not in {x["library"] for x in page["history"]}]
     bad = [f"{e['config']} at {x['connections']} connections: {n['lost']} lost, {n['notSent']} not sent, {x['messages']['brokeOff']} runs stopped early" for e in entries if e["upcoming"] for x in e["sizes"].values()
            if any((n := {k: x["messages"]["counts"].get(k, 0) for k in ("lost", "notSent")}).values()) or x["messages"]["brokeOff"]]
     if bad: raise Flagged("an unreleased build lost messages or could not send them. " + "; ".join(bad))
@@ -253,7 +291,7 @@ def merge(old, run):
     page = json.loads(json.dumps(old)) if old else {"schema": 2, "name": CFG["name"], "repository": CFG["repository"], "current": None, "sets": {}, "history": [], "runs": {}}
     page["metrics"] = {k: {"title": t, "unit": u, "digits": d} for k, (t, u, d) in bench.METRICS.items()}
     key, run_id = run["id"], run["set"]["runId"]; page["history"] = [e for e in page["history"] if e["runId"] != run_id]  # a repeated job replaces its own results
-    known = page["sets"].get(key); entries = run["entries"]; unreleased(entries)
+    known = page["sets"].get(key); entries = run["entries"]; unreleased(page, entries)
     if {e["config"] for e in entries} >= need() or not known or known["runId"] == run_id: page["sets"][key] = run["set"]
     else:
         if known["rounds"] != run["set"]["rounds"]: raise Refused(f"this set has {known['rounds']} rounds of each size, the run has {run['set']['rounds']}")
@@ -275,18 +313,17 @@ def size(page): return len(json.dumps(page, separators=(",", ":")))
 
 def look(old, libs, runner, rounds):
     """What a run will do to the page, said before it starts."""
-    if rounds < CFG["rounds"]["publishMin"]: raise Refused(f"the page needs at least {CFG['rounds']['publishMin']} rounds")
+    if rounds < CFG["rounds"]["publishMin"] and not (libs and old and set_id(bench.basis(runner)) in old["sets"]): raise Refused(f"the page needs at least {CFG['rounds']['publishMin']} rounds")
     names, want = set(bench.configs(bench.ready()[0], libs)), bench.basis(runner); key = set_id(want)
     if not old:
         if names < need(): raise Refused("the first results must be a run of all libraries")
         return "This run makes the first results page."
     if names >= need(): return "This run measures all libraries. It replaces all rows of the page and the stored reference."
     known = old["sets"].get(key)
-    if known and known["rounds"] != rounds: raise Refused(f"this set has {known['rounds']} rounds of each size. Start with the same number")
     if known:
         detail = old["runs"][str(known["runId"])]; usable(known["reference"], detail); least = CFG["single"]["minRoundsPerProcessor"]
         mix = "; ".join(f"{CFG['cells'][c]['n']} connections: " + ", ".join(f"{len(r)} rounds on {t}" for t, r in sorted(types(detail[c]).items())) for c in sorted(detail, key=lambda c: CFG["cells"][c]["n"]))
-    if key == old["current"]: return f"This run replaces only the rows of: {', '.join(libs)}. It is published only if it gets the same processors as the published run, at least {least} rounds on each at every size, and if the reference agrees on each. Published: {mix}."
+    if key == old["current"]: return f"This run replaces only the rows of: {', '.join(libs)}. It is published only with as many rounds on each processor as the published run has, at least {least}, and if the reference agrees on each. All rounds of this commit count together, in the order they ran. Published: {mix}."
     now = old["sets"][old["current"]]; words = {"workload": "the workload", "harness": "the measuring code", "server": "the test server", "images": "the base images", "runner": "the kind of runner"}
     left = sorted(need() - set(rows(old, key)) - names)
     return (f"**Changed since the results on the page: {', '.join(words[k] for k in want if want[k] != now['basis'][k])}. All libraries have to run again.** Old and new results never stand in one table. "
@@ -327,7 +364,7 @@ def shown(page):
                 if busy: over[key] = busy
                 if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]])]
             n = m["counts"]
-            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0,
+            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0),
                         "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), None if {"runId": e["runId"], "library": e["library"]} in CFG["unreadableNotMeasured"] else sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
         gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": base["rounds"], "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
@@ -354,7 +391,7 @@ def build(page, out, example=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--look", action="store_true"); p.add_argument("--rebuild", action="store_true"); p.add_argument("--runner", required=True); p.add_argument("--libraries", type=bench.choice, default="all"); p.add_argument("--rounds", type=int); p.add_argument("--results"); p.add_argument("--out"); p.add_argument("--expected", type=json.loads)
+    p.add_argument("--look", action="store_true"); p.add_argument("--rebuild", action="store_true"); p.add_argument("--gather"); p.add_argument("--runner", default=CFG["runners"]["default"]); p.add_argument("--libraries", type=bench.choice, default="all"); p.add_argument("--rounds", type=int); p.add_argument("--results"); p.add_argument("--out"); p.add_argument("--expected", type=json.loads)
     p.add_argument("--run-id", type=int); p.add_argument("--previous"); p.add_argument("--new-page", action="store_true"); p.add_argument("--date", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"))
     a = p.parse_args(); saved = f"{HERE}/site/saved-results.json"; summary = os.environ.get("GITHUB_STEP_SUMMARY")
     def say(text):
@@ -362,11 +399,20 @@ def main():
         if summary: open(summary, "a").write(text + "\n")
     try:
         source = (saved if os.path.exists(saved) else None) if a.new_page else a.previous or CFG["site"] + "/data/results.json"; old = previous(source) if source else None
+        if a.gather: return gather(a.gather, a.run_id, a.libraries, old) if old else None
         if a.rebuild:
             if not old: raise Refused("there are no published results")
             build(old, a.out); return say("Built the page again from the published results. Nothing was measured and no result changed.")
         if a.look: return say(look(old, a.libraries, a.runner, a.rounds))
-        run = run_of(bench.load(a.results), a.expected, a.libraries, a.runner, a.run_id, a.date); page = merge(old, run); PAGE(page, "page")
+        rounds, jobs, more = bench.load(a.results), a.expected, {}; known = old and old["sets"].get(set_id(bench.basis(a.runner)))
+        if a.libraries and known:
+            rounds = [r for r in rounds if r["libraries"] == a.libraries and r["cell"] in bench.ready() and not any("diagnose" in x for x in r["runs"])]
+            if {(j["cell"], j["round"]) for j in jobs} - {(r["cell"], r["round"]) for r in rounds}: raise Refused("the run is not complete: a round is missing")
+            rounds, ran = choose(old["runs"][str(known["runId"])], rounds, a.libraries); jobs = [{"cell": r["cell"], "round": r["round"]} for r in rounds]; more = {"count": known["rounds"], "ran": ran}
+            say("Rounds that count, of those that ran: " + "; ".join(f"{CFG['cells'][c]['n']} connections: {sum(r['cell'] == c for r in rounds)} of {n}" for c, n in ran.items()) + ".")
+        elif not jobs: raise Refused("\"add\" is only for some libraries beside published results")
+        elif a.libraries: rounds = [r for r in rounds if (r["cell"], r["round"]) in {(j["cell"], j["round"]) for j in jobs}]
+        run = run_of(rounds, jobs, a.libraries, a.runner, a.run_id, a.date, **more); page = merge(old, run); PAGE(page, "page")
         if size(page) > MAX_BYTES: raise Refused("the page data is too large")
         build(page, a.out)
     except Flagged as e: say(f"**FLAGGED, not published:** {e}"); sys.exit(3)

@@ -169,7 +169,7 @@ class OneLibrary(unittest.TestCase):
 
     def test_the_run_says_before_it_starts_what_it_will_do(self):
         old, r = page(everything()), "ubuntu-24.04-arm"
-        self.assertIn("only the rows of: zapo", publish.look(old, ["zapo"], r, 5)); self.refused(publish.look, old, ["zapo"], r, 8, say="Start with the same number"); self.refused(publish.look, None, ["zapo"], r, 8); self.refused(publish.look, old, None, r, 1)
+        self.assertIn("only the rows of: zapo", publish.look(old, ["zapo"], r, 5)); self.assertIn("in the order they ran", publish.look(old, ["zapo"], r, 1)); self.refused(publish.look, None, ["zapo"], r, 8); self.refused(publish.look, old, None, r, 1)
         with self.other(server="a" * 12): text = publish.look(old, ["zapo"], r, 5)
         self.assertIn("the test server. All libraries have to run again", text); self.assertIn("complete results of 2026-12-28 until", text); self.assertIn("whatsmeow", text.split("Still missing")[1]); self.assertNotIn("zapo", text.split("Still missing")[1])
 
@@ -235,10 +235,31 @@ class Processors(unittest.TestCase):
             return [r for x in t.values() for r in x]
         e = self.refused(self.merged, "whatsmeow", slow, say="on Neoverse V3"); self.assertIsInstance(e, publish.Flagged); self.assertNotIn("N2", str(e)); self.assertNotIn("Direct", str(e))
 
-    def test_a_published_run_with_one_round_on_a_processor_takes_no_single_library(self):
-        old = copy.deepcopy(self.old); rounds = old["runs"]["52361285099"]["conns-250"]; next(r for r in rounds if "V3" in r["cpu"][0])["cpu"] = ["Neoverse N2, 4 cores"]
-        with unittest.mock.patch.object(bench, "basis", lambda *a: old["sets"][self.key]["basis"]):
-            self.refused(publish.look, old, ["whatsmeow"], "ubuntu-24.04-arm", 8, say="only 1 round on Neoverse V3"); self.assertIn("2 rounds on Neoverse V3", publish.look(self.old, ["whatsmeow"], "ubuntu-24.04-arm", 8))
+    def pool(self, kinds):
+        """Rounds of whatsmeow in the order they ran, on the given processors (2: N2, 3: V3, 1: an unknown one), at every size."""
+        return [{**round_(k, cell, libs=["whatsmeow"]), "machine": {"cpu": f"Neoverse {({'2': 'N2', '3': 'V3'}).get(x, 'V1')}", "cores": 4}} for cell in bench.ready() for k, x in enumerate(kinds)]
+
+    def test_only_the_processor_and_the_order_choose_the_rounds(self):
+        table = copy.deepcopy(self.detail); need = {t: max(2, len(r)) for t, r in publish.types(table["conns-250"]).items()}; n2, v3 = need["Neoverse N2, 4 cores"], need["Neoverse V3, 4 cores"]
+        for c in table: table[c] = table["conns-250"]
+        kinds = "1" + "2" * (n2 + 3) + "3" * (v3 + 2); rounds = self.pool(kinds); want = [*range(1, n2 + 1), *range(n2 + 4, n2 + 4 + v3)]
+        got, ran = publish.choose(table, rounds[::-1], ["whatsmeow"]); self.assertEqual([r["round"] for r in got if r["cell"] == "conns-50"], want); self.assertEqual(set(ran.values()), {len(kinds)})
+        for r in rounds: lose(r, "whatsmeow"); run(r, "whatsmeow").update(status="timeout")  # nothing the library does changes the choice
+        self.assertEqual([r["round"] for r in publish.choose(table, rounds, ["whatsmeow"])[0] if r["cell"] == "conns-50"], want)
+        bad = next(r for r in rounds if (r["cell"], r["round"]) == ("conns-50", 1)); run(bad, "whatsmeow")["status"] = "server-error"  # the next one takes its place
+        self.assertEqual([r["round"] for r in publish.choose(table, rounds, ["whatsmeow"])[0] if r["cell"] == "conns-50"], [*want[1:n2], n2 + 1, *want[n2:]])
+        self.refused(publish.choose, table, self.pool("2" * 20 + "3" * (v3 - 1)), ["whatsmeow"], say=f"{v3 - 1} of {v3} on Neoverse V3"); self.refused(publish.choose, table, rounds + rounds[:1], ["whatsmeow"], say="twice")
+
+    def test_one_published_round_on_a_processor_is_enough_and_the_new_run_needs_two(self):
+        old = copy.deepcopy(self.old); rounds = old["runs"]["52361285099"]["conns-250"]; v3 = [r for r in rounds if "V3" in r["cpu"][0]]
+        for r in v3[1:]: r["cpu"] = ["Neoverse N2, 4 cores"]
+        with unittest.mock.patch.object(bench, "basis", lambda *a: old["sets"][self.key]["basis"]): self.assertIn("1 rounds on Neoverse V3", publish.look(old, ["whatsmeow"], "ubuntu-24.04-arm", 8))
+        self.refused(publish.choose, old["runs"]["52361285099"], self.pool("2" * 20 + "3"), ["whatsmeow"], say="250 connections: 1 of 2 on Neoverse V3")
+
+    def test_the_page_says_how_many_rounds_count(self):
+        old = page(everything()); rounds = [round_(k, c, libs=["zapo"]) for c in bench.ready() for k in range(9)]; got, ran = publish.choose(old["runs"]["1"], rounds, ["zapo"]); self.assertEqual(len(got), 15)
+        p = publish.merge(old, publish.run_of(got, [{"cell": r["cell"], "round": r["round"]} for r in got], ["zapo"], "ubuntu-24.04-arm", 2, "2026-12-30T10:00Z", count=5, ran=ran)); publish.PAGE(p, "page")
+        self.assertEqual({(r["lib"], r["runs"], r["ran"]) for r in publish.shown(p)[0][1]["rows"] if r["ran"]}, {("Zapo 1.14.0", 5, 9)})
 
     def test_building_the_page_again_changes_no_result(self):
         with tempfile.TemporaryDirectory() as d:
@@ -276,10 +297,11 @@ class Page(unittest.TestCase):
         self.assertEqual([(x["up"], x["url"]) for x in v if x["up"]], [("b60d64c", "https://github.com/WhiskeySockets/Baileys/commit/b60d64ce32d5")])
 
     def test_an_unreleased_build_that_loses_messages_is_not_published(self):
-        old = page(everything())
+        old = page(everything()); old["history"] = [e for e in old["history"] if e["library"] != "baileys-7.4.0"]
         for spoil in (lambda r: lose(r, "baileys-7.4.0-bun"), lambda r: overload(r, "baileys-7.4.0-node")):
             rounds = everything(libs=["baileys-7.4.0"]); spoil(rounds[5])
             with self.assertRaisesRegex(publish.Flagged, "unreleased build lost"): page(rounds, old=old, run_id=2, libs=["baileys-7.4.0"])
+        page(rounds, old=page(everything()), run_id=2, libs=["baileys-7.4.0"])  # later its losses are shown like those of any other library
 
     def test_versions_on_the_page_are_the_measured_ones(self):
         v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), ("Baileys", "7.4.0"), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})

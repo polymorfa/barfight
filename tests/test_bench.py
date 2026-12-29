@@ -34,6 +34,11 @@ class Order(unittest.TestCase):
         for x in bench.PINS["libraries"].values(): self.assertRegex(x["commit"] if x["source"] == "git" else "0" * 40, "^[0-9a-f]{40}$")
 
 
+class Stops(unittest.TestCase):
+    def test_the_reason_is_one_of_a_few_texts(self):
+        self.assertEqual([bench.stopped({"why": w}) for w in ("two groups with one address", "groups: HTTP Error 400: secret", "/a/b: secret", "", None)], ["two groups with one address", "the request 'groups' failed", "not known", "not known", "not known"])
+
+
 class Choice(unittest.TestCase):
     def test_names_and_pinned_versions(self):
         self.assertIsNone(bench.choice("all")); self.assertEqual(bench.choice(" hypermeow, zapo@1.14.0 "), ["zapo", "hypermeow"]); self.assertIsNone(bench.choice(",".join({c["lib"] for c in bench.CFG["configs"].values() if "notReady" not in c})))

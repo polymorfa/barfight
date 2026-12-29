@@ -16,7 +16,7 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
 
-Only published versions are compared. The one exception is builds of an upcoming version of Baileys. They are built from a pinned commit of its public repository and marked as unreleased. Such a build gets a row only if all its messages were sent and arrived. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
+Only published versions are compared. The one exception is builds of an upcoming version of Baileys. They are built from a pinned commit of its public repository and marked as unreleased. If such a build loses messages before it has its first row, we look for the cause first. From then on it is treated like every other library. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
 
 ## What is measured
 
@@ -87,14 +87,14 @@ A run of some libraries replaces only their rows on the results page. These rule
 
 - The reference runs twice in every round of every run.
 - Results stand in one table only if they were measured with the same workload, the same measuring code, the same barback, the same base images and the same kind of runner. If one of them changes, all libraries have to run again. The run says so before it starts, and the page keeps the last complete table until the new one is complete.
-- A run of some libraries needs all three sizes and as many rounds as the table on the page, at least 5.
-- GitHub hands out different processors, and the ratios depend on them. A run of some libraries therefore needs the same processors as the table, with **at least 2 rounds on each at every size**. The table itself needs that too. Otherwise the run is refused.
+- GitHub hands out different processors, and the ratios depend on them. Some libraries therefore need, at every size and on each processor, **as many rounds as the table has there, and at least 2**. One round of the table on a processor is enough to compare with.
+- If the mix does not fit, nothing is published. Start more rounds of the sizes that lack some, from the same commit, then start "add". All rounds of the commit since the last published result of these libraries are put together. On each processor the first ones that ran count. Only the processor and the order decide, never a result. A round is left out only when the test server failed, a run was killed from outside or the reference did not finish twice. The page says how many rounds count and how many ran.
 - On each processor the reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
 - Each round is compared with the reference beside it, on the same machine. Then each processor counts as much as it did in the table (a weighted median).
 
 Older results stay in the history, with version, date and link to the run.
 
-The choice "page" measures nothing. It builds the page again from the published results, after a change of its texts. "diagnose" names the reasons when messages were lost or not sent, and lists the way of each of them in the result file. Such a run never updates the page. Texts are shown only when they are in [log-lines.txt](log-lines.txt), which was collected from the public source of the libraries.
+A run that ended because of the test server is listed in the report, with the reason. The choice "page" measures nothing. It builds the page again from the published results, after a change of its texts. "diagnose" names the reasons when messages were lost or not sent, and lists the way of each of them in the result file. Such a run never updates the page. Texts are shown only when they are in [log-lines.txt](log-lines.txt), which was collected from the public source of the libraries.
 
 On your own Linux machine with Docker, four cores, 16 GB of memory and a local image `test-server`:
 

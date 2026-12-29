@@ -10,9 +10,9 @@ on:
         options: [ubuntu-24.04-arm]
         default: ubuntu-24.04-arm
       cell:
-        description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page. "page" measures nothing and builds the page again
+        description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page. "page" measures nothing and builds the page again. "add" measures nothing and publishes the rounds of earlier runs of some libraries
         type: choice
-        options: [all, small, conns-50, conns-250, conns-500, page]
+        options: [all, small, conns-50, conns-250, conns-500, page, add]
         default: all
       libraries:
         description: all, or names from versions.json with commas, such as "zapo" or "zapo@1.14.0, hypermeow". The reference always runs too
@@ -79,7 +79,7 @@ jobs:
   # Compiles the clients once. This job has no secret.
   clients:
     needs: plan
-    if: needs.plan.outputs.cell != 'page' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
+    if: needs.plan.outputs.cell != 'page' && needs.plan.outputs.cell != 'add' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
     runs-on: ${{ needs.plan.outputs.runner }}
     timeout-minutes: 45
     outputs:
@@ -173,7 +173,10 @@ jobs:
   # Adds a complete run of all sizes to the results page, once. Reads only; anything missing, unknown or out of line stops it, and the page stays as it is.
   page:
     needs: [plan, round]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.round.result == 'success' || needs.plan.outputs.cell == 'page') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.round.result == 'success' || needs.plan.outputs.cell == 'page' || needs.plan.outputs.cell == 'add') }}
+    permissions:
+      contents: read
+      actions: read # the rounds of earlier runs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -189,7 +192,12 @@ jobs:
         with:
           pattern: round-*
           path: rounds
-      - if: needs.plan.outputs.cell == 'all'
+      - if: needs.plan.outputs.cell != 'page' && needs.plan.outputs.libraries != 'all'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIBRARIES: ${{ needs.plan.outputs.libraries }}
+        run: python3 publish.py --gather rounds --libraries "$LIBRARIES" --run-id "$GITHUB_RUN_ID"
+      - if: needs.plan.outputs.cell != 'page'
         env:
           EXPECTED: ${{ needs.plan.outputs.jobs }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}

@@ -74,7 +74,7 @@ def ready():
     return [c for c, x in CFG["cells"].items() if "notReady" not in x and not x.get("onlyCheck")]
 
 
-GROUPS = {"page": lambda: [], "all": ready, "small": lambda: ["conns-20", "conns-50"]}
+GROUPS = {"page": lambda: [], "add": lambda: [], "all": ready, "small": lambda: ["conns-20", "conns-50"]}
 
 
 def plan(a):
@@ -87,7 +87,7 @@ def plan(a):
     if a.cell == "small": a.rounds = 1
     cells = sorted(GROUPS[a.cell](), key=lambda c: -CFG["cells"][c]["n"]) if a.cell in GROUPS else [a.cell]  # the longest jobs first, so that none of them is left over at the end
     minutes = lambda c: min(350, math.ceil((len(configs(c, libs)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
-    out = {"runner": a.runner, "cell": a.cell, "libraries": ",".join(libs) if libs else "all", "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * a.rounds + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
+    out = {"runner": a.runner, "cell": a.cell, "libraries": ",".join(libs) if libs else "all", "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * CFG["rounds"]["max"] + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
     text = "".join(f"{k}={v}\n" for k, v in out.items()); print(text, end="")
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text)
 
@@ -245,12 +245,22 @@ def round_(a):
         if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
         if a.explain: json.dump(r, open(f"{a.out}/raw-{a.cell}-{a.round}-{at}-{key}.json", "w"), indent=1)
         c = clean(r)
+        if c["status"].startswith("server-"): c["stopped"] = stopped(r)
         if a.diagnose: c["diagnose"] = diagnose(r)
         res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
         m = c["metrics"]; bad = {k: v for k in FAULTS if (v := total(c, k))}; over = overloaded(c)
         print(f"{at + 1:>2}/{len(names)} {key:<24} {c['status'] if c['status'] != 'ok' else 'ok' if c['correct'] else 'WRONG'} {bad or ''} {'OVERLOADED ' + ','.join(over) if over else ''} dm {m['dmP50']} group {m['groupP50']} first {m['firstP50']} cpu {m['cpuMixed']} peak {m['peakMB']} {c['wallS']} s", flush=True)
         if a.explain and r.get("why"): print("   ", r["why"][:600], flush=True)
     if len(res["runs"]) == len(names): res["noise"] = noise(res); json.dump(res, open(path, "w"), indent=1); print("noise:", "; ".join(map(words, res["noise"])) or "none")
+
+
+STOPS = ("accounts without an address", "two groups with one address", "no answer", *(f"the request {x!r} failed" for x in ("info", "addresses", "groups", "extra", "usage", "records")))
+
+
+def stopped(r):
+    """Why a run ended because of the test server, as one of a few fixed texts."""
+    why = str(r.get("why") or ""); op, colon, _ = why.partition(": ")
+    return next((x for x in STOPS if x in (why, f"the request {op!r} failed" if colon else None)), "not known")
 
 
 def diagnosed(key, a):
@@ -398,6 +408,8 @@ def report(a):
         gap = reference_gap(rs)
         text += ["", "</details>", "", f"The reference runs twice in each round. Its two runs differ by {100 * gap[0] - 100:.0f} % in the median (highest {100 * gap[1] - 100:.0f} %); smaller differences between libraries mean nothing." if gap else "", ""]
         text += [f"- round {r['round']}: {'; '.join(map(words, r['noise'][:4]))}" + (f" and {len(r['noise']) - 4} more" if len(r["noise"]) > 4 else "") for r in rs if r["noise"]] + [""]
+    halts = [(r, x) for r in rounds for x in r["runs"] if x["status"].startswith("server-")]
+    if halts: text += [f"**Runs that ended because of the test server: {len(halts)} of {sum(len(r['runs']) for r in rounds)}.**", ""] + [f"- {r['cell']}, round {r['round']}, {x['config']}: {x.get('stopped', 'not known')}" for r, x in halts] + [""]
     text = "\n".join(text); print(text)
     if a.out: open(a.out, "w").write(text)
 
@@ -430,7 +442,8 @@ def check(a):
         if re.findall(r"^permissions:.*\n(?:  .*\n)+", y, re.M) != ["permissions:\n  contents: read\n"]: bad.append(f"{f}: permissions")
         for name, job in re.findall(r"^  (\w+):\n((?:    .*\n|\n|  #.*\n)*)", jobs + "\n", re.M):  # only the job that deploys the page may write, and it has no code, no secret and no server
             if name == "deploy" and (re.findall(r"^    permissions:\n((?:      .*\n)+)", job, re.M) != ["      pages: write\n      id-token: write\n"] or "run:" in job or "secrets." in job or job.count("uses:") != 1): bad.append(f"{f}: deploy job")
-            if name != "deploy" and "permissions:" in job: bad.append(f"{f}: {name} has permissions of its own")
+            if name == "page" and re.findall(r"^    permissions:\n((?:      .*\n)+)", job, re.M) != ["      contents: read\n      actions: read # the rounds of earlier runs\n"]: bad.append(f"{f}: page job")
+            if name not in ("deploy", "page") and "permissions:" in job: bad.append(f"{f}: {name} has permissions of its own")
             if name != "round" and "secrets." in job: bad.append(f"{f}: {name} reads a secret")
             if name == "round" and (re.findall(r"secrets\.\w+", job) != ["secrets.TEST_SERVER_KEY"] or "    environment: benchmark\n" not in job or "github.ref == 'refs/heads/main'" not in job or not 0 < job.find("bench.py server") < job.find("clients.tar.zst")): bad.append(f"{f}: the server's key must be used once, on main, before the clients are on the machine")
         for r in re.findall(r"runs-on: (.*)", jobs):
