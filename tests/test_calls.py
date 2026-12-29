@@ -51,6 +51,20 @@ class Calls(unittest.TestCase):
             self.assertEqual(len(json.load(open(f"{d}/calls-1-3-none.json"))["runs"]), 16)
         for seconds in (6, 30): self.assertEqual({a[0] for a in ran if a[2] == seconds}, set(calls.SET["configs"])); self.assertEqual(sum(a[0] == calls.SET["reference"] for a in ran if a[2] == seconds), 2)
 
+    def test_a_full_run_is_1_and_5_calls_with_the_same_rounds(self):
+        with unittest.mock.patch("builtins.print") as p, unittest.mock.patch.dict(os.environ): os.environ.pop("GITHUB_OUTPUT", None); calls.plan(type("A", (), {"calls": "all", "rounds": 8, "first": 0}))
+        jobs = json.loads(p.call_args[0][0].split("=", 1)[1]); self.assertEqual({(j["calls"], j["round"]) for j in jobs}, {(c, r) for c in (1, 5) for r in range(8)}); self.assertEqual(len(jobs), 16)
+        for calls_, rounds in (("7", 1), ("1", 0), ("1", 17)):
+            with self.assertRaises(SystemExit): calls.plan(type("A", (), {"calls": calls_, "rounds": rounds, "first": 0}))
+
+    def test_the_report_compares_inside_a_round_and_names_what_was_late_or_disturbed(self):
+        run = lambda c, cpu, late=300, **k: {"config": c, "seconds": 30, **calls.clean(result(cpuMsPerCallSecond=cpu, **k)) | {"audio": {**calls.clean(result())["audio"], "delayP99Ms": late}}}
+        with tempfile.TemporaryDirectory() as d:
+            for n, f in enumerate((1, 3)): json.dump({"set": "calls", "calls": 5, "round": n, "network": "none", "machine": {"cpu": "N2"}, "runs": [run(calls.SET["reference"], 40 * f), run(calls.SET["reference"], 40 * f), run("whatsmeow", 20 * f, late=401 if n else 400, stealCores=0.5 if n else 0)]}, open(f"{d}/{n}.json", "w"))
+            with unittest.mock.patch("builtins.print"): calls.report(type("A", (), {"dir": d, "out": f"{d}/r.md"}))
+            t = open(f"{d}/r.md").read()
+        self.assertIn("| whatsmeow | 0.50 (0.50 to 0.50)× |", t); self.assertIn("round 0, N2: nothing to report", t); self.assertIn("round 1, N2: whatsmeow: taken by the host 0.50 cores, overloaded", t)
+
     def test_the_report_shows_runs_that_failed(self):
         with tempfile.TemporaryDirectory() as d:
             json.dump({"set": "calls", "calls": 1, "round": 0, "network": "none", "runs": [{"config": "zapo/node", "seconds": 6, **calls.clean(result())}, {"config": "whatsmeow", "seconds": 6, **calls.clean({"status": "client-died", "why": "no answer"})}]}, open(f"{d}/a.json", "w"))

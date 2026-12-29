@@ -10,9 +10,9 @@ on:
         options: [build, calls]
         default: build
       calls:
-        description: Calls at a time
+        description: Calls at a time. "all" is 1 and 5, the sizes of a full run
         type: choice
-        options: ['1', '5', '10']
+        options: ['1', '5', '10', all]
         default: '1'
       seconds:
         description: Length of the measured part, 6 or 30, or both with a comma
@@ -27,8 +27,12 @@ on:
         description: all, or names from calls.json with commas. The reference always runs too
         type: string
         default: all
+      rounds:
+        description: Rounds of each size
+        type: number
+        default: 1
       round:
-        description: Number of the round, for the order of the libraries
+        description: Number of the first round, for the order of the libraries
         type: number
         default: 0
 
@@ -80,8 +84,29 @@ jobs:
           python3 sets/calls.py build
           docker save barfight-calls | zstd -q -T0 -o set-clients.tar.zst
 
+  plan:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          CALLS: ${{ inputs.calls }}
+          ROUNDS: ${{ inputs.rounds }}
+          FIRST: ${{ inputs.round }}
+        run: python3 sets/calls.py plan --calls "$CALLS" --rounds "$ROUNDS" --first "$FIRST"
+
   round:
-    needs: clients
+    needs: [clients, plan]
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
     if: inputs.what == 'calls' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
@@ -103,10 +128,10 @@ jobs:
       - run: zstd -dc set-clients.tar.zst | docker load -q && rm set-clients.tar.zst
       - name: Every library in turn
         env:
-          CALLS: ${{ inputs.calls }}
+          CALLS: ${{ matrix.job.calls }}
           SECONDS_: ${{ inputs.seconds }}
           CONFIGS: ${{ inputs.configs }}
-          ROUND: ${{ inputs.round }}
+          ROUND: ${{ matrix.job.round }}
           NETWORK: ${{ inputs.network }}
         run: python3 sets/calls.py round --calls "$CALLS" --seconds "$SECONDS_" --configs "$CONFIGS" --round "$ROUND" --network "$NETWORK" --out out
       - name: Remove the test server
@@ -117,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: set-calls-${{ inputs.calls }}-${{ inputs.network }}-${{ inputs.round }}
+          name: set-calls-${{ matrix.job.calls }}-${{ inputs.network }}-${{ matrix.job.round }}
           path: out/*.json
           retention-days: 14
           if-no-files-found: ignore

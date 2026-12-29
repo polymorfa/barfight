@@ -10,6 +10,7 @@ from bench import docker, number, sha
 
 SET = json.load(open(f"{HERE}/calls/calls.json")); NAMES = ("bench-server", "bench-client"); NETWORK = "bench-calls"
 NUMBERS = ("calibrationMs", "wallS", "wallMs", "cpuMsPerCallSecond", "clientCores", "serverCores", "harnessCores", "stealCores", "irqCores", "otherCores", "idleMB", "peakMB", "setupMs", "setupCpuMs", "refused")
+RATIOS = {"cpuMsPerCallSecond": "CPU per second and call", "peakMB": "Peak memory", "setupMs": "Set up all calls", "firstAudioMs": "First audio", "delayP50Ms": "Delay p50", "delayP99Ms": "Delay p99"}
 AUDIO, SIDE = ("delayP50Ms", "delayP99Ms", "firstAudioMs", "missing", "offered", "lateFeed"), ("offered", "submitted", "verified", "repeated", "lateFeed", "firstAudioMs", "ordered", "wrongSide", "silent")
 
 
@@ -30,6 +31,22 @@ def choice(text):
     if want == ["all"]: return names
     if not want or any(w not in names and w not in {n.split("/")[0] for n in names} for w in want): sys.exit("refused: unknown configuration")
     return [n for n in names if n in want or n.split("/")[0] in want or n == SET["reference"]]
+
+
+def plan(a):
+    """The jobs of a full run: every size that counts, the same number of rounds of each. 10 calls are only for trials."""
+    sizes = SET["full"] if a.calls == "all" else [a.calls]
+    if set(sizes) - set(SET["sizes"]) or not 1 <= a.rounds <= 16: sys.exit("refused: unknown size or number of rounds")
+    text = "jobs=" + json.dumps([{"calls": int(c), "round": a.first + k} for c in sorted(sizes, key=int, reverse=True) for k in range(a.rounds)], separators=(",", ":")); print(text)
+    if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text + "\n")
+
+
+def overloaded(run): return run["status"] == "ok" and (run["audio"]["delayP99Ms"] or 0) > SET["overloadedAboveMs"]
+
+
+def marks(run):
+    """What disturbed a run, by the limits of the message results."""
+    lim = bench.CFG["noise"]; return [f"{text} {run[k]:.2f} cores" for k, text in (("stealCores", "taken by the host"), ("otherCores", "other load")) if (run.get(k) or 0) > lim[k]] + ["test server busy"] * bool(run.get("serverLimited"))
 
 
 def build(a):
@@ -85,6 +102,20 @@ def report(a):
         for k in SET["configs"]:
             x = [y for y in runs if y["config"] == k]; g = [y for y in x if y["status"] == "ok"]; f = lambda key, d: show([y[key] for y in g], d); u = lambda key, d: show([y["audio"][key] for y in g], d)
             if x: text.append(f"| {k} | {len(x)}, {sum(y['correct'] for y in x)} | {show([100 * (1 - y['audio']['missing'] / y['audio']['offered']) for y in g if y['audio']['offered']], 1)} % | {f('cpuMsPerCallSecond', 1)} | {f('idleMB', 0)} | {f('peakMB', 0)} | {u('firstAudioMs', 0)} | {u('delayP50Ms', 0)} | {u('delayP99Ms', 0)} | {u('lateFeed', 0)} | {', '.join(sorted({y['status'] for y in x if y['status'] != 'ok'} | {l for y in x for l in y['lines']}))} |")
+        ratio = {k: {m: [] for m in RATIOS} for k in SET["configs"]}
+        for r in rounds:
+            if (r["calls"], r["network"]) != (calls, network): continue
+            mine = [x for x in r["runs"] if x["seconds"] == seconds and x["status"] == "ok"]; get = lambda x, m: x["audio"][m] if m in AUDIO else x[m]
+            for m in RATIOS:
+                ref = [v for x in mine if x["config"] == SET["reference"] and (v := get(x, m))]
+                for x in mine:
+                    if ref and x["config"] != SET["reference"] and (v := get(x, m)): ratio[x["config"]][m].append(v / statistics.geometric_mean(ref))
+        if any(v for q in ratio.values() for v in q.values()):
+            text += ["", f"Against `{SET['reference']}` in the same round:", "", "| | " + " | ".join(RATIOS.values()) + " |", "|---|" + "---:|" * len(RATIOS)] + [f"| {k} | " + " | ".join(show(v, 2) and show(v, 2) + "×" for v in q.values()) + " |" for k, q in ratio.items() if any(q.values())]
+        text += ["", f"Overloaded means that 1% of the audio came more than {SET['overloadedAboveMs']} ms late.", ""]
+        for r in rounds:
+            if (r["calls"], r["network"]) != (calls, network): continue
+            bad = [f"{x['config']}: " + ", ".join(n) for x in r["runs"] if x["seconds"] == seconds and (n := marks(x) + ["overloaded"] * overloaded(x) + ["not correct"] * (not x["correct"]))]; text.append(f"- round {r['round']}, {r.get('machine', {}).get('cpu')}: {'; '.join(bad) or 'nothing to report'}")
         text += [""]
     text = "\n".join(text); print(text)
     if a.out: open(a.out, "w").write(text)
@@ -93,6 +124,7 @@ def report(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); q = p.add_subparsers(required=True)
     x = q.add_parser("build"); x.set_defaults(f=build)
+    x = q.add_parser("plan"); x.set_defaults(f=plan); x.add_argument("--calls", default="all"); x.add_argument("--rounds", type=int, default=SET["rounds"]); x.add_argument("--first", type=int, default=0)
     x = q.add_parser("server"); x.set_defaults(f=lambda a: (pin(), bench.server(a)))
     x = q.add_parser("round"); x.set_defaults(f=round_); x.add_argument("--calls", type=int, choices=sorted(map(int, SET["sizes"])), default=1); x.add_argument("--seconds", type=lambda t: [int(v) for v in t.split(",") if v in ("6", "30")], default=[6, 30]); x.add_argument("--configs", default="all"); x.add_argument("--round", type=int, default=0); x.add_argument("--network", choices=("none", "internal"), default="none"); x.add_argument("--runner", default="ubuntu-24.04-arm"); x.add_argument("--out", default="out")
     x = q.add_parser("report"); x.set_defaults(f=report); x.add_argument("dir"); x.add_argument("--out")
