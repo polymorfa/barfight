@@ -12,7 +12,7 @@
   },
   "configs": {
     "baileys-7.3.0/memory": { "lib": "baileys-7.3.0", "runtime": "node" },
-    "baileys-7.3.0/sqlite": { "lib": "baileys-7.3.0", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL; one file per account", "setup": "one file per account" },
+    "baileys-7.3.0/sqlite": { "lib": "baileys-7.3.0", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL", "setup": "one file per account" },
     "baileys-7.4.0/memory": { "lib": "baileys-7.4.0", "runtime": "node" },
     "baileys-7.4.0/sqlite": { "lib": "baileys-7.4.0+sqlite", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL, and FULL for single changes that the library marks", "setup": "one file for all accounts" },
     "baileys-7.4.0/postgres": { "lib": "baileys-7.4.0+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" },
