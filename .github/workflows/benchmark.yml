@@ -68,7 +68,7 @@ jobs:
           ROUNDS: ${{ inputs.rounds || 8 }}
         run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --libraries "$LIBRARIES" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
       # Says on the summary page what this run will do to the results page, and stops now if it could not be published.
-      - if: steps.plan.outputs.cell == 'all'
+      - if: steps.plan.outputs.cell == 'all' && !inputs.diagnose
         env:
           RUNNER_LABEL: ${{ steps.plan.outputs.runner }}
           LIBRARIES: ${{ steps.plan.outputs.libraries }}

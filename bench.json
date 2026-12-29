@@ -34,16 +34,14 @@
   "configs": {
     "baileys-7.3.0-node": { "lib": "baileys-7.3.0", "runtime": "node" },
     "baileys-7.3.0-bun": { "lib": "baileys-7.3.0", "runtime": "bun" },
+    "baileys-7.4.0-node": { "lib": "baileys-7.4.0", "runtime": "node", "upcoming": true },
+    "baileys-7.4.0-bun": { "lib": "baileys-7.4.0", "runtime": "bun", "upcoming": true },
     "baileys-7.0.0-rc14-node": { "lib": "baileys-7.0.0-rc14", "runtime": "node" },
     "baileys-7.0.0-rc14-bun": { "lib": "baileys-7.0.0-rc14", "runtime": "bun" },
     "zapo-node": { "lib": "zapo", "runtime": "node" },
     "zapo-bun": { "lib": "zapo", "runtime": "bun" },
     "whatsmeow": { "lib": "whatsmeow", "runtime": "go" },
     "hypermeow": { "lib": "hypermeow", "runtime": "go" },
-    "whatsapp-rust": { "lib": "whatsapp-rust", "runtime": "rust" },
-    "baileys-7.4.0-build-1-node": { "lib": "baileys-7.4.0-build-1", "runtime": "node", "upcoming": true, "notReady": "its commit is not public yet" },
-    "baileys-7.4.0-build-1-bun": { "lib": "baileys-7.4.0-build-1", "runtime": "bun", "upcoming": true, "notReady": "its commit is not public yet" },
-    "baileys-7.4.0-build-2-node": { "lib": "baileys-7.4.0-build-2", "runtime": "node", "upcoming": true, "notReady": "its commit is not public yet" },
-    "baileys-7.4.0-build-2-bun": { "lib": "baileys-7.4.0-build-2", "runtime": "bun", "upcoming": true, "notReady": "its commit is not public yet" }
+    "whatsapp-rust": { "lib": "whatsapp-rust", "runtime": "rust" }
   }
 }

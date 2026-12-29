@@ -29,8 +29,9 @@ class Order(unittest.TestCase):
         names = bench.configs("conns-250"); first = [bench.order(names, r)[0] for r in range(len(names))]
         self.assertEqual(sorted(first), sorted(names))
 
-    def test_builds_that_are_not_released_stay_out(self):
-        self.assertFalse([c for c in bench.configs("conns-250") if "7.4.0" in c]); self.assertEqual(sum("7.4.0" in c for c in bench.CFG["configs"]), 4)
+    def test_a_build_that_is_not_released_is_marked_and_has_a_full_commit(self):
+        self.assertEqual([c for c, x in bench.CFG["configs"].items() if x.get("upcoming")], [c for c, x in bench.CFG["configs"].items() if bench.PINS["libraries"][x["lib"]]["source"] == "git"])
+        for x in bench.PINS["libraries"].values(): self.assertRegex(x["commit"] if x["source"] == "git" else "0" * 40, "^[0-9a-f]{40}$")
 
 
 class Choice(unittest.TestCase):
@@ -139,7 +140,7 @@ class Refuse(unittest.TestCase):
 
     def test_other_runners_cells_and_sizes(self):
         import argparse
-        for over in ({"runner": "ubuntu-24.04-16core"}, {"runner": "self-hosted"}, {"runner": "ubuntu-24.04"}, {"libraries": "x"}, {"libraries": ""}, {"libraries": "zapo@9.9.9"}, {"libraries": "baileys-7.4.0-build-1"}, {"cell": "stores"}, {"cell": "x"}, {"rounds": 17}, {"rounds": 0}):
+        for over in ({"runner": "ubuntu-24.04-16core"}, {"runner": "self-hosted"}, {"runner": "ubuntu-24.04"}, {"libraries": "x"}, {"libraries": ""}, {"libraries": "zapo@9.9.9"}, {"libraries": "baileys-7.4.0-build-1"}, {"libraries": "baileys-7.4.0@b60d64c"}, {"cell": "stores"}, {"cell": "x"}, {"rounds": 17}, {"rounds": 0}):
             with self.assertRaises(SystemExit): bench.plan(argparse.Namespace(**{"runner": "ubuntu-24.04-arm", "cell": "conns-250", "libraries": "all", "rounds": 1, "first": 0, **over}))
 
 

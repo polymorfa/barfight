@@ -241,12 +241,19 @@ def weigh(entry, old, new):
     return out
 
 
+def unreleased(entries):
+    """A build that is not released yet gets a row only if all its messages were sent and arrived. Otherwise the cause has to be found first."""
+    bad = [f"{e['config']} at {x['connections']} connections: {n['lost']} lost, {n['notSent']} not sent, {x['messages']['brokeOff']} runs stopped early" for e in entries if e["upcoming"] for x in e["sizes"].values()
+           if any((n := {k: x["messages"]["counts"].get(k, 0) for k in ("lost", "notSent")}).values()) or x["messages"]["brokeOff"]]
+    if bad: raise Flagged("an unreleased build lost messages or could not send them. " + "; ".join(bad))
+
+
 def merge(old, run):
     """The published results with one run added. A run of all libraries starts its set anew, also its reference. A smaller one replaces only the rows of its libraries."""
     page = json.loads(json.dumps(old)) if old else {"schema": 2, "name": CFG["name"], "repository": CFG["repository"], "current": None, "sets": {}, "history": [], "runs": {}}
     page["metrics"] = {k: {"title": t, "unit": u, "digits": d} for k, (t, u, d) in bench.METRICS.items()}
     key, run_id = run["id"], run["set"]["runId"]; page["history"] = [e for e in page["history"] if e["runId"] != run_id]  # a repeated job replaces its own results
-    known = page["sets"].get(key); entries = run["entries"]
+    known = page["sets"].get(key); entries = run["entries"]; unreleased(entries)
     if {e["config"] for e in entries} >= need() or not known or known["runId"] == run_id: page["sets"][key] = run["set"]
     else:
         if known["rounds"] != run["set"]["rounds"]: raise Refused(f"this set has {known['rounds']} rounds of each size, the run has {run['set']['rounds']}")
@@ -293,8 +300,8 @@ RUNTIME = {"node": "Node", "bun": "Bun", "go": "Go", "rust": "Rust"}
 
 
 def name(library, version):
-    """`Baileys 7.3.0`, `whatsmeow 64f7de6`, `Baileys 7.4.0 Build 1`"""
-    short = version.split("-")[-1][:7] if version.startswith("v0.0.0-") else version.split("+")[0].replace("-build-", " Build ")
+    """`Baileys 7.3.0`, `whatsmeow 64f7de6`, `Baileys 7.4.0` (also for an unreleased build of it)"""
+    short = version.split("-")[-1][:7] if version.startswith("v0.0.0-") else version.split("+")[0]
     return f"{next(v for k, v in SHOWN.items() if library.startswith(k))} {short}"
 
 
@@ -320,13 +327,13 @@ def shown(page):
                 if busy: over[key] = busy
                 if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]])]
             n = m["counts"]
-            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0,
+            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0,
                         "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), None if {"runId": e["runId"], "library": e["library"]} in CFG["unreadableNotMeasured"] else sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
         gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": base["rounds"], "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
     versions = {}
     for e in listed:
-        v = versions.setdefault((e["library"], e["version"], e["runId"]), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{e['runId']}"}); v["rts"].append(RUNTIME[e["runtime"]])
+        v = versions.setdefault((e["library"], e["version"], e["runId"]), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": e["upcoming"] and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{e['runId']}"}); v["rts"].append(RUNTIME[e["runtime"]])
     return sizes, list(versions.values())
 
 

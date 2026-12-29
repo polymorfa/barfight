@@ -16,7 +16,7 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
 
-Only published versions are compared. The one exception is builds of an upcoming version of Baileys. They are built from a pinned commit of its public repository and marked as unreleased. None is switched on now. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
+Only published versions are compared. The one exception is builds of an upcoming version of Baileys. They are built from a pinned commit of its public repository and marked as unreleased. Such a build gets a row only if all its messages were sent and arrived. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
 
 ## What is measured
 
@@ -109,6 +109,6 @@ The other sizes are `conns-50` and `conns-500`. `python3 tests/made_up.py DIR` w
 
 ## Add or update a library
 
-`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, and start a run for that library. To measure an unreleased build of Baileys, put its full commit into `versions.json` and remove `notReady` from its two configurations in `bench.json`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
+`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, and start a run for that library. For an unreleased build of Baileys, `pin` takes the full commit instead of a version, and its configurations in `bench.json` carry `"upcoming": true`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
 
 The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa in `site/brand/`. The font Geist in `site/fonts/` has [its own license](site/fonts/Geist-LICENSE.txt).

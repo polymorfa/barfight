@@ -161,8 +161,8 @@ class OneLibrary(unittest.TestCase):
             with self.other(**{k: "a" * 12}):
                 p = self.add(old, ("hypermeow",)); self.assertEqual(p["current"], first); self.assertEqual(len(p["sets"]), 2); self.assertEqual(publish.rows(p, first), publish.rows(old, first)); self.assertEqual(publish.shown(p), publish.shown(old))
                 p = self.add(p, ("zapo", "whatsmeow", "whatsapp-rust"), 3); self.assertEqual(p["current"], first)
-                bad = self.refused(self.add, p, ("baileys-7.3.0", "baileys-7.0.0-rc14"), 4, factor=lambda c, at: 3); self.assertIsInstance(bad, publish.Flagged)  # a new set has its own reference from its first run
-                p = self.add(p, ("baileys-7.3.0", "baileys-7.0.0-rc14"), 4); self.assertNotEqual(p["current"], first); self.assertEqual(set(publish.rows(p, p["current"])), publish.need()); self.assertEqual({e["set"] for e in publish.rows(p, p["current"]).values()}, {p["current"]})
+                bad = self.refused(self.add, p, ("baileys-7.3.0", "baileys-7.4.0", "baileys-7.0.0-rc14"), 4, factor=lambda c, at: 3); self.assertIsInstance(bad, publish.Flagged)  # a new set has its own reference from its first run
+                p = self.add(p, ("baileys-7.3.0", "baileys-7.4.0", "baileys-7.0.0-rc14"), 4); self.assertNotEqual(p["current"], first); self.assertEqual(set(publish.rows(p, p["current"])), publish.need()); self.assertEqual({e["set"] for e in publish.rows(p, p["current"]).values()}, {p["current"]})
 
     def test_all_libraries_replace_the_reference_too(self):
         p = page(everything(factor=lambda c, at: 2), old=page(everything()), run_id=2); self.assertEqual(p["sets"][p["current"]]["reference"]["conns-250"]["dmP50"]["value"], 20); self.assertEqual({e["runId"] for e in publish.rows(p, p["current"]).values()}, {2})
@@ -180,7 +180,7 @@ class Processors(unittest.TestCase):
 
     def setUp(self):
         self.old = json.load(open(f"{ROOT}/tests/data/run-52361285099.json")); publish.PAGE(self.old, "page"); self.key = self.old["current"]; self.detail = self.old["runs"]["52361285099"]
-        self.others = [c for c in publish.need() if c != REF]
+        self.others = [c for c in publish.rows(self.old, self.key) if c != REF]
 
     def again(self, config, choose):
         """A run of one library made of published rounds. `choose` takes {processor: rounds} and gives eight rounds."""
@@ -271,10 +271,18 @@ class Page(unittest.TestCase):
                 if x["config"] == REF: x["phases"]["group-32"] = phase(True); x["metrics"]["groupP50"] = None
         s = self.sizes(rounds)[250]; self.assertFalse([1 for r in s.values() if "group" in r["v"]]); self.assertTrue(s["Baileys 7.3.0", "Node"]["over"]["group"])
 
-    def test_unreleased_builds_have_a_name(self): self.assertEqual(publish.name("baileys-7.4.0-build-1", "7.4.0-build-1+0123456789ab"), "Baileys 7.4.0 Build 1")
+    def test_an_unreleased_build_is_marked_and_links_to_its_commit(self):
+        p = page(everything()); s, v = publish.shown(p); self.assertEqual({(r["lib"], r["rt"]) for r in s[1]["rows"] if r["up"]}, {("Baileys 7.4.0", "Node"), ("Baileys 7.4.0", "Bun")})
+        self.assertEqual([(x["up"], x["url"]) for x in v if x["up"]], [("b60d64c", "https://github.com/WhiskeySockets/Baileys/commit/b60d64ce32d5")])
+
+    def test_an_unreleased_build_that_loses_messages_is_not_published(self):
+        old = page(everything())
+        for spoil in (lambda r: lose(r, "baileys-7.4.0-bun"), lambda r: overload(r, "baileys-7.4.0-node")):
+            rounds = everything(libs=["baileys-7.4.0"]); spoil(rounds[5])
+            with self.assertRaisesRegex(publish.Flagged, "unreleased build lost"): page(rounds, old=old, run_id=2, libs=["baileys-7.4.0"])
 
     def test_versions_on_the_page_are_the_measured_ones(self):
-        v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})
+        v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), ("Baileys", "7.4.0"), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})
         self.assertEqual(v["Zapo", "1.14.0"]["url"], "https://www.npmjs.com/package/zapo-js/v/1.14.0"); self.assertEqual(v["whatsmeow", "64f7de6"]["url"], "https://github.com/tulir/whatsmeow/commit/64f7de68a738"); self.assertEqual(v["Baileys", "7.3.0"]["rts"], ["Node", "Bun"])
 
     def test_nothing_from_outside_and_nothing_left_over(self):
