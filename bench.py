@@ -241,11 +241,12 @@ def round_(a):
     libs = choice(a.libraries); names = order(configs(a.cell, libs), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
     res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "libraries": libs or "all", "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
-        r = diagnosed(key, a) if a.diagnose else one(key, a.cell, a)
+        r, again = measure(key, a)
         if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
         if a.explain: json.dump(r, open(f"{a.out}/raw-{a.cell}-{a.round}-{at}-{key}.json", "w"), indent=1)
         c = clean(r)
         if c["status"].startswith("server-"): c["stopped"] = stopped(r)
+        if again: c["repeated"] = again; print(f"{key}: repeated once, the first try stopped before the first message: {again}", flush=True)
         if a.diagnose: c["diagnose"] = diagnose(r)
         res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
         m = c["metrics"]; bad = {k: v for k in FAULTS if (v := total(c, k))}; over = overloaded(c)
@@ -261,6 +262,15 @@ def stopped(r):
     """Why a run ended because of the test server, as one of a few fixed texts."""
     why = str(r.get("why") or ""); op, colon, _ = why.partition(": ")
     return next((x for x in STOPS if x in (why, f"the request {op!r} failed" if colon else None)), "not known")
+
+
+REPEAT = "two groups with one address"  # the test server found this while it made the groups, so no message was sent yet
+
+
+def measure(key, a):
+    """One measurement. It is repeated once, for any library, only if the test server stopped for the reason above. That recorded reason decides, never a result. Returns it too."""
+    go = lambda: diagnosed(key, a) if a.diagnose else one(key, a.cell, a); r = go()
+    return (go(), REPEAT) if r.get("status") == "server-error" and stopped(r) == REPEAT and not r.get("phases") else (r, None)
 
 
 def diagnosed(key, a):
@@ -410,6 +420,8 @@ def report(a):
         text += [f"- round {r['round']}: {'; '.join(map(words, r['noise'][:4]))}" + (f" and {len(r['noise']) - 4} more" if len(r["noise"]) > 4 else "") for r in rs if r["noise"]] + [""]
     halts = [(r, x) for r in rounds for x in r["runs"] if x["status"].startswith("server-")]
     if halts: text += [f"**Runs that ended because of the test server: {len(halts)} of {sum(len(r['runs']) for r in rounds)}.**", ""] + [f"- {r['cell']}, round {r['round']}, {x['config']}: {x.get('stopped', 'not known')}" for r, x in halts] + [""]
+    twice = [(r, x) for r in rounds for x in r["runs"] if x.get("repeated")]
+    if twice: text += [f"**Measurements repeated once, because the test server stopped before the first message: {len(twice)}.**", ""] + [f"- {r['cell']}, round {r['round']}, {x['config']}: {x['repeated']}" for r, x in twice] + [""]
     text = "\n".join(text); print(text)
     if a.out: open(a.out, "w").write(text)
 

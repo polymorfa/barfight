@@ -94,7 +94,7 @@ A run of some libraries replaces only their rows on the results page. These rule
 
 Older results stay in the history, with version, date and link to the run.
 
-A run that ended because of the test server is listed in the report, with the reason. The choice "page" measures nothing. It builds the page again from the published results, after a change of its texts. "diagnose" names the reasons when messages were lost or not sent, and lists the way of each of them in the result file. Such a run never updates the page. Texts are shown only when they are in [log-lines.txt](log-lines.txt), which was collected from the public source of the libraries.
+A measurement that ended because of the test server is listed in the report, with the reason. It is repeated once, for any library, only if the reason is that two groups got the same address: that happens before any message is sent. A second stop counts as a failed round. Repeats are listed in the report and on the page. The choice "page" measures nothing. It builds the page again from the published results, after a change of its texts. "diagnose" names the reasons when messages were lost or not sent, and lists the way of each of them in the result file. Such a run never updates the page. Texts are shown only when they are in [log-lines.txt](log-lines.txt), which was collected from the public source of the libraries.
 
 On your own Linux machine with Docker, four cores, 16 GB of memory and a local image `test-server`:
 

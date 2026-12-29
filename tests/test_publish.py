@@ -282,6 +282,12 @@ class Page(unittest.TestCase):
         rounds = everything(); [overload(r, "zapo-bun") for r in rounds[5:8]]; z = self.sizes(rounds)[250]["Zapo 1.14.0", "Bun"]
         self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (3, 5)); self.assertEqual(z["rel"], [500, 3, 6, 6, 0, 0, 9, 0, 0])
 
+    def test_a_repeat_is_counted_and_a_second_stop_is_a_failed_round(self):
+        rounds = everything(); run(rounds[5], "zapo-bun")["repeated"] = bench.REPEAT; p = page(rounds); self.assertEqual({(r["lib"], r["rt"], r["again"]) for r in publish.shown(p)[0][1]["rows"] if r["again"]}, {("Zapo 1.14.0", "Bun", 1)})
+        some = everything(libs=["zapo"]); run(some[5], REF)["repeated"] = bench.REPEAT; self.assertEqual({r["rt"] for r in publish.shown(page(some, old=p, run_id=2, libs=["zapo"]))[0][1]["rows"] if r["again"]}, {"Node", "Bun"})
+        run(rounds[5], "zapo-bun")["status"] = "server-error"
+        with self.assertRaises(publish.Refused): page(rounds)
+
     def test_a_lost_message_is_shown(self):
         rounds = everything(); lose(rounds[5], "hypermeow"); self.assertEqual([r["rel"][1] for (n, _), r in self.sizes(rounds)[250].items() if n.startswith("HyperMeow")], [1])
 

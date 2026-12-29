@@ -1,5 +1,5 @@
 """python3 -m unittest discover tests"""
-import base64, gzip, json, os, sys, unittest
+import base64, gzip, json, os, sys, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/harness"]
@@ -37,6 +37,22 @@ class Order(unittest.TestCase):
 class Stops(unittest.TestCase):
     def test_the_reason_is_one_of_a_few_texts(self):
         self.assertEqual([bench.stopped({"why": w}) for w in ("two groups with one address", "groups: HTTP Error 400: secret", "/a/b: secret", "", None)], ["two groups with one address", "the request 'groups' failed", "not known", "not known", "not known"])
+
+
+class Repeats(unittest.TestCase):
+    STOP = {"status": "server-error", "why": bench.REPEAT}; OK = {"status": "ok"}
+
+    def tries(self, *results):
+        """What bench.measure returns when the runs end like this, and how many were started."""
+        import argparse
+        left = list(results)
+        with unittest.mock.patch.object(bench, "one", lambda *a: left.pop(0)): r = bench.measure("zapo-node", argparse.Namespace(diagnose=False, cell="conns-50"))
+        return *r, len(results) - len(left)
+
+    def test_only_the_recorded_reason_repeats_and_only_once(self):
+        self.assertEqual(self.tries(self.STOP, self.OK), (self.OK, bench.REPEAT, 2)); self.assertEqual(self.tries(self.STOP, self.STOP, self.OK), (self.STOP, bench.REPEAT, 2)); self.assertEqual(self.tries(self.OK, self.OK), (self.OK, None, 1))
+        for other in ({"status": "server-error", "why": "groups: timed out"}, {"status": "server-error"}, {"status": "server-stalled", "why": "no answer"}, {"status": "client-died", "why": bench.REPEAT}, {**self.STOP, "phases": {"dm": {}}}, {"status": "ok", "correct": False}):
+            self.assertEqual(self.tries(other, self.OK), (other, None, 1))
 
 
 class Choice(unittest.TestCase):
