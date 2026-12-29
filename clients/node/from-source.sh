@@ -13,7 +13,7 @@ curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/version_12
 echo "$sum  /tmp/binaryen.tar.gz" | sha256sum -c - && tar -xzf /tmp/binaryen.tar.gz -C /opt
 cargo install -q wasm-pack --version 0.13.1 --locked
 export PATH="/opt/binaryen-version_129/bin:$PATH" BAILEYS_CORE_SKIP_PREBUILT=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-corepack enable
+corepack enable pnpm
 for x in $1; do
   name=${x%%=*}; commit=${x#*=}; src=/src/$name
   git init -q "$src"; cd "$src"
