@@ -34,6 +34,26 @@ class Sets(unittest.TestCase):
             if "postgres" in s: self.assertIn("@sha256:", s["postgres"]["image"])
             self.assertFalse(set(s["configs"]) & set(s["empty"]))
 
+    def test_a_set_of_builds_differs_from_its_base_only_in_the_build(self):
+        """Both builds and zapo are measured exactly as in the set whose image they use."""
+        for name in ("stores", "bun-aot"):
+            base = sets.load(name); s = sets.load(f"{name}-builds"); new, old = s["versus"]; swap = lambda x: json.loads(json.dumps(x).replace(new, old))
+            self.assertEqual((s["files"], s["image"], s["cells"], s["cpus"], s.get("postgres")), (name, base["image"], base["cells"], base["cpus"], base.get("postgres")))
+            for k, c in s["configs"].items(): self.assertEqual(swap(c), base["configs"][swap(k)])
+            count = lambda lib: sum(k.split("/")[0] == lib for k in s["configs"]); self.assertEqual(count(new), count(old)); self.assertEqual(len(s["configs"]), count(new) + count(old) + count("zapo"))
+            files = "".join(open(f"{ROOT}/sets/{name}/{f}").read() for f in (["Dockerfile"] if name == "stores" else ["build.sh"]))
+            for c in s["configs"].values(): self.assertIn(c["lib"].split("+")[0] + ("+$s" if "+" in c["lib"] else ""), files + "zapo baileys-7.4.0")
+
+    def test_the_report_compares_the_two_builds(self):
+        s = sets.load("bun-aot-builds"); runs = []
+        for k in s["configs"]: r = sets.clean(s, result()); r["metrics"]["dmP50"] = 2.0 if "build-2" in k else 4.0; runs.append({"config": k, **r})
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({"set": s["name"], "cell": "50", "round": 1, "machine": {"cpu": "N2"}, "runs": runs}, open(f"{d}/a.json", "w"))
+            with unittest.mock.patch("builtins.print"): sets.report(type("A", (), {"dir": d, "out": f"{d}/r.md"}))
+            t = open(f"{d}/r.md").read()
+        part = t.split("`baileys-7.4.0-build-2` against `baileys-7.4.0`")[1].split("Against the same library")[0]
+        self.assertIn("| baileys-7.4.0-build-2/aot | 0.50× |", part); self.assertNotIn("| zapo", part); self.assertNotIn("Durability", t)
+
     def test_the_versions_are_those_of_the_message_results(self):
         for lib in ("whatsmeow", "hypermeow"):
             x = bench.PINS["libraries"][lib]; self.assertIn(f"\t{x['package']} {x['version']}\n", open(f"{ROOT}/sets/stores/go/{lib}.mod").read())

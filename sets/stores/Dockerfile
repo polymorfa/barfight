@@ -39,7 +39,9 @@ COPY sets/run.py /app/sets/
 # The harness finds a library by its folder. These folders hold the library with another store, and nothing else.
 RUN set -e; cd /app/clients/node; ln -s ../../libs/zapo/node_modules/zapo-js stores/node_modules/zapo-js; \
     wrap() { mkdir -p "libs/$1/node_modules/$2/$3"; echo '{"type":"module"}' > "libs/$1/node_modules/$2/package.json"; echo "export * from '/app/clients/node/stores/$4.mjs'" > "libs/$1/node_modules/$2/$3/index.js"; }; \
-    for s in sqlite postgres; do wrap "baileys-7.4.0+$s" baileys lib "baileys-$s"; wrap "zapo+$s" zapo-js dist/esm "zapo-$s"; done; \
+    for s in sqlite postgres; do wrap "baileys-7.4.0+$s" baileys lib "baileys-$s"; \
+      sed "s#/libs/baileys-7.4.0/#/libs/baileys-7.4.0-build-2/#" "stores/baileys-$s.mjs" > "stores/baileys-build-2-$s.mjs"; wrap "baileys-7.4.0-build-2+$s" baileys lib "baileys-build-2-$s"; \
+      wrap "zapo+$s" zapo-js dist/esm "zapo-$s"; done; \
     mkdir -p /work/store; chown -R 1000:1000 /work; chmod -R a+rX /app
 USER 1000:1000
 ENTRYPOINT ["python3", "-B", "/app/sets/run.py"]

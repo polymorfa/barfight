@@ -7,7 +7,7 @@ on:
       set:
         description: Which comparison
         type: choice
-        options: [stores, bun-aot]
+        options: [stores, bun-aot, stores-builds, bun-aot-builds]
         default: stores
       cell:
         description: Connections
@@ -25,6 +25,10 @@ on:
 
 permissions:
   contents: read
+
+# The folder with the image of the set: "stores-builds" measures other configurations with the image of "stores".
+env:
+  FILES: ${{ startsWith(inputs.set, 'stores') && 'stores' || 'bun-aot' }}
 
 # Not the group of the benchmark, so that a run from here never takes the place of the weekly one.
 concurrency:
@@ -69,7 +73,7 @@ jobs:
       - id: key
         env:
           BASE: clients-ubuntu-24.04-arm-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
-          KEY: set-${{ inputs.set }}-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**', 'sets/run.py', format('sets/{0}/**', inputs.set), '!sets/*/set.json') }}
+          KEY: set-${{ env.FILES }}-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**', 'sets/run.py', format('sets/{0}/**', env.FILES), '!sets/*/set.json') }}
         run: printf 'base=%s\nkey=%s\n' "$BASE" "$KEY" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -90,7 +94,7 @@ jobs:
         run: |
           if [ "$FOUND" = true ]; then zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst; else python3 bench.py build; fi
           python3 sets/set.py build "$SET"
-          docker save "barfight-$SET" | zstd -q -T0 -o set-clients.tar.zst
+          docker save "barfight-$FILES" | zstd -q -T0 -o set-clients.tar.zst
 
   round:
     needs: [plan, clients]

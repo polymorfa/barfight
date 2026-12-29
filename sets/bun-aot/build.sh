@@ -3,7 +3,7 @@
 # because the compiler has to see what it compiles. The guard comes first, as with `-r`.
 set -eu
 from=/app/clients/node; mkdir -p /out; bun --version; uname -m
-for x in baileys-7.4.0:baileys/lib/index.js zapo:zapo-js/dist/esm/index.js; do
+for x in baileys-7.4.0:baileys/lib/index.js baileys-7.4.0-build-2:baileys/lib/index.js zapo:zapo-js/dist/esm/index.js; do
   lib=${x%%:*}; path=${x#*:}; main=${path#*/}; d=$from/compile-$lib; mkdir -p "$d"
   cp $from/client.mjs $from/guard.cjs "$d/"
   sed "s#import(pathToFileURL(join(cfg.path, '$main')).href)#import('$from/libs/$lib/node_modules/$path')#" $from/libs.mjs > "$d/libs.mjs"

@@ -1,0 +1,21 @@
+{
+  "files_of": "stores",
+  "title": "SQLite and Postgres: two builds of Baileys 7.4.0 and zapo",
+  "reference": "baileys-7.4.0/memory",
+  "versus": ["baileys-7.4.0-build-2", "baileys-7.4.0"],
+  "configs": {
+    "baileys-7.4.0/memory": { "lib": "baileys-7.4.0", "runtime": "node" },
+    "baileys-7.4.0/sqlite": { "lib": "baileys-7.4.0+sqlite", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL, and FULL for single changes that the library marks", "setup": "one file for all accounts" },
+    "baileys-7.4.0/postgres": { "lib": "baileys-7.4.0+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" },
+    "baileys-7.4.0/postgres-1ms": { "lib": "baileys-7.4.0+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" },
+    "baileys-7.4.0-build-2/memory": { "lib": "baileys-7.4.0-build-2", "runtime": "node" },
+    "baileys-7.4.0-build-2/sqlite": { "lib": "baileys-7.4.0-build-2+sqlite", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL, and FULL for single changes that the library marks", "setup": "one file for all accounts" },
+    "baileys-7.4.0-build-2/postgres": { "lib": "baileys-7.4.0-build-2+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" },
+    "baileys-7.4.0-build-2/postgres-1ms": { "lib": "baileys-7.4.0-build-2+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" },
+    "zapo/memory": { "lib": "zapo", "runtime": "node" },
+    "zapo/sqlite": { "lib": "zapo+sqlite", "runtime": "node", "store": "sqlite", "durability": "WAL, synchronous=NORMAL", "setup": "one file for all accounts" },
+    "zapo/postgres": { "lib": "zapo+postgres", "runtime": "node", "store": "postgres", "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" },
+    "zapo/postgres-1ms": { "lib": "zapo+postgres", "runtime": "node", "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on", "setup": "up to 10 connections, the library's default" }
+  },
+  "empty": {}
+}

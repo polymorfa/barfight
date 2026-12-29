@@ -1,0 +1,15 @@
+{
+  "files_of": "bun-aot",
+  "title": "Bun compiled ahead of time (experimental): two builds of Baileys 7.4.0 and zapo",
+  "reference": "baileys-7.4.0/bun",
+  "versus": ["baileys-7.4.0-build-2", "baileys-7.4.0"],
+  "configs": {
+    "baileys-7.4.0/bun": { "lib": "baileys-7.4.0", "runtime": "bun" },
+    "baileys-7.4.0/aot": { "lib": "baileys-7.4.0", "runtime": "/app/bin/baileys-7.4.0.aot.sh" },
+    "baileys-7.4.0-build-2/bun": { "lib": "baileys-7.4.0-build-2", "runtime": "bun" },
+    "baileys-7.4.0-build-2/aot": { "lib": "baileys-7.4.0-build-2", "runtime": "/app/bin/baileys-7.4.0-build-2.aot.sh" },
+    "zapo/bun": { "lib": "zapo", "runtime": "bun" },
+    "zapo/aot": { "lib": "zapo", "runtime": "/app/bin/zapo.aot.sh" }
+  },
+  "empty": {}
+}

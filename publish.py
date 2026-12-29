@@ -352,8 +352,9 @@ RUNTIME = {"node": "Node", "bun": "Bun", "go": "Go", "rust": "Rust"}
 
 
 def name(library, version):
-    """`Baileys 7.3.0`, `whatsmeow 64f7de6`, `Baileys 7.4.0` (also for an unreleased build of it)"""
+    """`Baileys 7.3.0`, `whatsmeow 64f7de6`, `Baileys 7.4.0 build 1` for an unreleased build. The stored results keep the name from versions.json."""
     short = version.split("-")[-1][:7] if version.startswith("v0.0.0-") else version.split("+")[0]
+    if n := bench.PINS["libraries"].get(library, {}).get("build"): short += f" build {n}"
     return f"{next(v for k, v in SHOWN.items() if library.startswith(k))} {short}"
 
 

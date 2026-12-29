@@ -109,6 +109,6 @@ The other sizes are `conns-50` and `conns-500`. `python3 tests/made_up.py DIR` w
 
 ## Add or update a library
 
-`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, and start a run for that library. For an unreleased build of Baileys, `pin` takes the full commit instead of a version, and its configurations in `bench.json` carry `"upcoming": true`. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
+`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, and start a run for that library. For an unreleased build of Baileys, `pin` takes the full commit instead of a version, and its configurations in `bench.json` carry `"upcoming": true`. Two builds of the same version have a `build` number in `versions.json`, which the page shows behind the version. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
 
 The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa in `site/brand/`. The font Geist in `site/fonts/` has [its own license](site/fonts/Geist-LICENSE.txt).

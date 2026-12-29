@@ -23,12 +23,14 @@ def words(x):
 
 def load(name):
     if name not in SETS: sys.exit("refused: unknown set")
-    s = json.load(open(f"{HERE}/{name}/set.json")); s["name"] = name; bench.CFG["reference"] = s["reference"]; return s
+    s = json.load(open(f"{HERE}/{name}/set.json")); s["name"] = s["files"] = name
+    if "files_of" in s: s = {**json.load(open(f"{HERE}/{s['files_of']}/set.json")), **s, "files": s["files_of"]}  # the same image and settings with other configurations
+    bench.CFG["reference"] = s["reference"]; return s
 
 
 def basis(s, runner, image=None):
     """The basis of the message results, and all that only this set has."""
-    files = sorted(f for f in glob.glob(f"{HERE}/{s['name']}/**/*", recursive=True) if os.path.isfile(f)) + [f"{HERE}/run.py", f"{HERE}/set.py"]
+    files = sorted(f for f in {g for d in (s["name"], s["files"]) for g in glob.glob(f"{HERE}/{d}/**/*", recursive=True)} if os.path.isfile(f)) + [f"{HERE}/run.py", f"{HERE}/set.py"]
     return {**bench.basis(runner, image), "set": s["name"], "setCode": sha(*(open(f, "rb").read() for f in files))}
 
 
@@ -51,8 +53,8 @@ def plan(a):
 
 def build(a):
     s = load(a.set); args = {"BASE": bench.IMAGE, **{k: bench.PINS["images"][k] for k in ("GO_IMAGE", "RUST_IMAGE", "NODE_IMAGE")}}
-    text = open(f"{HERE}/{a.set}/Dockerfile").read()
-    sys.exit(docker("build", "--progress", "plain", *(x for k, v in args.items() if f"ARG {k}\n" in text for x in ("--build-arg", f"{k}={v}")), "-f", f"{HERE}/{a.set}/Dockerfile", "-t", s["image"], ROOT).returncode)
+    text = open(f"{HERE}/{s['files']}/Dockerfile").read()
+    sys.exit(docker("build", "--progress", "plain", *(x for k, v in args.items() if f"ARG {k}\n" in text for x in ("--build-arg", f"{k}={v}")), "-f", f"{HERE}/{s['files']}/Dockerfile", "-t", s["image"], ROOT).returncode)
 
 
 # ---- run --------------------------------------------------------------------
@@ -164,18 +166,22 @@ def report(a):
             x = [y for r in rs for y in r["runs"] if y["config"] == k]
             if x: text.append(f"| {k} | {len(x)}, {sum(y['correct'] for y in x)} | {m(k, 'dmP50', 2)} | {m(k, 'dmP99', 1)} | {m(k, 'groupP50', 2)} | {m(k, 'firstP50', 0)} | {m(k, 'cpuMixed', 2)} | {m(k, 'cpuDm', 2)} | {m(k, 'idleMB', 0)} | {m(k, 'peakMB', 0)} | {m(k, 'connectS', 1)} |")
         text += [f"| {k} | {v} |" + " |" * 9 for k, v in s["empty"].items()] + [""]
-        text += [f"Against the same library with `{s['pairs']}`, in the same round:", "", "| | " + " | ".join(bench.METRICS[k][0] for k in ("dmP50", "dmP99", "groupP50", "firstP50", "cpuMixed", "cpuDm", "peakMB", "connectS")) + " |", "|---|" + "---:|" * 8]
-        for k in s["configs"]:
-            base = f"{k.split('/')[0]}/{s['pairs']}"; cols = []
-            if k == base: continue
-            for name in ("dmP50", "dmP99", "groupP50", "firstP50", "cpuMixed", "cpuDm", "peakMB", "connectS"):
-                q = []
-                for r in rs:
-                    v, b = ([x["metrics"][name] for x in r["runs"] if x["config"] == n and x["status"] == "ok" and x["metrics"][name] is not None] for n in (k, base))
-                    if v and b: q.append(statistics.mean(v) / statistics.mean(b))
-                cols.append(show(q, 2) and show(q, 2) + "×")
-            if any(cols): text.append(f"| {k} | " + " | ".join(cols) + " |")
-        if s["name"] == "stores":
+        tables = [(f"Against the same library with `{s['pairs']}`, in the same round:", lambda k: f"{k.split('/')[0]}/{s['pairs']}")]
+        if "versus" in s: tables.insert(0, (f"`{s['versus'][0]}` against `{s['versus'][1]}` with the same setup, in the same round. Below 1 is less time, CPU or memory:", lambda k: k.replace(s["versus"][0] + "/", s["versus"][1] + "/")))
+        for title, other in tables:
+            text += [title, "", "| | " + " | ".join(bench.METRICS[k][0] for k in ("dmP50", "dmP99", "groupP50", "firstP50", "cpuMixed", "cpuDm", "peakMB", "connectS")) + " |", "|---|" + "---:|" * 8]
+            for k in s["configs"]:
+                base = other(k); cols = []
+                if k == base: continue
+                for name in ("dmP50", "dmP99", "groupP50", "firstP50", "cpuMixed", "cpuDm", "peakMB", "connectS"):
+                    q = []
+                    for r in rs:
+                        v, b = ([x["metrics"][name] for x in r["runs"] if x["config"] == n and x["status"] == "ok" and x["metrics"][name] is not None] for n in (k, base))
+                        if v and b: q.append(statistics.mean(v) / statistics.mean(b))
+                    cols.append(show(q, 2) and show(q, 2) + "×")
+                if any(cols): text.append(f"| {k} | " + " | ".join(cols) + " |")
+            text += [""]
+        if "postgres" in s:
             text += ["", "| | Setup | Durability | Changes saved per message, mixed / direct | SQL statements per message, mixed / direct | Messages to Postgres and back per message, mixed | Postgres CPU per message, mixed, ms | Postgres idle / peak memory, MB | Written to disk per message, mixed, kB | One question to Postgres, ms | A safe write of 4 kB on this disk, ms | Connections to Postgres | Size of the database, MB | Changes saved per message, group of 32 | SQL statements per message, group of 32 | New connections to Postgres per message, direct / group of 32 |", "|---|---|---|" + "---:|" * 13]
             for k, c in s["configs"].items():
                 if not c.get("store") or not good(k): continue
