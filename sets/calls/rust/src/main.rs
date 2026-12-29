@@ -98,8 +98,8 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
     within(60, "login", ready.recv()).await?;
     Ok(Peer { bot, calls, msgs, mic, source, speaker, sink })
 }
-/// The account, not its device: what lid() returns names the device too.
-fn address(p: &Peer) -> Result<whatsapp_rust::Jid, AnyError> { Ok(p.bot.client().lid().ok_or("no address")?.to_non_ad()) }
+/// The account by its phone number, as in the other clients, and not one of its devices.
+fn address(p: &Peer) -> Result<whatsapp_rust::Jid, AnyError> { Ok(p.bot.client().pn().ok_or("no address")?.to_non_ad()) }
 async fn prime(a: &Peer, b: &Peer) -> Result<(), AnyError> {
     let mut m = waproto::whatsapp::Message::default(); m.conversation = Some("hello".into());
     a.bot.client().send_message(address(b)?, m).await?;
