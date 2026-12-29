@@ -5,6 +5,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/sets"]
 import bench, calls
 
+REFERENCE, SERVER = bench.CFG["reference"], bench.CFG["server"]
+
 SIDE = {"offered": 100, "submitted": 100, "verified": 99, "repeated": 0, "lateFeed": 0, "firstAudioMs": 400.0, "ordered": True, "wrongSide": False, "silent": False, "private": 1}
 
 
@@ -32,9 +34,17 @@ class Calls(unittest.TestCase):
         try:
             with unittest.mock.patch.dict(calls.SET, {"server": None}), self.assertRaises(SystemExit): calls.pin()
             with unittest.mock.patch.dict(calls.SET, {"server": {"file": "other"}}): calls.pin(); self.assertEqual(bench.CFG["server"]["file"], "other")
-        finally: bench.CFG["server"] = before
+        finally: bench.CFG["server"] = before; bench.CFG["reference"] = REFERENCE
         if calls.SET["server"]:
             self.assertTrue(re.fullmatch(r"[0-9a-f]{40}", calls.SET["server"]["commit"]) and re.fullmatch(r"[0-9a-f]{64}", calls.SET["server"]["sha256"])); self.assertNotEqual(calls.SET["server"]["sha256"], before["sha256"])
+
+    def test_a_round_runs_every_library_in_both_lengths(self):
+        ran = []
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch("builtins.print"), unittest.mock.patch.object(calls, "one", lambda *a: ran.append(a) or result()), unittest.mock.patch.object(bench, "server_id", lambda: None), unittest.mock.patch.object(bench, "machine", dict):
+            try: calls.round_(type("A", (), {"configs": "all", "out": d, "calls": 1, "round": 3, "network": "none", "seconds": [6, 30], "runner": "ubuntu-24.04-arm"}))
+            finally: bench.CFG["server"], bench.CFG["reference"] = SERVER, REFERENCE
+            self.assertEqual(len(json.load(open(f"{d}/calls-1-3-none.json"))["runs"]), 16)
+        for seconds in (6, 30): self.assertEqual({a[0] for a in ran if a[2] == seconds}, set(calls.SET["configs"])); self.assertEqual(sum(a[0] == calls.SET["reference"] for a in ran if a[2] == seconds), 2)
 
     def test_the_report_shows_runs_that_failed(self):
         with tempfile.TemporaryDirectory() as d:

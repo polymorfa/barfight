@@ -17,6 +17,7 @@ def pin():
     """The calls need another image of the test server than the messages. Only this process looks at that pin."""
     if not SET["server"]: sys.exit("refused: there is no test server with calls yet")
     bench.CFG["server"] = {**bench.CFG["server"], **SET["server"]}
+    bench.CFG["reference"] = SET["reference"]  # bench.order() runs it twice
 
 
 def basis(runner):
