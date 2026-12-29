@@ -1,4 +1,4 @@
-# The JavaScript clients as executables of `bun compile`: with the JavaScript inside (--no-aot) and compiled to machine code (experimental).
+# The JavaScript clients compiled ahead of time to machine code with `bun compile --aot` (experimental).
 # Built on top of the image of the message results, which stays as it is.
 ARG BASE
 FROM ${BASE} AS compile

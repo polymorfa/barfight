@@ -7,10 +7,8 @@
   "cells": { "50": { "n": 50, "runTimeoutMinutes": 18 }, "250": { "n": 250, "runTimeoutMinutes": 20 } },
   "configs": {
     "baileys-7.4.0/bun": { "lib": "baileys-7.4.0", "runtime": "bun" },
-    "baileys-7.4.0/bundle": { "lib": "baileys-7.4.0", "runtime": "/app/bin/baileys-7.4.0.bundle.sh" },
     "baileys-7.4.0/aot": { "lib": "baileys-7.4.0", "runtime": "/app/bin/baileys-7.4.0.aot.sh" },
     "zapo/bun": { "lib": "zapo", "runtime": "bun" },
-    "zapo/bundle": { "lib": "zapo", "runtime": "/app/bin/zapo.bundle.sh" },
     "zapo/aot": { "lib": "zapo", "runtime": "/app/bin/zapo.aot.sh" }
   },
   "empty": {},
