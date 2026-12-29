@@ -56,7 +56,7 @@ def clean(r):
     """Only known numbers and known words leave the runner."""
     ok = ("ok", "timeout", "client-died", "outside-host", "out-of-memory", "server-error", "server-stalled", "run-killed", "harness-error"); a = r.get("audio") if isinstance(r.get("audio"), dict) else {}
     text = " ".join([str(r.get("why") or "")] + [str(x.get("text")) for x in r.get("errors") or []])
-    return {"status": r.get("status") if r.get("status") in ok else "client-died", "correct": r.get("correct") is True, "serverLimited": r.get("serverLimited") is True, "lines": [k for k in SET["logLines"] if k in text], **{k: number(r.get(k)) for k in NUMBERS},
+    return {"status": r.get("status") if r.get("status") in ok else "client-died", "correct": r.get("correct") is True, "serverLimited": r.get("serverLimited") is True, "lines": [k for k in SET["logLines"] if k in text] + ([k for k in bench.LOG_LINES if len(k) > 12 and k in text][:6] if r.get("status") != "ok" else []), **{k: number(r.get(k)) for k in NUMBERS},
             "audio": {k: number(a.get(k)) for k in AUDIO}, "directions": [{k: x.get(k) if isinstance(x.get(k), bool) else number(x.get(k)) for k in SIDE} for x in a.get("directions") or []]}
 
 

@@ -14,6 +14,11 @@ def result(**over): return {"status": "ok", "correct": True, "cpuMsPerCallSecond
 
 
 class Calls(unittest.TestCase):
+    def test_a_run_that_ended_early_names_known_lines_of_the_library_and_nothing_else(self):
+        line = "Companion prekey message with an unverifiable ADV identity; requesting retry"
+        c = calls.clean({"status": "client-died", "why": f"no first message exit=2 1 warn {line} private words"})
+        self.assertIn(line, c["lines"]); self.assertNotIn("private", json.dumps(c)); self.assertNotIn(line, calls.clean({"status": "ok", "why": line})["lines"])
+
     def test_the_basis_of_the_message_results_is_untouched(self):
         before = bench.basis("ubuntu-24.04-arm"); b = calls.basis("ubuntu-24.04-arm")
         self.assertEqual({k: b[k] for k in ("workload", "images")}, {k: before[k] for k in ("workload", "images")}); self.assertIn("setCode", b); self.assertEqual(before, bench.basis("ubuntu-24.04-arm"))
