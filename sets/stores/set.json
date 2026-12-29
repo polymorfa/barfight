@@ -1,0 +1,37 @@
+{
+  "title": "SQLite and Postgres",
+  "image": "barfight-stores",
+  "reference": "baileys-7.3.0/memory",
+  "pairs": "memory",
+  "cpus": { "harness": "0", "client": "1-2", "database": "3" },
+  "cells": { "50": { "n": 50, "runTimeoutMinutes": 18 }, "250": { "n": 250, "runTimeoutMinutes": 20 } },
+  "postgres": {
+    "image": "postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0",
+    "initdb": "--encoding=UTF8 --locale=C",
+    "settings": { "shared_preload_libraries": "pg_stat_statements" }
+  },
+  "configs": {
+    "baileys-7.3.0/memory": { "lib": "baileys-7.3.0", "runtime": "node" },
+    "baileys-7.3.0/sqlite": { "lib": "baileys-7.3.0", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL; one file per account" },
+    "baileys-7.4.0/memory": { "lib": "baileys-7.4.0", "runtime": "node" },
+    "baileys-7.4.0/sqlite": { "lib": "baileys-7.4.0+sqlite", "runtime": "node", "opts": ["sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL, and FULL for single changes that the library marks" },
+    "baileys-7.4.0/postgres": { "lib": "baileys-7.4.0+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "durability": "synchronous_commit=on" },
+    "baileys-7.4.0/postgres-1ms": { "lib": "baileys-7.4.0+postgres", "runtime": "node", "opts": ["sqlite"], "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on" },
+    "zapo/memory": { "lib": "zapo", "runtime": "node" },
+    "zapo/sqlite": { "lib": "zapo+sqlite", "runtime": "node", "store": "sqlite", "durability": "WAL, synchronous=NORMAL" },
+    "zapo/postgres": { "lib": "zapo+postgres", "runtime": "node", "store": "postgres", "durability": "synchronous_commit=on" },
+    "zapo/postgres-1ms": { "lib": "zapo+postgres", "runtime": "node", "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on" },
+    "whatsmeow/memory": { "lib": "whatsmeow", "runtime": "go" },
+    "whatsmeow/sqlite": { "lib": "whatsmeow", "runtime": "go", "opts": ["store:sqlite"], "store": "sqlite", "durability": "rollback journal, synchronous=FULL" },
+    "whatsmeow/postgres": { "lib": "whatsmeow", "runtime": "go", "opts": ["store:postgres"], "store": "postgres", "durability": "synchronous_commit=on" },
+    "whatsmeow/postgres-1ms": { "lib": "whatsmeow", "runtime": "go", "opts": ["store:postgres"], "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on" },
+    "hypermeow/memory": { "lib": "hypermeow", "runtime": "go" },
+    "hypermeow/sqlite": { "lib": "hypermeow", "runtime": "go", "opts": ["store:sqlite"], "store": "sqlite", "durability": "rollback journal, synchronous=FULL" },
+    "hypermeow/postgres": { "lib": "hypermeow", "runtime": "go", "opts": ["store:postgres"], "store": "postgres", "durability": "synchronous_commit=on" },
+    "hypermeow/postgres-1ms": { "lib": "hypermeow", "runtime": "go", "opts": ["store:postgres"], "store": "postgres", "delayMs": 1, "durability": "synchronous_commit=on" },
+    "whatsapp-rust/memory": { "lib": "whatsapp-rust", "runtime": "rust" },
+    "whatsapp-rust/sqlite": { "lib": "whatsapp-rust", "runtime": "rust", "opts": ["store:sqlite"], "store": "sqlite", "durability": "WAL, synchronous=NORMAL" }
+  },
+  "empty": { "baileys-7.3.0/postgres": "ships no Postgres store", "whatsapp-rust/postgres": "ships no Postgres store" },
+  "logLines": ["database is locked", "database table is locked", "too many clients already", "remaining connection slots are reserved", "timeout exceeded when trying to connect", "Query read timeout", "Connection terminated", "no answer within", "deadlock detected", "bad connection", "connection reset", "context deadline exceeded", "store locked for", "busy/locked", "RetriesExhausted", "retries exhausted", "disk I/O error", "disk is full", "no such table", "does not exist", "violates", "cannot start a transaction within a transaction"]
+}

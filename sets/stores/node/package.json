@@ -1,0 +1,1 @@
+{ "private": true, "type": "module", "dependencies": { "@zapo-js/store-postgres": "1.4.0", "@zapo-js/store-sqlite": "1.5.0", "pg": "8.23.1" } }

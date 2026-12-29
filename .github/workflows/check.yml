@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [test_bench, test_judge, test_publish, test_run]
+        part: [test_bench, test_judge, test_publish, test_run, test_sets]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,77 @@
+"""python3 -m unittest tests/test_sets.py"""
+import json, os, struct, sys, tempfile, unittest, unittest.mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, f"{ROOT}/harness", f"{ROOT}/sets"]
+import bench, set as sets
+
+REFERENCE = bench.CFG["reference"]
+
+
+def result(**over):
+    phases = {p["name"]: {"overloaded": False, "deliveries": 100, "cpuMsPerMessage": 2, "otherCores": 0.5, "stealCores": 0, "latency": {"p50": 5, "p99": 9}} for p in bench.WORK["phases"]}
+    counts = {p: {k: 0 for k in bench.COUNTS} for p in bench.PHASES}
+    return {"status": "ok", "correct": True, "peakMB": 100, "idleMB": 50, "connect": {"wallMs": 3000}, "phases": phases, "correctness": counts, "prime": {"empty": True}, "wallS": 200, "errors": [],
+            "store": {"kind": "postgres", "roundTripMs": 1.1, "peakMB": 80, "secret": "x", "phases": {p: {"writes": 200, "cpuMs": 6000, "secret": 1} for p in phases}}, **over}
+
+
+class Sets(unittest.TestCase):
+    def tearDown(self): bench.CFG["reference"] = REFERENCE
+
+    def test_the_basis_of_the_message_results_is_untouched_by_sets(self):
+        before = bench.basis("ubuntu-24.04-arm")
+        for name in sets.SETS:
+            b = sets.basis(sets.load(name), "ubuntu-24.04-arm"); bench.CFG["reference"] = REFERENCE
+            self.assertIn("setCode", b); self.assertNotIn("setCode", before); self.assertEqual({k: b[k] for k in ("workload", "server", "images")}, {k: before[k] for k in ("workload", "server", "images")})
+        self.assertEqual(before, bench.basis("ubuntu-24.04-arm"))
+
+    def test_every_configuration_is_complete(self):
+        for name in sets.SETS:
+            s = sets.load(name); self.assertIn(s["reference"], s["configs"])
+            for k, c in s["configs"].items():
+                self.assertIn(f"{k.split('/')[0]}/{s['pairs']}", s["configs"]); self.assertIn(c["lib"].split("+")[0], bench.PINS["libraries"]); self.assertEqual("store" in c, "durability" in c)
+            if "postgres" in s: self.assertIn("@sha256:", s["postgres"]["image"])
+            self.assertFalse(set(s["configs"]) & set(s["empty"]))
+
+    def test_the_versions_are_those_of_the_message_results(self):
+        for lib in ("whatsmeow", "hypermeow"):
+            x = bench.PINS["libraries"][lib]; self.assertIn(f"\t{x['package']} {x['version']}\n", open(f"{ROOT}/sets/stores/go/{lib}.mod").read())
+        lock = json.load(open(f"{ROOT}/sets/stores/node/package-lock.json"))["packages"]; self.assertTrue(all("integrity" in v for k, v in lock.items() if k))
+
+    def test_only_known_numbers_and_texts_leave_the_container(self):
+        s = sets.load("stores"); c = sets.clean(s, result(errors=[{"text": "warn | database is locked | /private", "n": 3}, {"text": "private words", "n": 1}]))
+        self.assertNotIn("secret", json.dumps(c)); self.assertNotIn("private", json.dumps(c)); self.assertEqual(c["storeLines"], {"database is locked": 3}); self.assertEqual(sets.per({**c}, "dm", "writes"), 2)
+        self.assertAlmostEqual(c["load"]["mixed"]["otherCores"], 0.5 - 6000 / 30000)
+
+    def test_the_reason_of_an_early_end(self):
+        s = sets.load("stores"); f = lambda t, status="client-died": sets.why(s, {"status": status, "why": t})
+        self.assertEqual(f("['load: store: no such file'] exit=2 private"), "load: store: no such file'"); self.assertEqual(f("connect: pq: sorry, too many clients already private"), "too many clients already")
+        self.assertEqual(f("private words"), "not known"); self.assertEqual(f("private words", "server-error"), "not known"); self.assertEqual(f("no Postgres", "server-error"), "no Postgres")
+
+    def test_a_choice_always_has_the_reference(self):
+        s = sets.load("stores"); self.assertEqual(sets.choice(s, "zapo/sqlite"), [s["reference"], "zapo/sqlite"]); self.assertEqual(len(sets.choice(s, "all")), len(s["configs"]))
+        with self.assertRaises(SystemExit): sets.choice(s, "nothing")
+
+    def test_the_report_shows_a_run_that_failed_and_the_empty_cells(self):
+        s = sets.load("stores"); ok = sets.clean(s, result()); dead = sets.clean(s, {"status": "client-died", "why": "exit 1"})
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({"set": "stores", "cell": "50", "round": 1, "machine": {"cpu": "N2"}, "runs": [{"config": "zapo/memory", **ok}, {"config": "zapo/postgres", **ok}, {"config": "whatsmeow/sqlite", **dead}]}, open(f"{d}/a.json", "w"))
+            with unittest.mock.patch("builtins.print"): sets.report(type("A", (), {"dir": d, "out": f"{d}/r.md"}))
+            t = open(f"{d}/r.md").read()
+        self.assertIn("whatsmeow/sqlite: client-died: exit 1", t); self.assertIn("| whatsapp-rust/postgres | ships no Postgres store |", t); self.assertIn("| zapo/postgres | 1.00× |", t)
+
+
+class Counters(unittest.TestCase):
+    """How sets/run.py counts the changes in a SQLite file, checked against SQLite itself."""
+    def test_changes_of_both_journals(self):
+        import sqlite3
+        src = open(f"{ROOT}/sets/run.py").read(); space = {"glob": __import__("glob"), "struct": struct}; body = src[src.index("def sqlite_writes"):src.index("class Store:")]
+        for mode in ("wal", "delete"):
+            with tempfile.TemporaryDirectory() as d:
+                exec(body, space); space["DIR"] = d; db = sqlite3.connect(f"{d}/a.db", isolation_level=None); db.execute(f"PRAGMA journal_mode={mode}"); db.execute("CREATE TABLE t (x)"); first = space["sqlite_writes"]()
+                for i in range(7): db.execute("INSERT INTO t VALUES (?)", (i,))
+                db.execute("SELECT * FROM t").fetchall(); db.execute("BEGIN"); db.execute("INSERT INTO t VALUES (8)"); db.execute("INSERT INTO t VALUES (9)"); db.execute("COMMIT")
+                self.assertEqual(space["sqlite_writes"]() - first, 8, mode); db.close()
+
+
+if __name__ == "__main__": unittest.main()

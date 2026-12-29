@@ -1,0 +1,18 @@
+{
+  "title": "Bun compiled ahead of time (experimental)",
+  "image": "barfight-bun-aot",
+  "reference": "baileys-7.4.0/bun",
+  "pairs": "bun",
+  "cpus": { "harness": "0", "client": "1-3" },
+  "cells": { "50": { "n": 50, "runTimeoutMinutes": 18 }, "250": { "n": 250, "runTimeoutMinutes": 20 } },
+  "configs": {
+    "baileys-7.4.0/bun": { "lib": "baileys-7.4.0", "runtime": "bun" },
+    "baileys-7.4.0/bundle": { "lib": "baileys-7.4.0", "runtime": "/app/bin/baileys-7.4.0.bundle.sh" },
+    "baileys-7.4.0/aot": { "lib": "baileys-7.4.0", "runtime": "/app/bin/baileys-7.4.0.aot.sh" },
+    "zapo/bun": { "lib": "zapo", "runtime": "bun" },
+    "zapo/bundle": { "lib": "zapo", "runtime": "/app/bin/zapo.bundle.sh" },
+    "zapo/aot": { "lib": "zapo", "runtime": "/app/bin/zapo.aot.sh" }
+  },
+  "empty": {},
+  "logLines": ["internal AOT error", "read-only", "MODULE_NOT_FOUND", "is not a function", "undefined is not", "Cannot find module"]
+}
