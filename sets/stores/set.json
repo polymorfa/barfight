@@ -3,6 +3,7 @@
   "image": "barfight-stores",
   "reference": "baileys-7.3.0/memory",
   "pairs": "memory",
+  "rounds": 8,
   "cpus": { "harness": "0", "client": "1-2", "database": "3" },
   "cells": { "50": { "n": 50, "runTimeoutMinutes": 18 }, "250": { "n": 250, "runTimeoutMinutes": 20 } },
   "postgres": {
