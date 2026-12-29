@@ -1,0 +1,6 @@
+*
+!clients/go/memstore.go
+!sets/calls
+**/target
+**/node_modules
+**/__pycache__

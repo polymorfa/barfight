@@ -1,0 +1,47 @@
+"""python3 -m unittest tests/test_calls.py"""
+import json, os, re, sys, tempfile, unittest, unittest.mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, f"{ROOT}/sets"]
+import bench, calls
+
+SIDE = {"offered": 100, "submitted": 100, "verified": 99, "repeated": 0, "lateFeed": 0, "firstAudioMs": 400.0, "ordered": True, "wrongSide": False, "silent": False, "private": 1}
+
+
+def result(**over): return {"status": "ok", "correct": True, "cpuMsPerCallSecond": 90, "idleMB": 50, "peakMB": 90, "private": "x", "errors": [], "audio": {"delayP50Ms": 120, "missing": 1, "offered": 100, "directions": [SIDE, SIDE], "private": 1}, **over}
+
+
+class Calls(unittest.TestCase):
+    def test_the_basis_of_the_message_results_is_untouched(self):
+        before = bench.basis("ubuntu-24.04-arm"); b = calls.basis("ubuntu-24.04-arm")
+        self.assertEqual({k: b[k] for k in ("workload", "images")}, {k: before[k] for k in ("workload", "images")}); self.assertIn("setCode", b); self.assertEqual(before, bench.basis("ubuntu-24.04-arm"))
+
+    def test_the_versions_are_those_of_the_message_results(self):
+        libs = bench.PINS["libraries"]; read = lambda f: open(f"{ROOT}/sets/calls/{f}").read()
+        for lib in ("whatsmeow", "hypermeow"): self.assertIn(f"\t{libs[lib]['package']} {libs[lib]['version']}\n", read(f"go/{lib}.mod"))
+        self.assertIn(f'name = "whatsapp-rust"\nversion = "{libs["whatsapp-rust"]["version"]}"', read("rust/Cargo.lock"))
+        for folder, lib in (("baileys", "baileys-7.3.0"), ("zapo", "zapo")):
+            lock = json.loads(read(f"node/{folder}/package-lock.json"))["packages"]; self.assertEqual(lock[f"node_modules/{libs[lib]['package']}"]["version"], libs[lib]["version"]); self.assertTrue(all("integrity" in v for k, v in lock.items() if k))
+
+    def test_only_known_numbers_and_texts_leave_the_container(self):
+        c = calls.clean(result(errors=[{"text": "warn ICE failed for private", "n": 1}])); self.assertNotIn("private", json.dumps(c)); self.assertEqual(c["lines"], ["ICE"]); self.assertEqual(c["directions"][0]["verified"], 99); self.assertIs(c["directions"][0]["ordered"], True)
+        self.assertEqual(calls.clean({"status": "private"})["status"], "client-died")
+
+    def test_the_server_with_calls_is_a_pin_of_its_own(self):
+        before = dict(bench.CFG["server"])
+        try:
+            with unittest.mock.patch.dict(calls.SET, {"server": None}), self.assertRaises(SystemExit): calls.pin()
+            with unittest.mock.patch.dict(calls.SET, {"server": {"file": "other"}}): calls.pin(); self.assertEqual(bench.CFG["server"]["file"], "other")
+        finally: bench.CFG["server"] = before
+        if calls.SET["server"]:
+            self.assertTrue(re.fullmatch(r"[0-9a-f]{40}", calls.SET["server"]["commit"]) and re.fullmatch(r"[0-9a-f]{64}", calls.SET["server"]["sha256"])); self.assertNotEqual(calls.SET["server"]["sha256"], before["sha256"])
+
+    def test_the_report_shows_runs_that_failed(self):
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({"set": "calls", "calls": 1, "round": 0, "network": "none", "runs": [{"config": "zapo/node", "seconds": 6, **calls.clean(result())}, {"config": "whatsmeow", "seconds": 6, **calls.clean({"status": "client-died", "why": "no answer"})}]}, open(f"{d}/a.json", "w"))
+            with unittest.mock.patch("builtins.print"): calls.report(type("A", (), {"dir": d, "out": f"{d}/r.md"}))
+            t = open(f"{d}/r.md").read()
+        self.assertIn("| zapo/node | 1, 1 | 99.0 % | 90.0 |", t); self.assertIn("client-died, no answer", t)
+
+
+if __name__ == "__main__": unittest.main()

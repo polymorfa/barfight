@@ -1,0 +1,24 @@
+[package]
+name = "rust-calls"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+whatsapp-rust = { version = "=0.9.0", features = ["voip"] }
+wacore = "=0.9.0"
+waproto = "=0.9.0"
+whatsapp-rust-tokio-transport = "=0.9.0"
+whatsapp-rust-ureq-http-client = "=0.9.0"
+ureq = { version = "3.3.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "io-std", "io-util"] }
+serde_json = "1"
+log = { version = "0.4", features = ["std"] }
+async-channel = "2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

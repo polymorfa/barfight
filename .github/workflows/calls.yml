@@ -1,0 +1,124 @@
+name: Calls
+
+# Voice calls, beside the message results. By hand only. Nothing here changes the results page.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: Only build the clients, or also make calls
+        type: choice
+        options: [build, calls]
+        default: build
+      calls:
+        description: Calls at a time
+        type: choice
+        options: ['1', '5', '10']
+        default: '1'
+      seconds:
+        description: Length of the measured part, 6 or 30, or both with a comma
+        type: string
+        default: '6,30'
+      network:
+        description: Loopback only, or a network with an address of its own and no way out
+        type: choice
+        options: [none, internal]
+        default: none
+      configs:
+        description: all, or names from calls.json with commas. The reference always runs too
+        type: string
+        default: all
+      round:
+        description: Number of the round, for the order of the libraries
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calls-${{ inputs.what }}-${{ inputs.calls }}-${{ inputs.network }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Adds the call clients to the image of the message results. This job has no secret.
+  clients:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 bench.py check
+      - id: key
+        env:
+          BASE: clients-ubuntu-24.04-arm-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+          KEY: set-calls-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**', 'sets/calls/**', '!sets/calls/calls.json') }}
+        run: printf 'base=%s\nkey=%s\n' "$BASE" "$KEY" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: set-clients.tar.zst
+          key: ${{ steps.key.outputs.key }}
+      # The image of the message results is only read here, never written.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        id: base
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients.tar.zst
+          key: ${{ steps.key.outputs.base }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          FOUND: ${{ steps.base.outputs.cache-hit }}
+        run: |
+          if [ "$FOUND" = true ]; then zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst; else python3 bench.py build; fi
+          python3 sets/calls.py build
+          docker save barfight-calls | zstd -q -T0 -o set-clients.tar.zst
+
+  round:
+    needs: clients
+    if: inputs.what == 'calls' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    environment: benchmark
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # First of all, before any library is on the machine: fetch the private test server and forget its key. The same code as bench.py server, with the pin of calls.json.
+      - name: Fetch the test server
+        env:
+          TEST_SERVER_KEY: ${{ secrets.TEST_SERVER_KEY }}
+        run: python3 sets/calls.py server
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: set-clients.tar.zst
+          key: ${{ needs.clients.outputs.key }}
+          fail-on-cache-miss: true
+      - run: zstd -dc set-clients.tar.zst | docker load -q && rm set-clients.tar.zst
+      - name: Every library in turn
+        env:
+          CALLS: ${{ inputs.calls }}
+          SECONDS_: ${{ inputs.seconds }}
+          CONFIGS: ${{ inputs.configs }}
+          ROUND: ${{ inputs.round }}
+          NETWORK: ${{ inputs.network }}
+        run: python3 sets/calls.py round --calls "$CALLS" --seconds "$SECONDS_" --configs "$CONFIGS" --round "$ROUND" --network "$NETWORK" --out out
+      - name: Remove the test server
+        if: always()
+        run: docker rmi -f "$(docker image inspect -f '{{.Id}}' test-server)" >/dev/null 2>&1 || true
+      - if: always()
+        run: python3 sets/calls.py report out --out report.md >/dev/null && cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: set-calls-${{ inputs.calls }}-${{ inputs.network }}-${{ inputs.round }}
+          path: out/*.json
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true # for a job that is run again
