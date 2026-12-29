@@ -22,5 +22,5 @@
     "hypermeow": { "lib": "hypermeow", "calls": "meowcaller 59cb69003f2b" },
     "whatsapp-rust": { "lib": "whatsapp-rust", "calls": "its own feature voip" }
   },
-  "logLines": ["two sessions with one account", "no login", "no first message", "no answer", "undecryptable", "MODULE_NOT_FOUND", "Cannot find module", "ERR_DLOPEN_FAILED", "ICE", "DTLS", "no candidate", "certificate", "Segmentation fault", "SIGSEGV", "panic"]
+  "logLines": ["two sessions with one account", "no login", "no first message", "no answer", "undecryptable", "The operation was aborted due to timeout", "No known LID for the call peer", "No callable devices for the peer", "No devices to key", "Missing call device identity", "Socket disconnected", "Call ack cancelled", "is not ringing", "is being accepted", "call media failed", "CallManager was destroyed", "Timed out opening the relay channel", "Relay channel closed before opening", "Could not negotiate the relay connection", "Relay peer connection failed", "Relay ICE connection failed", "Relay data channel failed", "Connection Closed", "Timed Out", "Connection Terminated", "TypeError", "RangeError", "MODULE_NOT_FOUND", "Cannot find module", "ERR_DLOPEN_FAILED", "ICE", "DTLS", "no candidate", "certificate", "Segmentation fault", "SIGSEGV", "panic"]
 }
