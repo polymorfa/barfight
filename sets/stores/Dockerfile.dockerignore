@@ -1,0 +1,8 @@
+*
+!clients/go
+!clients/rust
+!sets/run.py
+!sets/stores
+clients/rust/target
+**/node_modules
+**/__pycache__
