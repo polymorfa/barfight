@@ -85,6 +85,7 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
                 match &*event {
                     Event::PairingQrCode(q) => { let qr = q.code.clone(); tokio::task::spawn_blocking(move || if let Err(e) = scan(&control, &qr) { note(format!("error {e}")) }); }
                     Event::Connected(_) => { tokio::spawn(async move {
+                        if let Err(e) = client.presence().set_available().await { note(format!("warn presence failed {e}")) }
                         while !client.persistence_manager().get_device_snapshot().server_has_prekeys { tokio::time::sleep(Duration::from_millis(5)).await }
                         let _ = up.try_send(());
                     }); }
@@ -98,8 +99,8 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
     within(60, "login", ready.recv()).await?;
     Ok(Peer { bot, calls, msgs, mic, source, speaker, sink })
 }
-/// The account by its phone number, as in the other clients, and not one of its devices.
-fn address(p: &Peer) -> Result<whatsapp_rust::Jid, AnyError> { Ok(p.bot.client().pn().ok_or("no address")?.to_non_ad()) }
+/// The account and not one of its devices. The same kind of address as in the message results.
+fn address(p: &Peer) -> Result<whatsapp_rust::Jid, AnyError> { Ok(p.bot.client().lid().ok_or("no address")?.to_non_ad()) }
 async fn prime(a: &Peer, b: &Peer) -> Result<(), AnyError> {
     let mut m = waproto::whatsapp::Message::default(); m.conversation = Some("hello".into());
     a.bot.client().send_message(address(b)?, m).await?;
@@ -129,10 +130,10 @@ async fn run() -> Result<(), AnyError> {
     for i in 0..2 { frames.push(std::fs::read(format!("{}{i}.pcm", cfg.audio))?.chunks_exact(1920).map(|f| f.chunks_exact(2).map(|v| i16::from_le_bytes([v[0], v[1]])).collect()).collect()) }
     say("started", json!({}));
     let mut ps = vec![];
-    for _ in 0..cfg.calls {
-        let (a, b) = (Arc::new(open(&cfg, t).await?), Arc::new(open(&cfg, t).await?));
-        prime(&a, &b).await?; prime(&b, &a).await?; ps.extend([a, b]);
-    }
+    for _ in 0..2 * cfg.calls { ps.push(Arc::new(open(&cfg, t).await?)) }
+    // The library goes on with its login steps after it says connected. As in the message results, nothing is sent until they are over.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    for p in ps.chunks_exact(2) { prime(&p[0], &p[1]).await?; prime(&p[1], &p[0]).await? }
     say("paired", json!({})); tokio::time::sleep(Duration::from_secs(3)).await;
     say("dial", json!({}));
     let jobs: Vec<_> = ps.chunks_exact(2).map(|p| tokio::spawn(dial(p[0].clone(), p[1].clone(), t))).collect();
