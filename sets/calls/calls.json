@@ -19,5 +19,5 @@
     "hypermeow": { "lib": "hypermeow", "calls": "meowcaller 59cb69003f2b" },
     "whatsapp-rust": { "lib": "whatsapp-rust", "calls": "its own feature voip" }
   },
-  "logLines": ["no login", "no first message", "no answer", "undecryptable", "MODULE_NOT_FOUND", "Cannot find module", "ERR_DLOPEN_FAILED", "ICE", "DTLS", "no candidate", "certificate", "Segmentation fault", "SIGSEGV", "panic"]
+  "logLines": ["two sessions with one account", "no login", "no first message", "no answer", "undecryptable", "MODULE_NOT_FOUND", "Cannot find module", "ERR_DLOPEN_FAILED", "ICE", "DTLS", "no candidate", "certificate", "Segmentation fault", "SIGSEGV", "panic"]
 }

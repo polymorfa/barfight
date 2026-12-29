@@ -65,7 +65,7 @@ fn scan(control: &str, qr: &str) -> std::io::Result<()> {
 }
 
 // ---- clients and calls --------------------------------------------------------------
-async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
+async fn open(cfg: &Arc<Config>, t: Instant, i: usize) -> Result<Peer, AnyError> {
     let (up, ready) = async_channel::unbounded(); let (offer, calls) = async_channel::unbounded(); let (msg, msgs) = async_channel::unbounded();
     let (mic, source) = async_channel::bounded(4); let (speaker, rx) = async_channel::unbounded::<Vec<i16>>();
     let sink: Sink = Arc::new(Mutex::new((Vec::with_capacity(3000), Vec::with_capacity(960_000))));
@@ -78,14 +78,13 @@ async fn open(cfg: &Arc<Config>, t: Instant) -> Result<Peer, AnyError> {
         .with_transport_factory(TokioWebSocketTransportFactory::new().with_url(cfg.url.clone()))
         .with_http_client(http_client(cfg)).with_runtime(TokioRuntime)
         .with_version((2, 3000, 1027934701)) // the default asks web.whatsapp.com for the current version
-        .with_push_name("bench")
+        .with_push_name(format!("bench-{i}"))
         .on_event_for(&[EventKind::Messages, EventKind::PairingQrCode, EventKind::Connected, EventKind::IncomingCall, EventKind::UndecryptableMessage], move |event, client| {
             let (up, offer, msg, control) = (up.clone(), offer.clone(), msg.clone(), control.clone());
             async move {
                 match &*event {
                     Event::PairingQrCode(q) => { let qr = q.code.clone(); tokio::task::spawn_blocking(move || if let Err(e) = scan(&control, &qr) { note(format!("error {e}")) }); }
                     Event::Connected(_) => { tokio::spawn(async move {
-                        if let Err(e) = client.presence().set_available().await { note(format!("warn presence failed {e}")) }
                         while !client.persistence_manager().get_device_snapshot().server_has_prekeys { tokio::time::sleep(Duration::from_millis(5)).await }
                         let _ = up.try_send(());
                     }); }
@@ -130,10 +129,12 @@ async fn run() -> Result<(), AnyError> {
     for i in 0..2 { frames.push(std::fs::read(format!("{}{i}.pcm", cfg.audio))?.chunks_exact(1920).map(|f| f.chunks_exact(2).map(|v| i16::from_le_bytes([v[0], v[1]])).collect()).collect()) }
     say("started", json!({}));
     let mut ps = vec![];
-    for _ in 0..2 * cfg.calls { ps.push(Arc::new(open(&cfg, t).await?)) }
-    // The library goes on with its login steps after it says connected. As in the message results, nothing is sent until they are over.
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    for p in ps.chunks_exact(2) { prime(&p[0], &p[1]).await?; prime(&p[1], &p[0]).await? }
+    for i in 0..cfg.calls {
+        let (a, b) = (Arc::new(open(&cfg, t, 2 * i).await?), Arc::new(open(&cfg, t, 2 * i + 1).await?));
+        prime(&a, &b).await?; prime(&b, &a).await?; ps.extend([a, b]);
+    }
+    let mut own: Vec<String> = vec![]; for p in &ps { own.push(address(p)?.to_string()) }
+    own.sort(); own.dedup(); if own.len() != ps.len() { return Err("two sessions with one account".into()) }
     say("paired", json!({})); tokio::time::sleep(Duration::from_secs(3)).await;
     say("dial", json!({}));
     let jobs: Vec<_> = ps.chunks_exact(2).map(|p| tokio::spawn(dial(p[0].clone(), p[1].clone(), t))).collect();

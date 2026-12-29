@@ -240,6 +240,13 @@ func main() {
 			}
 		}
 	}
+	own := map[string]bool{}
+	for _, p := range ps {
+		own[p.c.Store.ID.ToNonAD().String()] = true
+	}
+	if len(own) != len(ps) {
+		check(errors.New("two sessions with one account"))
+	}
 	say("paired", nil)
 	time.Sleep(3 * time.Second)
 	say("dial", nil)

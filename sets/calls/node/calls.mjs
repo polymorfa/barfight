@@ -79,6 +79,7 @@ for (let i = 0; i < 2 * cfg.calls; i++) {
 		await within(peers[to].primed, 10000, 'first message')
 	}
 }
+if (new Set(peers.map((p) => p.jid)).size !== peers.length) throw new Error('two sessions with one account')
 say('paired'); await sleep(3000)
 say('dial')
 await within(Promise.all(peers.filter((_, i) => i % 2 === 0).map((a, k) => dial(a, peers[2 * k + 1]))), 30000, 'answer')
