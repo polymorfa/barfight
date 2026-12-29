@@ -31,9 +31,8 @@ on:
         type: boolean
         default: false
   # Every Sunday: all libraries, 50, 250 and 500 connections, 8 rounds. It never runs beside another run (see concurrency).
-  # On hold until a full run with the new rule for "connected" has passed.
-  # schedule:
-  #   - cron: '23 3 * * 0'
+  schedule:
+    - cron: '23 3 * * 0'
 
 permissions:
   contents: read

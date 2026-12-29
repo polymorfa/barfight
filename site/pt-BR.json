@@ -114,7 +114,7 @@
  "Speed": "Velocidade",
  "Lost": "Perdidas",
  "Delivered twice": "Entregues duas vezes",
- "Zapo’s lost messages at 500 connections are under review; our test setup contributed to them. The failed group send of whatsapp-rust is under review too, and our client may have caused it.": "As mensagens perdidas do Zapo com 500 conexões estão em análise; nosso ambiente de teste contribuiu para essas perdas. O envio em grupo que falhou no whatsapp-rust também está em análise, e nosso cliente pode ter sido a causa.",
+ "The failed group sends of whatsapp-rust at 500 connections are under review; our client may have caused them.": "Os envios em grupo que falharam no whatsapp-rust com 500 conexões estão em análise; nosso cliente pode ter sido a causa.",
  "{l}: “Unreadable at first” was not measured in this run.": "{l}: “Ilegíveis na primeira tentativa” não foi medido nesta execução.",
  "Unreadable at first": "Ilegíveis na primeira tentativa",
  "An unreadable message is sent again by itself, so it arrives a little later.": "Uma mensagem ilegível é reenviada automaticamente e chega um pouco depois.",
