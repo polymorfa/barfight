@@ -79,7 +79,7 @@ DATE, CPUS = text(r"20\d\d-[01]\d-[0-3]\dT[0-2]\d:[0-5]\dZ"), many(text(r"[A-Za-
 CELLS = [c for c, x in CFG["cells"].items() if not x.get("onlyCheck")]
 GAP = maybe(many(number(1, 10000), 2, 2))
 PHASE = fields(overloaded=COUNT, counts=table(bench.COUNTS, COUNT), failedWhy=table(bench.REASONS, COUNT))
-SIZE = fields(may=("ran", "repeated"), ran=whole(1, 1000), repeated=whole(1, 1000), connections=whole(1, 10000), noisyRounds=whole(0, 64), referenceGap=GAP, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
+SIZE = fields(may=("ran", "repeated", "rejected"), rejected=whole(1, 1), ran=whole(1, 1000), repeated=whole(1, 1000), connections=whole(1, 10000), noisyRounds=whole(0, 64), referenceGap=GAP, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
               messages=fields(runs=COUNT, brokeOff=COUNT, overloaded=table(bench.PHASES, COUNT), counts=table(bench.COUNTS, COUNT)), phases=table(bench.PHASES, PHASE))
 ENTRY = fields(set=WORD12, config=one_of(*CONFIGS), library=one_of(*LIBRARIES), version=text(r"[0-9A-Za-z.+-]{1,64}"), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, adapter=WORD12, commit=text(r"[0-9a-f]{40}"),
                date=DATE, runId=whole(), runnerImages=many(text(r"[A-Za-z0-9 ._-]{0,64}"), 1, 64), cpus=CPUS, rounds=whole(1, 64), sizes=table(CELLS, SIZE))
@@ -108,6 +108,18 @@ def whole_round(r, k):
     mean = statistics.geometric_mean([z["metrics"][k] for z in x]); return mean, x[0]["metrics"][k] / mean
 
 
+def rejected(runs):
+    """Whether every failed send in these runs of a library comes with its own rejection of the kind that the test server causes.
+    One failure without it is enough for a no: then something else may be wrong, and the page must not excuse it."""
+    failed = 0
+    for r in runs:
+        n = {k: sum(p["counts"][k] for p in r["phases"].values()) for k in ("notSent", "notStarted", "failed")}
+        if not n["notSent"] and not n["failed"]: continue
+        if n["notStarted"] or not n["failed"] or r.get("logLines", {}).get(CFG["serverRejections"]["line"], 0) != n["failed"]: return False
+        failed += n["failed"]
+    return failed > 0
+
+
 def comparison(rounds, expected, names):
     """One size of a run: ({config: result}, the reference, details)."""
     if [r["round"] for r in rounds] != sorted(expected): raise Refused("the run is not complete: a round is missing")
@@ -130,6 +142,7 @@ def comparison(rounds, expected, names):
                       "phases": {n: {"overloaded": sum(p["overloaded"] for p in x), "counts": add([p["counts"] for p in x], bench.COUNTS), "failedWhy": add([p["failedWhy"] for p in x], bench.REASONS)} for n in bench.PHASES if (x := [r["phases"][n] for r in runs if n in r["phases"]])}}
         both = {c} if len(names) == len(need()) else {c, ref}  # a library measured on its own also names the repeats of the reference beside it
         if n := sum(bool(x.get("repeated")) for r in rounds for x in r["runs"] if x["config"] in both): results[c]["repeated"] = n
+        if CFG["configs"][c]["lib"] == CFG["serverRejections"]["library"] and rejected(runs): results[c]["rejected"] = 1
     reference = {}
     for k in METRICS:
         x = [v for r in rounds if (v := whole_round(r, k))]
@@ -354,7 +367,7 @@ def link(library, v):
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
     the range is the lowest and highest ratio. A phase that was overloaded in half of the runs or more has no value."""
-    base = page["sets"][page["current"]]; ref, now = CFG["reference"], rows(page, page["current"]); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
+    base, known = page["sets"][page["current"]], CFG["serverRejections"]; ref, now = CFG["reference"], rows(page, page["current"]); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
     listed = sorted(now.values(), key=lambda e: ([e["library"].startswith(k) for k in SHOWN].index(True), list(CFG["configs"]).index(e["config"]))); sizes = []
     for cell in sorted(base["reference"], key=lambda c: CFG["cells"][c]["n"]):
         stored, out = base["reference"][cell], []
@@ -367,6 +380,7 @@ def shown(page):
                 if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]])]
             n = m["counts"]
             out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
+                        "server": known["library"] == e["library"] and known["server"] == base["basis"]["server"] and ("rejected" in x or e["runId"] in known["runs"]) and sums(m["counts"], "notSent") > 0,
                         "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), None if {"runId": e["runId"], "library": e["library"]} in CFG["unreadableNotMeasured"] else sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
         gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": base["rounds"], "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})

@@ -117,7 +117,7 @@
  "If the test server gives two groups the same address, it stops before any message is sent. That measurement is then repeated once, for any library. The reason recorded for the stop decides, never a result. The page says how many were repeated.": "Se o servidor de teste der o mesmo endereço a dois grupos, ele para antes do envio de qualquer mensagem. Essa medição é então repetida uma vez, para qualquer biblioteca. O motivo registrado da parada decide, nunca o resultado. A página informa quantas foram repetidas.",
  "{l}: {k} measurements in its rounds were repeated, because the test server had stopped before the first message.": "{l}: {k} medições em suas rodadas foram repetidas, porque o servidor de teste havia parado antes da primeira mensagem.",
  "Repeats": "Repetições",
- "The failed group sends of whatsapp-rust at 500 connections were probably caused by our test server, not by the library. We are checking this.": "Os envios em grupo que falharam no whatsapp-rust com 500 conexões provavelmente foram causados pelo nosso servidor de teste, não pela biblioteca. Estamos verificando.",
+ "The failed group sends of whatsapp-rust at 500 connections were caused by our test server, not by the library.": "Os envios em grupo que falharam no whatsapp-rust com 500 conexões foram causados pelo nosso servidor de teste, não pela biblioteca.",
  "{l}: “Unreadable at first” was not measured in this run.": "{l}: “Ilegíveis na primeira tentativa” não foi medido nesta execução.",
  "Unreadable at first": "Ilegíveis na primeira tentativa",
  "An unreadable message is sent again by itself, so it arrives a little later.": "Uma mensagem ilegível é reenviada automaticamente e chega um pouco depois.",

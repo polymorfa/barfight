@@ -48,6 +48,22 @@ class Publish(unittest.TestCase):
         x = only(page(self.changed(lambda r: overload(r, "zapo-bun", "dm"))), "zapo-bun")["sizes"]["conns-250"]; m = x["messages"]
         self.assertEqual((m["overloaded"], m["counts"]["lost"], m["counts"]["notSent"], m["counts"]["outOfOrder"]), ({"dm": 1}, 1, 2, 3)); self.assertEqual(x["phases"]["dm"]["failedWhy"], {"timeout": 2})
 
+    def test_the_note_about_the_server_needs_its_rejection_for_every_failed_send(self):
+        line = bench.CFG["serverRejections"]["line"]; self.assertIn(line, bench.LOG_LINES)
+        def note(*broken, server=None, run_id=1, config="whatsapp-rust"):
+            rounds = everything()
+            for n, (sends, lines) in enumerate(broken):
+                x = run(next(r for r in rounds if (r["cell"], r["round"]) == ("conns-500", n)), config)
+                x["phases"]["prime"] = phase(why={"other": sends}, accepted=10 - sends, failed=sends, received=20 - 2 * sends, notSent=2 * sends); x["logLines"] = {"send failed": sends, **({line: lines} if lines else {})}
+            p = page(rounds, run_id=run_id)
+            with unittest.mock.patch.dict(bench.CFG["serverRejections"], **({"server": server} if server else {})): return [x["lib"].split()[0] for s in publish.shown(p)[0] if s["n"] == 500 for x in s["rows"] if x["server"]]
+        self.assertEqual(note((1, 1)), ["whatsapp-rust"]); self.assertEqual(note((1, 1), (2, 2)), ["whatsapp-rust"])
+        self.assertEqual(note(), [])                            # nothing failed
+        self.assertEqual(note((1, 0)), []); self.assertEqual(note((2, 1)), []); self.assertEqual(note((1, 1), (1, 0)), [])  # a failure without it
+        self.assertEqual(note((1, 1), server="another"), [])    # results of another test server
+        self.assertEqual(note((1, 1), config="hypermeow"), [])  # another library
+        known = bench.CFG["serverRejections"]["runs"][0]; self.assertEqual(note((1, 0), run_id=known), ["whatsapp-rust"]); self.assertEqual(note(run_id=known), [])  # the run that was checked by hand
+
     def test_counts_that_do_not_add_up_are_refused(self):
         self.refused(page, self.changed(lambda r: r["runs"][0]["phases"].update(dm=phase(received=19))), say="add up")
 
