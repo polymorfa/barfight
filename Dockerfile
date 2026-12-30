@@ -51,7 +51,7 @@ FROM ${BUN_IMAGE} AS bun
 FROM ${NODE_IMAGE} AS clients
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-COPY parts/*/ /app/
+COPY parts/all/ /app/
 COPY clients/node/*.mjs clients/node/*.cjs /app/clients/node/
 COPY harness/ /app/harness/
 RUN python3 /app/harness/pool.py /app/pool && chmod -R a+rX /app
