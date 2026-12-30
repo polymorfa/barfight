@@ -326,7 +326,7 @@ class Page(unittest.TestCase):
     def test_two_builds_stand_beside_each_other_and_the_published_one_keeps_its_id(self):
         """The results of build 1 were published under the name baileys-7.4.0. Only the name on the page says which build it is."""
         self.assertEqual([publish.name(k, "7.4.0+b60d64ce32d5") for k in ("baileys-7.4.0", "baileys-7.4.0-build-2")], ["Baileys 7.4.0 build 1", "Baileys 7.4.0 build 2"]); self.assertEqual(publish.name("baileys-7.3.0", "7.3.0"), "Baileys 7.3.0")
-        old = page(everything()); old["history"] = [e for e in old["history"] if e["library"] != "baileys-7.4.0-build-2"]; rows = publish.shown(old)[0][0]["rows"]  # the published page, before build 2 has a result
+        old = page(everything()); old["history"] = [e for e in old["history"] if not e["library"].startswith("baileys-7.4.0-build-")]; rows = publish.shown(old)[0][0]["rows"]  # the published page, before the later builds have a result
         self.assertEqual([r["lib"] for r in rows if r["up"]], ["Baileys 7.4.0 build 1"] * 2); self.assertEqual(len({(r["lib"], r["rt"]) for r in rows}), len(rows))
 
     def test_an_unreleased_build_that_loses_messages_is_not_published(self):

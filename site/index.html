@@ -3,8 +3,8 @@
 <meta name="description" content="Benchmarks for WhatsApp libraries: speed, CPU, memory and reliability."><title>barfight: benchmarks for WhatsApp libraries</title>
 <style>
 @font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(fonts/Geist.woff2) format('woff2')}
-:root{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#0a0a0a;--soft:#666;--line:#e5e5e5;--track:#f3f3f3;--rest:#b3b3b3;--focus:#767676;--l0:#ee6238;--l1:#868b96;--l2:#5a54e0;--l3:#0f9b6c;--l4:#3399e0;--l5:#b5307c;--l6:#8a6d00;--l7:#008c9a;--field:#fff}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a0a0a;--panel:#111;--ink:#fafafa;--soft:#a1a1a1;--line:#262626;--track:#1f1f1f;--rest:#5e5e5e;--focus:#8a8a8a;--l0:#e5633a;--l1:#868b96;--l2:#736cf0;--l3:#2fa35f;--l4:#4a9fe6;--l5:#c94a93;--l6:#a98a1f;--l7:#22939e;--field:#0a0a0a}}
+:root{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#0a0a0a;--soft:#666;--line:#e5e5e5;--track:#f3f3f3;--rest:#b3b3b3;--focus:#767676;--l0:#ee6238;--l1:#868b96;--l2:#5a54e0;--l3:#0f9b6c;--l4:#3399e0;--l5:#b5307c;--l6:#8a6d00;--l7:#008c9a;--l8:#8f3b1f;--field:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a0a0a;--panel:#111;--ink:#fafafa;--soft:#a1a1a1;--line:#262626;--track:#1f1f1f;--rest:#5e5e5e;--focus:#8a8a8a;--l0:#e5633a;--l1:#868b96;--l2:#736cf0;--l3:#2fa35f;--l4:#4a9fe6;--l5:#c94a93;--l6:#a98a1f;--l7:#22939e;--l8:#b0603f;--field:#0a0a0a}}
 *{box-sizing:border-box}
 .site{background:var(--bg);color:var(--ink);font:400 16px/1.5 Geist,system-ui,sans-serif;padding:16px 24px 32px;border-radius:12px}
 .in{max-width:1080px;margin:auto}
@@ -145,7 +145,7 @@ table.plain{min-width:0;font-size:15px}.plain :is(th,td){text-align:left;white-s
 <div class="plotbox" id="plot"></div><p class="soft vf" id="vf"></p></div>
 <div class="pick"><div class="ph"><b>Libraries</b><button type="button" id="reset">Reset</button></div>
 <div class="rts tick" id="rts"></div><div class="rts" id="pick"></div><div class="libs tick" id="libs"></div>
-<div class="soon"><b>Baileys 7.4.0 is not released yet</b><span>Build 2 is newer than build 1.</span> <span id="up" hidden>We built both from their source code and measured them here.</span></div></div></div></div>
+<div class="soon"><b>Builds of Baileys 7.4.0</b><span>We built them from their source code. Build 3 is the newest.</span></div></div></div></div>
 <div class="by">{{SYMBOL}}<p><b>The test server behind barfight also powers Polymorfa Sandbox</b><br><span class="soft">Connect your own client through Bridge and test it on a simulated WhatsApp network, without a phone.</span></p><span class="gos"><a class="go" href="https://www.polymorfa.com/sandbox" target="_blank" rel="noopener noreferrer">Sandbox&nbsp;↗</a><a class="go" href="https://docs.polymorfa.com/api/bridge/get-bridge-route" target="_blank" rel="noopener noreferrer">Bridge&nbsp;↗</a></span></div>
 </section>
 <section class="part"><h2>Reliability</h2><p class="wide">With {n} accounts, over {r} rounds. Every message was followed from its planned time to its arrival, and it counts once for each person who should receive it. Baileys 7.3.0 on Node runs twice in each round, so it has twice as many.</p>
@@ -192,14 +192,14 @@ const PT={{PT}},RAW={{DATA}};
 let D=RAW.sizes.find(s=>s.n==new URLSearchParams(location.search).get("n"))??RAW.sizes.find(s=>s.n==RAW.start),N=D.n;const BASE=()=>({n:N,r:D.rounds,p:D.margin});
 let lang="en";const T=(s,v={})=>(lang=="en"?s:PT[s]??s).replace(/\{(\w)\}/g,(m,x)=>v[x]??BASE()[x]??m),num=(v,d)=>v.toLocaleString(lang,{minimumFractionDigits:d,maximumFractionDigits:d});
 const M=[["group","Group message","Typical time until a message to a group is delivered","ms","To 32 people, while all {n} accounts are active"],["direct","Direct message","Typical time until a direct message is delivered","ms","To one person, while all {n} accounts are active"],["first","First message to a big group","Typical time until the first message to a new group with 256 members is delivered","ms","256 members, while all {n} accounts are active"],["cpu","CPU per message","Processor time per message","ms","Average across the traffic of {n} accounts"],["mem","Memory for {n} accounts","Highest memory use of all {n} accounts together","MB","Highest use, all accounts together"],["conn","Connecting {n} accounts","Time until all {n} accounts are connected","s","From the first login until the last one is ready"]];
-const LIBS=[...new Set(D.rows.map(r=>r.lib))],INK=[...new Set([...D.rows].sort((a,b)=>!!a.up-!!b.up).map(r=>r.lib))],col=l=>`var(--l${INK.indexOf(l.lib??l)%8})`; // an unreleased build takes the last colour, so the others keep theirs
+const LIBS=[...new Set(D.rows.map(r=>r.lib))],INK=[...new Set([...D.rows].sort((a,b)=>!!a.up-!!b.up).map(r=>r.lib))],col=l=>`var(--l${INK.indexOf(l.lib??l)%9})`; // an unreleased build takes the last colour, so the others keep theirs
 let L;const build=()=>{L=D.rows.map(x=>{const o={...x,r:x.v};for(const k in x.v)o[k]=x.v[k][0];return o})};build();
 const $=i=>document.getElementById(i),P={group:1,direct:2,p99:1,first:0,cpu:2,cpuD:2,cpuG:2,cpuF:2,idle:0,mem:0,conn:1},f=(v,k)=>num(v,P[k]);
 const same=(x,y)=>Math.max(x,y)/Math.min(x,y)<1+D.margin/100,times=(x,y)=>num(Math.max(x,y)/Math.min(x,y),1)+"×";
 const less=(x,y)=>Math.round((1-x/y)*100)+"%";
 const verdict=(k,w,l)=>{const q=l[k]/w[k];const p=k=="cpu"||k=="mem";return T(p?`{w} uses {n} less ${k=="cpu"?"CPU":"memory"}`:q<1.5?"{w} is {n} faster":"{w} is {n} as fast",{w:label(w),n:p?less(w[k],l[k]):q<1.5?Math.round((q-1)*100)+"%":num(q,1)+"×"})};
 const label=l=>["Go","Rust"].includes(l.rt)?l.lib:l.lib+" "+l.rt;
-const has=(l,k)=>l[k]!=null;let A=0,B=Math.max(1,L.findIndex(l=>l.lib.startsWith("Zapo")));const NEW="unreleased build",mark=l=>l.up?` <small>${T(NEW)}</small>`:"";
+const has=(l,k)=>l[k]!=null;let A=0,B=Math.max(1,L.findIndex(l=>l.lib.startsWith("Zapo")));const NEW="built from source",mark=l=>l.up?` <small>${T(NEW)}</small>`:"";
 // why a library has no value: the part was overloaded in half of the rounds or more, or nothing was measured
 const none=(l,k)=>T(l.over[k]?"overloaded":l.stopped?"stopped early":"no value");
 // no library has a value where the reference was overloaded: there is nothing to compare with
@@ -266,7 +266,7 @@ function rel(){$("review").hidden=D.n!=500||!L.some(l=>l.server); // only if eve
 $("rel").innerHTML=L.map(l=>`<tr><th scope="row"><i class="dot" style="--c:${col(l)}"></i>${l.lib} <small>${l.rt}</small>${mark(l)}</th>${l.rel.map((n,i)=>n==null?`<td>–</td>`:`<td class="${n&&i?"bad":""}">${num(n,0)}</td>`).join("")}</tr>`).join("");
 $("reln").innerHTML=L.flatMap(l=>[...(l.rel[5]==null?[T("{l}: “Unreadable at first” was not measured in this run.",{l:label(l)})]:[]),...Object.keys(PART).filter(k=>l.over[k]).map(k=>T("{l}: overloaded in the part “{t}” in {k} of {m} runs.",{l:label(l),t:T(PART[k]),k:l.over[k],m:l.runs})),...(l.again?[T(AGAIN,{l:label(l),k:l.again})]:[]),...(l.ran?[T(USED,{l:label(l),k:l.runs,m:l.ran})]:[]),...(l.noisy?[T("{l}: {k} of {r} rounds disturbed by other load on the machine.",{l:label(l),k:l.noisy,r:l.ran?l.runs:D.rounds})]:[]),...(l.stopped?[T("{l}: {k} of {m} runs stopped early.",{l:label(l),k:l.stopped,m:l.runs})]:[])]).map(s=>`<li>${s}</li>`).join("");
 $("cpus").textContent=D.cpus.map(c=>c.replace(/ cores$/,T(" cores"))).join("; ")}
-const vers=()=>{$("up").hidden=!RAW.versions.some(v=>v.up);$("vers").innerHTML=RAW.versions.map(v=>`<tr><th scope="row"><a href="${v.home}">${v.lib}</a></th><td><a href="${v.url}">${v.ver}</a>${v.up?` <small>${T(NEW)}, ${v.up}</small>`:""}</td><td>${v.rts.join(", ")}</td><td><a href="${v.run}"><time datetime="${v.date}">${new Date(v.date).toLocaleDateString(lang,{day:"numeric",month:"short",year:"numeric"})}</time></a></td></tr>`).join("")};
+const vers=()=>{$("vers").innerHTML=RAW.versions.map(v=>`<tr><th scope="row"><a href="${v.home}">${v.lib}</a></th><td><a href="${v.url}">${v.ver}</a>${v.up?` <small>${T(NEW)}, ${v.up}</small>`:""}</td><td>${v.rts.join(", ")}</td><td><a href="${v.run}"><time datetime="${v.date}">${new Date(v.date).toLocaleDateString(lang,{day:"numeric",month:"short",year:"numeric"})}</time></a></td></tr>`).join("")};
 const all=()=>{vers();rel();updated();tape();show()};
 // choosing the library from the other corner swaps the two
 $("a").onchange=e=>{const v=+e.target.value;if(v==B)B=A;A=v;all()};$("b").onchange=e=>{const v=+e.target.value;if(v==A)A=B;B=v;all()};

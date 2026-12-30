@@ -39,6 +39,8 @@
     "baileys-7.4.0-bun": { "lib": "baileys-7.4.0", "runtime": "bun", "upcoming": true },
     "baileys-7.4.0-build-2-node": { "lib": "baileys-7.4.0-build-2", "runtime": "node", "upcoming": true },
     "baileys-7.4.0-build-2-bun": { "lib": "baileys-7.4.0-build-2", "runtime": "bun", "upcoming": true },
+    "baileys-7.4.0-build-3-node": { "lib": "baileys-7.4.0-build-3", "runtime": "node", "upcoming": true },
+    "baileys-7.4.0-build-3-bun": { "lib": "baileys-7.4.0-build-3", "runtime": "bun", "upcoming": true },
     "baileys-7.0.0-rc14-node": { "lib": "baileys-7.0.0-rc14", "runtime": "node" },
     "baileys-7.0.0-rc14-bun": { "lib": "baileys-7.0.0-rc14", "runtime": "bun" },
     "zapo-node": { "lib": "zapo", "runtime": "node" },
