@@ -112,7 +112,7 @@ def why(s, r):
 
 def clean(s, r):
     """bench.clean() for the measurement, and only known numbers of the database."""
-    c = bench.clean(r); d = r.get("store") if isinstance(r.get("store"), dict) else {}
+    c = bench.clean(r); c.pop("samples"); d = r.get("store") if isinstance(r.get("store"), dict) else {}
     some = lambda x: {k: number(x.get(k)) for k in KEYS if isinstance(x, dict) and x.get(k) is not None}
     c["store"] = {"kind": d.get("kind") if d.get("kind") in ("sqlite", "postgres") else None, **{k: number(d.get(k)) for k in ("fsyncMs", "roundTripMs", "idleMB", "peakMB", "sizeMB", "connections")}, "connect": some(d.get("connect")), "phases": {p: some((d.get("phases") or {}).get(p)) for p in bench.WORK and [x["name"] for x in bench.WORK["phases"]]}}
     c["storeLines"] = {}

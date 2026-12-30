@@ -41,7 +41,8 @@ The slowest 1% (p99) is shown only for direct messages, and only when at least 1
 - **Only one kind of processor is measured: Neoverse N2.** GitHub also hands out others, and the ratios between libraries depend on them. The first step of a job reads the processor. On any other kind the job ends within seconds, before anything is loaded.
 - All sizes and rounds run at the same time, in one wave of 6 rounds each. More jobs start than are needed. Those that reach the right processor first measure, the others end. A size gets 6 more rounds when the 95% range of a main number of a library is wider than 15% to either side. Only this spread decides, never the result. Missing rounds are started again.
 - GitHub's machines are shared and differ from job to job. So a result is a **ratio to Baileys 7.3.0 on Node.js in the same round**. The report shows the median of these ratios and the lowest and highest. Absolute values are only there for orientation.
-- Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is.
+- With 50 and 250 connections, Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is. With 500 it runs once, because it takes much longer there.
+- The delivery time of every direct message is kept for 30 days as an artifact of the run (`samples-…`).
 - barback and the harness share core 0, the client has cores 1 to 3.
 - Every run records the CPU model, time taken by other guests of the host (steal), other load and the speed of a core. A round over the limits in [bench.json](bench.json) is marked as noisy and stays in the report. The limits were set before the first round.
 - `/tmp` is in memory, 2 GB for every library. That is more than three times the media of the largest phase. The highest use is recorded.
@@ -99,9 +100,9 @@ gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f libraries=all
 
 A run of some libraries replaces only their rows on the results page. These rules keep the table fair:
 
-- The reference runs twice in every round of every run.
+- The reference runs in every round of every run.
 - Results stand in one table only if they were measured with the same workload, the same measuring code, the same barback, the same base images and the same kind of runner. If one of them changes, all libraries have to run again. The run says so before it starts, and the page keeps the last complete table until the new one is complete.
-- Every size needs at least 6 rounds. All rounds of the commit since the last published result of these libraries are put together, and all of them count, whatever their result. A round is left out only when the test server failed, a run was killed from outside or the reference did not finish twice. The page says how many rounds count and how many ran.
+- Every size needs at least 6 rounds. All rounds of the commit since the last published result of these libraries are put together, and all of them count, whatever their result. A round is left out only when the test server failed, a run was killed from outside or the reference did not finish. The page says how many rounds count and how many ran.
 - The reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
 - Each round is compared with the reference beside it, on the same machine.
 

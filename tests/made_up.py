@@ -20,7 +20,7 @@ def phase(overloaded=False, why=None, **counts):
 
 def round_(n, cell="conns-250", libs=None, factor=lambda config, at: 1 if config == REF else 0.5):
     runs = []
-    for i, c in enumerate(bench.order(bench.configs(cell, libs), n)):
+    for i, c in enumerate(bench.order(bench.configs(cell, libs), n, bench.references({"cell": cell}))):
         m = {k: round(BASE.get(k, 10) * factor(c, i), 4) for k in bench.METRICS}
         if bench.CFG["cells"][cell]["n"] < 100: m["dmP99"] = None  # too few messages, as in bench.clean
         runs.append({"config": c, "at": i, "status": "ok", "correct": True, "metrics": m, "phases": {p: phase() for p in bench.PHASES}, "load": LOAD, "serverLimited": [], "calibrationMs": 20})

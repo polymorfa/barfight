@@ -237,7 +237,7 @@ def rows(phase, events, groups, log, t0):
 
 def latency(events, groups, log, t0, start, end):
     """Delivery latency of events due in [start, end) ms, from the scheduled time."""
-    text, media_msg, media_done, late, queue, call = [], [], [], [], [], []
+    text, media_msg, media_done, late, queue, call = [], [], [], [], [], []  # `text` also leaves as "all"
     kinds, done, lost, transfer = {}, set(), 0, []
     for e in events:
         if not (start <= e[1] < end) or e[2] not in MESSAGES or e[0] in done:
@@ -258,7 +258,7 @@ def latency(events, groups, log, t0, start, end):
                     media_done.append(m[0] - at); transfer.append((m[2], m[1]))
             else:
                 text.append(t - at)
-    return {"messages": quantiles(text, lost), "mediaNotice": quantiles(media_msg), "mediaDownloaded": quantiles(media_done), "byKind": {k: quantiles(v) for k, v in kinds.items()},
+    return {"all": text, "messages": quantiles(text, lost), "mediaNotice": quantiles(media_msg), "mediaDownloaded": quantiles(media_done), "byKind": {k: quantiles(v) for k, v in kinds.items()},
             "generatorLateness": quantiles(late), "waitBehindEarlierSend": quantiles(queue), "sendCall": quantiles(call), "undelivered": lost,
             "downloadMBperS": round(sum(b for b, _ in transfer) / 1e6 / max(1e-9, sum(ms for _, ms in transfer) / 1000), 1) if transfer else None}
 

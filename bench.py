@@ -62,10 +62,11 @@ def choice(text):
     return None if set(want) == set(can) else [n for n in can if n in want]
 
 
-def order(names, r):
-    """Every round starts at another library and every second one runs backwards. The reference runs twice, half a round apart."""
+def order(names, r, references=2):
+    """Every round starts at another library and every second one runs backwards. The reference runs twice, half a round apart, or once where that takes too long."""
     first = names[r * 4 % len(names)]; names = names[::-1] if r % 2 else names
     k = names.index(first); names = names[k:] + names[:k]
+    if references == 1: return names
     at = names.index(CFG["reference"]); half = len(names) // 2 + 1
     names.insert(at + half if at + half <= len(names) else at - half + 1, CFG["reference"])
     return names
@@ -296,6 +297,7 @@ def clean(r):
     out["serverPeakMB"], out["logLines"] = number(r.get("serverPeakMB")), {}
     for x in r.get("errors") or []:
         if isinstance(x, dict) and isinstance(x.get("text"), str): k = next((n for n in LOG_LINES if n in x["text"]), "other"); out["logLines"][k] = out["logLines"].get(k, 0) + int(number(x.get("n")) or 0)
+    out["samples"] = {k: [round(float(x), 2) for x in v if number(x) is not None][:20000] for k in ("dm",) if isinstance(v := (r.get("samples") or {}).get(k), list)}
     keep = ("clientCores", "serverCores", "harnessCores", "irqCores", "stealCores", "otherCores", "longestBlockMs", "peakMB", "deliveries")
     out["load"] = {name: {k: p(name, k) for k in keep} for name in ("mixed", "dm", "group-32", "first-256")}
     return out
@@ -341,8 +343,7 @@ def machine():
 
 def round_(a):
     if a.cell not in CFG["cells"] or "notReady" in CFG["cells"][a.cell]: sys.exit("this cell cannot run")
-    libs = choice(a.libraries); names = order(configs(a.cell, libs, a.part), a.round)
-    if a.part: names.pop(len(names) - 1 - names[::-1].index(CFG["reference"]))  # the quick check runs the reference once
+    libs = choice(a.libraries); names = order(configs(a.cell, libs, a.part), a.round, references(a.__dict__))
     os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
     res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, **({"part": a.part} if a.part else {}), "libraries": libs or "all", "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
@@ -353,6 +354,7 @@ def round_(a):
         if c["status"].startswith("server-"): c["stopped"] = stopped(r)
         if again: c["repeated"] = again; print(f"{key}: repeated once, the first try stopped before the first message: {again}", flush=True)
         if a.diagnose: c["diagnose"] = diagnose(r)
+        samples = c.pop("samples"); os.makedirs(f"{a.out}/samples", exist_ok=True); json.dump({"config": key, "at": at, "cpu": res["machine"]["cpu"], **samples}, open(f"{a.out}/samples/{a.cell}{a.part}-{a.round}-{at}.json", "w"))
         res["runs"].append({"config": key, "at": at, **c}); json.dump(res, open(path, "w"), indent=1)
         m = c["metrics"]; bad = {k: v for k in FAULTS if (v := total(c, k))}; over = overloaded(c)
         print(f"{at + 1:>2}/{len(names)} {key:<24} {c['status'] if c['status'] != 'ok' else 'ok' if c['correct'] else 'WRONG'} {bad or ''} {'OVERLOADED ' + ','.join(over) if over else ''} dm {m['dmP50']} group {m['groupP50']} first {m['firstP50']} cpu {m['cpuMixed']} peak {m['peakMB']} {c['wallS']} s", flush=True)
@@ -418,12 +420,17 @@ def confirmed(table):
 
 
 # ---- judge ------------------------------------------------------------------
+def references(res):
+    """How often the reference runs in a round: twice, but once with 500 connections and in the quick check, to save time."""
+    return 1 if res.get("part") else CFG["cells"].get(res.get("cell"), {}).get("references", 2)
+
+
 def ref_runs(res): return [r for r in res["runs"] if r["config"] == CFG["reference"] and r["status"] == "ok"]
 
 
 def valid(res):
     """Whether a round can count: nothing outside the libraries stopped it, and the reference finished. What the libraries themselves did plays no part."""
-    return len(ref_runs(res)) == (1 if res.get("part") else 2) and not any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in res["runs"])
+    return len(ref_runs(res)) == references(res) and not any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in res["runs"])
 
 
 def noise(res):
@@ -440,8 +447,8 @@ def noise(res):
     cal = [r["calibrationMs"] for r in res["runs"] if r["calibrationMs"]]
     if cal and max(cal) / min(cal) > lim["calibrationSpread"]: add("coreSpeed", value=max(cal) / min(cal))
     refs = ref_runs(res)
-    if len(refs) < (1 if res.get("part") else 2): add("referenceMissing")
-    elif res.get("part"): pass
+    if len(refs) < references(res): add("referenceMissing")
+    elif len(refs) == 1: pass  # nothing to compare it with
     else:
         for k, limit in (("cpuMixed", lim["referenceCpu"]), ("dmP50", lim["referenceLatency"]), ("groupP50", lim["referenceLatency"])):
             if any(overloaded(r, k) or r["metrics"][k] is None for r in refs): continue  # shown as overloaded, not as noise
@@ -453,7 +460,7 @@ def noise(res):
 def words(x):
     """One reason of noise() in words."""
     text = {"stealCores": "the host gave {v} cores to others", "otherCores": "other programs used {v} cores", "serverBusy": "the test server was busy", "serverFault": "the test server failed", "lostInServer": "{v} messages reached the test server and were not handed out", "coreSpeed": "the speed of a core varied by a factor of {v}",
-            "referenceMissing": "the reference did not finish twice", **{f"reference:{k}": f"the two reference runs differ by a factor of {{v}} in \"{METRICS[k][0]}\"" for k in METRICS}}[x["code"]].format(v=x["value"])
+            "referenceMissing": "the reference did not finish", **{f"reference:{k}": f"the two reference runs differ by a factor of {{v}} in \"{METRICS[k][0]}\"" for k in METRICS}}[x["code"]].format(v=x["value"])
     return f"{x['config']}: {text}" if x["config"] else text
 
 

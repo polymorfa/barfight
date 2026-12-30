@@ -25,6 +25,13 @@ class Order(unittest.TestCase):
             a, b = [i for i, x in enumerate(o) if x == bench.CFG["reference"]]
             self.assertGreaterEqual(b - a, 4)
 
+    def test_the_reference_runs_once_with_500_connections(self):
+        self.assertEqual([bench.references({"cell": c}) for c in bench.ready()], [2, 2, 1]); self.assertEqual(bench.references({"cell": "conns-250", "part": "bun"}), 1); names = bench.configs("conns-500")
+        for r in range(20): self.assertEqual(sorted(bench.order(names, r, 1)), sorted(names))
+
+    def test_the_time_of_every_direct_message_is_kept_as_a_number(self):
+        self.assertEqual(bench.clean({"samples": {"dm": [1.234, "x", None, 2], "other": [3]}})["samples"], {"dm": [1.23, 2.0]}); self.assertEqual(bench.clean({})["samples"], {})
+
     def test_each_library_starts_a_round_equally_often(self):
         names = bench.configs("conns-250"); first = [bench.order(names, r)[0] for r in range(len(names))]
         self.assertEqual(sorted(first), sorted(names))

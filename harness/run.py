@@ -190,7 +190,8 @@ class Run:
             x = res["phases"][name] = {"overloaded": wait["carried"] or not wait["empty"] or late > W["overload"]["lateStartMs"], **wait, "lateStartMs": round(late, 1),
                 "deliveries": got, "cpuMsPerMessage": cpu / got, "clientCores": cpu / wall, "serverCores": srv / wall, "harnessCores": own / wall, "irqCores": d("machine", "irq") * 1000 / wall,
                 "stealCores": d("machine", "steal") * 1000 / wall, "otherCores": max(0, (d("machine", "busy") * 1000 - cpu - srv - own) / wall), "peakMB": max((s[1] for s in self.samples if w0["t"] <= s[0] <= w1["t"]), default=None),
-                "longestBlockMs": m.get("longestTimerGapMs"), "server": {"timerLateP99Ms": load["timerLateP99Ms"], "requestP99Ms": load["requestP99Ms"]}, "latency": analyze.latency(ev, groups, log, t0, a_ms, b_ms)["messages"]}
+                "longestBlockMs": m.get("longestTimerGapMs"), "server": {"timerLateP99Ms": load["timerLateP99Ms"], "requestP99Ms": load["requestP99Ms"]}, "latency": (times := analyze.latency(ev, groups, log, t0, a_ms, b_ms))["messages"]}
+            if name == "dm": res["samples"] = {"dm": [round(v, 2) for v in times["all"]]}  # every direct message, so that the slowest 1% can also be looked at over all rounds
             if load["timerLateP99Ms"] > lim["timerLateP99Ms"] or load["requestP99Ms"] > lim["requestP99Ms"] or x["serverCores"] > lim["coresShare"]: limited.append(name)
         if cell.get("records"): res["records"] = base64.b64encode(gzip.compress("\n".join(table).encode())).decode()
         res["peakMB"], res["peakRssMB"] = max(s[1] for s in self.samples), max(s[2] for s in self.samples)

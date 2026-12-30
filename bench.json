@@ -31,7 +31,7 @@
     "conns-20": { "n": 20, "configs": "all", "runTimeoutMinutes": 18, "onlyCheck": true },
     "conns-50": { "n": 50, "configs": "all", "runTimeoutMinutes": 18 },
     "conns-250": { "n": 250, "configs": "all", "runTimeoutMinutes": 20 },
-    "conns-500": { "n": 500, "configs": "all", "runTimeoutMinutes": 22 },
+    "conns-500": { "n": 500, "configs": "all", "references": 1, "runTimeoutMinutes": 22 },
     "bun-aot": { "n": 250, "configs": "all", "notReady": "needs clients built with `bun build --compile --aot`, an experimental flag of Bun 1.5.0" },
     "stores": { "n": 250, "configs": "all", "notReady": "needs SQLite and Postgres stores in every client, and a Postgres container" }
   },
