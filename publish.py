@@ -81,7 +81,7 @@ GAP = maybe(many(number(1, 10000), 2, 2))
 PHASE = fields(overloaded=COUNT, counts=table(bench.COUNTS, COUNT), failedWhy=table(bench.REASONS, COUNT))
 SIZE = fields(may=("ran", "repeated", "rejected"), rejected=whole(1, 1), ran=whole(1, 1000), repeated=whole(1, 1000), connections=whole(1, 10000), noisyRounds=whole(0, 64), referenceGap=GAP, ratio=table(METRICS, many(RATIO, 3, 3)), value=table(METRICS, number()),
               messages=fields(runs=COUNT, brokeOff=COUNT, overloaded=table(bench.PHASES, COUNT), counts=table(bench.COUNTS, COUNT)), phases=table(bench.PHASES, PHASE))
-ENTRY = fields(set=WORD12, config=one_of(*CONFIGS), library=one_of(*LIBRARIES), version=text(r"[0-9A-Za-z.+-]{1,64}"), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, adapter=WORD12, commit=text(r"[0-9a-f]{40}"),
+ENTRY = fields(may=("settings",), settings=many(text(r"[a-z-]{1,32}"), 1, 8), set=WORD12, config=one_of(*CONFIGS), library=one_of(*LIBRARIES), version=text(r"[0-9A-Za-z.+-]{1,64}"), runtime=one_of("node", "bun", "go", "rust"), upcoming=yes_no, adapter=WORD12, commit=text(r"[0-9a-f]{40}"),
                date=DATE, runId=whole(), runnerImages=many(text(r"[A-Za-z0-9 ._-]{0,64}"), 1, 64), cpus=CPUS, rounds=whole(1, 64), sizes=table(CELLS, SIZE))
 SET = fields(basis=fields(workload=WORD12, harness=WORD12, server=WORD12, images=WORD12, runner=one_of(*CFG["runners"]["allowed"])), runId=whole(), date=DATE, rounds=whole(1, 64),
              reference=table(CELLS, table(METRICS, fields(value=number(), rounds=many(number(), 2, 2), pair=many(number(0, 100), 2, 2)))))
@@ -203,7 +203,7 @@ def run_of(rounds, jobs, libs, runner, run_id, date, count=None, ran=None):
     names = bench.configs(cells[0], libs); parts = {c: comparison([r for r in rounds if r["cell"] == c], plan[c], names) for c in cells}; key = set_id(want)
     for c in ran or (): parts[c] = ({k: {**x, "ran": ran[c]} for k, x in parts[c][0].items()}, *parts[c][1:])
     same = {"set": key, "commit": rounds[0]["commit"], "date": date, "runId": run_id, "runnerImages": sorted({r["runnerImage"] for r in rounds}), "cpus": sorted({cpu(r) for r in rounds}), "rounds": n}
-    entries = [{**same, "config": c, "library": (x := CFG["configs"][c])["lib"], "version": version(x["lib"]), "runtime": x["runtime"], "upcoming": x.get("upcoming", False), "adapter": adapter(x["runtime"]), "sizes": {s: parts[s][0][c] for s in cells}} for c in names]
+    entries = [{**same, "config": c, "library": (x := CFG["configs"][c])["lib"], "version": version(x["lib"]), "runtime": x["runtime"], "upcoming": x.get("upcoming", False), **({"settings": x["opts"]} if x.get("opts") else {}), "adapter": adapter(x["runtime"]), "sizes": {s: parts[s][0][c] for s in cells}} for c in names]
     return {"id": key, "entries": entries, "set": {"basis": want, "runId": run_id, "date": date, "rounds": n, "reference": {s: parts[s][1] for s in cells}}, "detail": {s: parts[s][2] for s in cells}}
 
 
@@ -387,7 +387,7 @@ def shown(page):
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": base["rounds"], "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
     versions = {}
     for e in listed:
-        v = versions.setdefault((e["library"], e["version"], e["runId"]), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": e["upcoming"] and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{e['runId']}"}); v["rts"].append(RUNTIME[e["runtime"]])
+        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": e["upcoming"] and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{e['runId']}"}); v["rts"].append(RUNTIME[e["runtime"]])
     return sizes, list(versions.values())
 
 

@@ -33,7 +33,7 @@ class Order(unittest.TestCase):
         self.assertEqual([c for c, x in bench.CFG["configs"].items() if x.get("upcoming")], [c for c, x in bench.CFG["configs"].items() if bench.PINS["libraries"][x["lib"]]["source"] == "git"])
         on = {c["lib"] for c in bench.CFG["configs"].values() if "notReady" not in c}; builds = [x for x in bench.PINS["libraries"].values() if x["source"] == "git"]
         for k, x in bench.PINS["libraries"].items(): self.assertRegex(x["commit"] if x["source"] == "git" and k in on else "0" * 40, "^[0-9a-f]{40}$")
-        self.assertEqual(len({(x["version"], x["build"]) for x in builds}), len(builds)); self.assertEqual(bench.PINS["libraries"]["baileys-7.4.0"]["commit"][:12], "b60d64ce32d5")  # the build with published results
+        self.assertEqual(len({(x["version"], x.get("build")) for x in builds}), len(builds)); self.assertEqual(bench.PINS["libraries"]["baileys-7.4.0"]["commit"][:12], "b60d64ce32d5")  # the build with published results
 
 
 class Stops(unittest.TestCase):

@@ -162,6 +162,8 @@ async function baileys(cfg, h, log, scan) {
 	const m = await import(pathToFileURL(join(cfg.path, 'lib/index.js')).href)
 	if (m.WA_CERT_DETAILS?.PUBLIC_KEY) { m.WA_CERT_DETAILS.PUBLIC_KEY = Buffer.from(cfg.key, 'hex'); m.WA_CERT_DETAILS.SERIAL = 0 }
 	const make = m.makeWASocket ?? m.default
+	const secrets = cfg.opts.includes('fewer-secrets') ? { persistAllMessageSecrets: false } : {}
+	if (secrets.persistAllMessageSecrets === false && m.DEFAULT_CONNECTION_CONFIG?.persistAllMessageSecrets !== true) throw new Error('this version has no persistAllMessageSecrets')
 	return async i => {
 		let creds, save = () => {}, keys
 		if (cfg.opts.includes('sqlite')) {
@@ -197,7 +199,7 @@ async function baileys(cfg, h, log, scan) {
 			const start = () => {
 				if (dead) return
 				const s = make({
-					auth: { creds, keys: cached }, waWebSocketUrl: cfg.url, logger: log, getMessage: h.getMessage,
+					auth: { creds, keys: cached }, waWebSocketUrl: cfg.url, logger: log, getMessage: h.getMessage, ...secrets,
 					...(cfg.opts.includes('gcache') ? { cachedGroupMetadata: async jid => { let g = groups.get(jid); if (!g) groups.set(jid, g = await s.groupMetadata(jid)); return g } } : {})
 				})
 				s.ev.on('creds.update', u => { Object.assign(creds, u); return save() })

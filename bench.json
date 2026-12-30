@@ -32,6 +32,7 @@
     "bun-aot": { "n": 250, "configs": "all", "notReady": "needs clients built with `bun build --compile --aot`, an experimental flag of Bun 1.5.0" },
     "stores": { "n": 250, "configs": "all", "notReady": "needs SQLite and Postgres stores in every client, and a Postgres container" }
   },
+  "settings": { "baileys": ["key-cache", "get-message"], "zapo-js": [], "go.mau.fi/whatsmeow": ["memory-store"], "github.com/polymorfa/hypermeow": ["memory-store"], "whatsapp-rust": ["fixed-version", "no-signature-check"] },
   "configs": {
     "baileys-7.3.0-node": { "lib": "baileys-7.3.0", "runtime": "node" },
     "baileys-7.3.0-bun": { "lib": "baileys-7.3.0", "runtime": "bun" },
@@ -41,6 +42,8 @@
     "baileys-7.4.0-build-2-bun": { "lib": "baileys-7.4.0-build-2", "runtime": "bun", "upcoming": true },
     "baileys-7.4.0-build-3-node": { "lib": "baileys-7.4.0-build-3", "runtime": "node", "upcoming": true },
     "baileys-7.4.0-build-3-bun": { "lib": "baileys-7.4.0-build-3", "runtime": "bun", "upcoming": true },
+    "baileys-7.4.0-release-node": { "lib": "baileys-7.4.0-release", "runtime": "node", "opts": ["fewer-secrets"], "upcoming": true, "notReady": "waits for its commit" },
+    "baileys-7.4.0-release-bun": { "lib": "baileys-7.4.0-release", "runtime": "bun", "opts": ["fewer-secrets"], "upcoming": true, "notReady": "waits for its commit" },
     "baileys-7.0.0-rc14-node": { "lib": "baileys-7.0.0-rc14", "runtime": "node" },
     "baileys-7.0.0-rc14-bun": { "lib": "baileys-7.0.0-rc14", "runtime": "bun" },
     "zapo-node": { "lib": "zapo", "runtime": "node" },

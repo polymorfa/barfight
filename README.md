@@ -65,7 +65,11 @@ These limits are the same for every library and every size. They were set after 
 - barback is not WhatsApp. It has no internet latency, no rate limits and no old history. Its code is private, so you can't repeat the runs without access to it.
 - Go and Rust can use all three client cores. Node.js and Bun run a library's code on one thread. Compare CPU per message, not only latency.
 - All libraries keep their keys in memory. A database costs more, in each library a different amount. The two Go libraries ship only SQL stores, so they use [an in-memory store of this repository](clients/go/memstore.go).
-- Defaults are used wherever possible. Baileys has the cache for keys that its README recommends and no cache for group data. Baileys logs warnings only.
+- Defaults are used wherever possible. All other settings, also shown on the results page:
+  - **Baileys**: the cache for keys that its README recommends, `getMessage` to look up sent messages, and no cache for group data. It logs warnings only.
+  - **Baileys 7.4.0, but not its builds 1 to 3**: `persistAllMessageSecrets: false`. Saves message secrets only for polls, events and bot prompts, like Zapo's default. Baileys saves them for every message unless you turn this off. Builds 1 to 3 and 7.3.0 run with the default.
+  - **whatsmeow and HyperMeow**: the in-memory store of this repository.
+  - **whatsapp-rust**: a fixed WhatsApp version instead of asking for the newest one, and no signature checks at login, as described below.
 - barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.
 - Every client writes one line per message and checks the hash of each file. This is a larger share of the work for the cheaper libraries.
 - Up to 500 connections in one process at a steady, moderate rate. Other loads can give another order.

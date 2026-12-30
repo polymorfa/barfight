@@ -468,6 +468,7 @@ def check(a):
         elif x["source"] == "go" and f"\t{x['package']} {x['version']}\n" not in read(f"clients/go/{name}.mod"): bad.append(f"{name}: go.mod")
         elif x["source"] == "crates.io" and (f'{x["package"]} = "={x["version"]}"' not in read("clients/rust/Cargo.toml") or f'name = "{x["package"]}"\nversion = "{x["version"]}"' not in read("clients/rust/Cargo.lock")): bad.append(f"{name}: cargo files")
     bad += [f"{k}: image without digest" for k, v in PINS["images"].items() if "@sha256:" not in v]
+    bad += [f"{k}: a setting without a text on the page" for k in {o for c in CFG["configs"].values() for o in c.get("opts", [])} | {o for v in CFG["settings"].values() for o in v} if f'"{k}":' not in read("site/index.html")] + [f"{k}: settings" for k, x in PINS["libraries"].items() if x["package"] not in CFG["settings"]]
     bad += [f"{k}: unknown library" for k, c in CFG["configs"].items() if c["lib"] not in PINS["libraries"] and "notReady" not in c]
     S = CFG["server"]
     if not (re.fullmatch(r"[0-9a-f]{40}", S["commit"]) and re.fullmatch(r"[0-9a-f]{64}", S["sha256"]) and all(re.fullmatch(r"sha256:[0-9a-f]{64}", i) for i in S["image"]) and S["hostKey"].startswith("github.com ssh-ed25519 ")): bad.append("the pins of the test server")
