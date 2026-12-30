@@ -1,48 +1,57 @@
-# The image with every client and the harness. All base images come from versions.json (see bench.py build).
-# Dependencies are only ever installed and run inside containers, never on the machine that starts them.
+# The clients and the harness. All base images come from versions.json. `bench.py build` first makes one part per library, side by side, and keeps each until its own files or pins change;
+# then it puts the parts together. Dependencies are only ever installed and run inside containers, never on the machine that starts them.
 ARG NODE_IMAGE
 ARG BUN_IMAGE
 ARG GO_IMAGE
 ARG RUST_IMAGE
 
+# ---- one library from the Go proxy
 FROM ${GO_IMAGE} AS go
+ARG LIB
+ARG PACKAGE
 WORKDIR /src
 COPY clients/go/ ./
-RUN set -e; for lib in whatsmeow:go.mau.fi/whatsmeow hypermeow:github.com/polymorfa/hypermeow; do \
-      name=${lib%%:*}; path=${lib#*:}; mkdir -p "/build/$name" /out; \
-      for f in main.go memstore.go; do sed "s#LIBRARY#$path#" $f > "/build/$name/$f"; done; \
-      cp $name.mod "/build/$name/go.mod"; cp $name.sum "/build/$name/go.sum"; \
-      (cd "/build/$name" && CGO_ENABLED=0 GOFLAGS=-mod=readonly go build -trimpath -o "/out/$name" .); \
-    done
+RUN set -e; mkdir -p /build /out; for f in main.go memstore.go; do sed "s#LIBRARY#$PACKAGE#" $f > "/build/$f"; done; \
+    cp "$LIB.mod" /build/go.mod; cp "$LIB.sum" /build/go.sum; cd /build && CGO_ENABLED=0 GOFLAGS=-mod=readonly go build -trimpath -o "/out/$LIB" .
+FROM scratch AS part-go
+COPY --from=go /out/ /bin/
 
+# ---- the library from crates.io
 FROM ${RUST_IMAGE} AS rust
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev make pkg-config
 WORKDIR /src
 COPY clients/rust/ ./
 RUN cargo build --release --locked && mkdir /out && cp target/release/rust-client /out/whatsapp-rust
+FROM scratch AS part-crates.io
+COPY --from=rust /out/ /bin/
 
+# ---- one library from npm
 FROM ${NODE_IMAGE} AS npm
+ARG LIB
 WORKDIR /libs
-COPY clients/node/libs/ ./
-RUN set -e; for d in */; do (cd "$d" && npm ci --ignore-scripts --omit=dev --omit=peer --legacy-peer-deps --no-audit --no-fund); done
+COPY clients/node/libs/${LIB}/ ./${LIB}/
+RUN cd "$LIB" && npm ci --ignore-scripts --omit=dev --omit=peer --legacy-peer-deps --no-audit --no-fund
+FROM scratch AS part-npm
+COPY --from=npm /libs/ /clients/node/libs/
 
-FROM ${BUN_IMAGE} AS bun
-
-# Versions of Baileys that are not on npm yet, from a pinned commit of its public repository. Empty when versions.json names no commit.
+# ---- one version of Baileys that is not on npm yet, from a pinned commit of its public repository
 FROM ${NODE_IMAGE} AS node
 FROM ${RUST_IMAGE} AS source
-ARG SOURCE_BUILDS=""
 COPY --from=node /usr/local/ /usr/node/
 COPY clients/node/from-source.sh /
-RUN PATH="/usr/node/bin:$PATH" /from-source.sh "$SOURCE_BUILDS" /out
+RUN PATH="/usr/node/bin:$PATH" sh /from-source.sh tools
+ARG LIB
+ARG COMMIT
+RUN PATH="/usr/node/bin:$PATH" sh /from-source.sh "$COMMIT" "/out/$LIB"
+FROM scratch AS part-git
+COPY --from=source /out/ /clients/node/libs/
 
-FROM ${NODE_IMAGE}
+# ---- everything together
+FROM ${BUN_IMAGE} AS bun
+FROM ${NODE_IMAGE} AS clients
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-COPY --from=go /out/ /app/bin/
-COPY --from=rust /out/ /app/bin/
-COPY --from=npm /libs/ /app/clients/node/libs/
-COPY --from=source /out/ /app/clients/node/libs/
+COPY parts/*/ /app/
 COPY clients/node/*.mjs clients/node/*.cjs /app/clients/node/
 COPY harness/ /app/harness/
 RUN python3 /app/harness/pool.py /app/pool && chmod -R a+rX /app

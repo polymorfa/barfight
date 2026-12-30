@@ -11,7 +11,7 @@
 
 `round` needs the local image `test-server`. Clients share its network, which has no interface but loopback.
 """
-import argparse, base64, glob, gzip, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time
+import argparse, base64, concurrent.futures, glob, gzip, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(f"{HERE}/bench.json"))
@@ -157,9 +157,33 @@ def basis(runner, image=None):
 
 
 # ---- run --------------------------------------------------------------------
+def part_key(name, system=None):
+    """What one library's part of the image depends on: its pin, its own files, the images and the steps that build it. Nothing of another library."""
+    x = PINS["libraries"][name]; read = lambda f: open(f"{HERE}/{f}", "rb").read(); kind = x["source"]
+    files = {"npm": [f"clients/node/libs/{name}/{f}" for f in ("package.json", "package-lock.json")], "git": ["clients/node/from-source.sh"], "go": ["clients/go/main.go", "clients/go/memstore.go", f"clients/go/{name}.mod", f"clients/go/{name}.sum"],
+             "crates.io": sorted(os.path.relpath(f, HERE) for f in glob.glob(f"{HERE}/clients/rust/**", recursive=True) if os.path.isfile(f) and "/target/" not in f)}[kind]
+    images = [PINS["images"][k] for k in {"npm": ["NODE_IMAGE"], "git": ["NODE_IMAGE", "RUST_IMAGE"], "go": ["GO_IMAGE"], "crates.io": ["RUST_IMAGE"]}[kind]]
+    return sha(name, kind, x.get("commit") or "", system or os.uname().machine, *images, read("Dockerfile"), *(v for f in files for v in (f, read(f))))
+
+
 def build(a):
-    args = [x for k, v in {**PINS["images"], "SOURCE_BUILDS": " ".join(f"{k}={x['commit']}" for k, x in PINS["libraries"].items() if x.get("commit"))}.items() for x in ("--build-arg", f"{k}={v}")]
-    sys.exit(docker("build", *args, "-t", IMAGE, HERE).returncode)
+    """One part per library in parts/, side by side; a part that is there with the same key is kept. Then the image from all parts."""
+    kinds = {k: x for k, x in PINS["libraries"].items() if x.get("commit") or x["source"] != "git"}; d = f"{HERE}/parts"; os.makedirs(d, exist_ok=True); args = [x for k, v in PINS["images"].items() for x in ("--build-arg", f"{k}={v}")]
+    keyed = lambda name: open(f"{d}/{name}.key").read() if os.path.isdir(f"{d}/{name}") and os.path.exists(f"{d}/{name}.key") else None
+    for f in os.listdir(d):
+        if f.removesuffix(".key") not in kinds: shutil.rmtree(f"{d}/{f}") if os.path.isdir(f"{d}/{f}") else os.remove(f"{d}/{f}")
+    def part(name):
+        x, key, t = kinds[name], part_key(name), time.time()
+        if keyed(name) == key: return name, 0, "kept", ""
+        for f in (name, f"{name}.key"): shutil.rmtree(f"{d}/{f}", ignore_errors=True) if f == name else os.path.exists(f"{d}/{f}") and os.remove(f"{d}/{f}")
+        more = [y for k, v in {"LIB": name, "PACKAGE": x["package"], "COMMIT": x.get("commit")}.items() if v for y in ("--build-arg", f"{k}={v}")]
+        r = docker("build", "--progress", "plain", "--target", f"part-{x['source']}", *args, *more, "-o", f"{d}/{name}", HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if not r.returncode: open(f"{d}/{name}.key", "w").write(key)
+        return name, r.returncode, f"built in {time.time() - t:.0f} s", r.stdout
+    with concurrent.futures.ThreadPoolExecutor(4) as pool: done = list(pool.map(part, sorted(kinds, key=lambda k: ["crates.io", "git", "npm", "go"].index(kinds[k]["source"]))))
+    for name, code, what, log in done: print(f"{name}: {'FAILED' if code else what}", *([log[-6000:]] if code else []), sep="\n" if code else "", flush=True)
+    if any(code for _, code, *_ in done): sys.exit(1)
+    sys.exit(docker("build", "--target", "clients", *args, "-t", IMAGE, HERE).returncode)
 
 
 def number(v): return round(v, 4) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None

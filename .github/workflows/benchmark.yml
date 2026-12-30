@@ -30,6 +30,10 @@ on:
         description: Name the reasons for lost and failed messages. Such a run never updates the results page
         type: boolean
         default: false
+      hold:
+        description: Measure only, for all sizes too. A later run with "add" publishes the rounds of some libraries
+        type: boolean
+        default: false
   # Every Sunday: all libraries, 50, 250 and 500 connections, 8 rounds. It never runs beside another run (see concurrency).
   schedule:
     - cron: '23 3 * * 0'
@@ -38,7 +42,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: benchmark
+  group: benchmark${{ github.ref != 'refs/heads/main' && '-branch' || '' }} # a branch can only build the clients, never measure
   cancel-in-progress: false
 
 defaults:
@@ -68,7 +72,7 @@ jobs:
           ROUNDS: ${{ inputs.rounds || 8 }}
         run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --libraries "$LIBRARIES" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
       # Says on the summary page what this run will do to the results page, and stops now if it could not be published.
-      - if: steps.plan.outputs.cell == 'all' && !inputs.diagnose
+      - if: steps.plan.outputs.cell == 'all' && !inputs.diagnose && !inputs.hold
         env:
           RUNNER_LABEL: ${{ steps.plan.outputs.runner }}
           LIBRARIES: ${{ steps.plan.outputs.libraries }}
@@ -76,7 +80,7 @@ jobs:
           NEW_PAGE: ${{ inputs.new-page && '--new-page' || '' }}
         run: python3 publish.py --look --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --rounds "$ROUNDS" $NEW_PAGE
 
-  # Compiles the clients once. This job has no secret.
+  # Builds only the clients whose own files or pins changed, side by side. All sizes and later runs use the same image. This job has no secret.
   clients:
     needs: plan
     if: needs.plan.outputs.cell != 'page' && needs.plan.outputs.cell != 'add' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
@@ -91,13 +95,22 @@ jobs:
       # Taken once, here: Python leaves files in harness/ later, and the hash would change.
       - id: key
         env:
-          KEY: clients-${{ needs.plan.outputs.runner }}-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
-        run: echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
+          FILES: ${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+        run: printf 'key=clients-%s-%s\nparts=parts-%s-\nfiles=%s\n' "$RUNNER_LABEL" "$FILES" "$RUNNER_LABEL" "$FILES" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: clients.tar.zst
           key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      # The parts of the newest image; bench.py keeps those that still fit.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parts
+          key: ${{ steps.key.outputs.parts }}${{ steps.key.outputs.files }}
+          restore-keys: ${{ steps.key.outputs.parts }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           python3 bench.py build
@@ -173,7 +186,7 @@ jobs:
   # Adds a complete run of all sizes to the results page, once. Reads only; anything missing, unknown or out of line stops it, and the page stays as it is.
   page:
     needs: [plan, round]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.round.result == 'success' || needs.plan.outputs.cell == 'page' || needs.plan.outputs.cell == 'add') }}
+    if: ${{ !cancelled() && !inputs.hold && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.round.result == 'success' || needs.plan.outputs.cell == 'page' || needs.plan.outputs.cell == 'add') }}
     permissions:
       contents: read
       actions: read # the rounds of earlier runs

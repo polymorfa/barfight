@@ -14,7 +14,7 @@
     "image": ["sha256:7a25365cdba1e04b1f4cc0f26c24747c80e14202419d2d83598bab63f48010de", "sha256:1a36e0cf220121fece0aa4edcfa7ed03742f142caeb68ea2abf91656a7d42dfa"],
     "hostKey": "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
   },
-  "rounds": { "default": 8, "max": 16, "publishMin": 5, "maxParallel": 8 },
+  "rounds": { "default": 8, "max": 16, "publishMin": 5, "maxParallel": 16 },
   "cpus": { "harness": "0", "client": "1-3" },
   "tmpMB": 2048,
   "noise": { "stealCores": 0.1, "otherCores": 0.3, "calibrationSpread": 1.1, "referenceCpu": 1.15, "referenceLatency": 1.3 },
