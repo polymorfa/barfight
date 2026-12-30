@@ -32,7 +32,7 @@
  "Comparison": "Comparação",
  "Result": "Resultado",
  "Settings": "Configuração",
- "Defaults wherever possible. All libraries keep their keys in memory, and all versions are pinned.": "Valores padrão sempre que possível. Todas as bibliotecas guardam as chaves na memória, e todas as versões são fixas.",
+ "Defaults wherever possible. Zapo runs as a plain npm install, without its optional native module. All libraries keep their keys in memory, and all versions are pinned.": "Valores padrão sempre que possível. O Zapo roda como uma instalação npm simples, sem seu módulo nativo opcional. Todas as bibliotecas guardam as chaves na memória, e todas as versões são fixas.",
  "Correctness": "Confiabilidade",
  "One script checks every library’s log for lost, doubled, unreadable and out-of-order messages, and checks the content of every file.": "Um único script procura, no log de cada biblioteca, mensagens perdidas, duplicadas, ilegíveis ou fora de ordem e confere o conteúdo de cada arquivo.",
  "Processor": "Processador",

@@ -65,7 +65,7 @@ These limits are the same for every library and every size. They were set after 
 - barback is not WhatsApp. It has no internet latency, no rate limits and no old history. Its code is private, so you can't repeat the runs without access to it.
 - Go and Rust can use all three client cores. Node.js and Bun run a library's code on one thread. Compare CPU per message, not only latency.
 - All libraries keep their keys in memory. A database costs more, in each library a different amount. The two Go libraries ship only SQL stores, so they use [an in-memory store of this repository](clients/go/memstore.go).
-- Defaults are used wherever possible. Baileys has the cache for keys that its README recommends and no cache for group data. Baileys logs warnings only.
+- Defaults are used wherever possible. Baileys has the cache for keys that its README recommends and no cache for group data. Baileys logs warnings only. Zapo runs as a plain npm install, without its optional native module `@zapo-js/native`.
 - barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.
 - Every client writes one line per message and checks the hash of each file. This is a larger share of the work for the cheaper libraries.
 - Up to 500 connections in one process at a steady, moderate rate. Other loads can give another order.
