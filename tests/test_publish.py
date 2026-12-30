@@ -1,4 +1,4 @@
-import copy, json, os, re, statistics, subprocess, sys, tempfile, unittest, unittest.mock
+import copy, json, os, re, subprocess, sys, tempfile, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/tests"]
@@ -30,13 +30,13 @@ class Publish(unittest.TestCase):
         p = page(everything(), old=page(everything(), old=page(everything())), run_id=2); n = len(publish.need()); self.assertEqual([e["runId"] for e in p["history"]], [1] * n + [2] * n)
 
     def test_every_size_and_every_round_must_be_there(self):
-        for cell in bench.ready(): self.refused(page, [r for r in everything() if r["cell"] != cell], say="not every size")
-        self.refused(page, everything()[:-1], say="a round is missing"); self.refused(page, everything() + [round_(9)]); self.refused(page, everything() + [round_(1)])
+        for cell in bench.ready(): self.refused(page, [r for r in everything() if r["cell"] != cell], say="0 of 6")
+        self.refused(page, everything()[:-1], say="5 of 6"); self.refused(page, everything() + [round_(1)], say="twice"); page(everything() + [round_(9)])
         self.refused(page, [r for r in everything() if r["cell"] == "conns-250"], [j for j in jobs() if j["cell"] == "conns-250"], say="not every size")
-        self.refused(page, everything(3), jobs(3), say="at least 5 rounds")
+        self.refused(page, everything(3), [{**j, "need": 3} for j in jobs(3)], say="3 of 6")
 
     def test_the_small_check_never_reaches_the_page(self):
-        self.refused(page, [round_(0, "conns-20"), round_(0, "conns-50")], [{"cell": "conns-20", "round": 0}, {"cell": "conns-50", "round": 0}], say="not every size")
+        self.refused(page, [round_(0, "conns-20"), round_(0, "conns-50")], [{"cell": "conns-20", "round": 0, "need": 1}, {"cell": "conns-50", "round": 0, "need": 1}], say="not every size")
 
     def test_incomplete_round(self):
         for change in (lambda r: r["runs"].pop(), lambda r: r["runs"][0].update(status="server-stalled"), lambda r: run(r, REF).update(status="timeout")): self.refused(page, self.changed(change))
@@ -108,7 +108,7 @@ class OneLibrary(unittest.TestCase):
     """Results of some libraries, added to a complete set."""
     refused = Publish.refused
 
-    def add(self, old, libs=("hypermeow",), run_id=2, factor=None, rounds=5, plan=None, **k):
+    def add(self, old, libs=("hypermeow",), run_id=2, factor=None, rounds=6, plan=None, **k):
         return page(everything(rounds, libs=list(libs), factor=factor or (lambda c, at: 1 if c == REF else 0.25)), plan or jobs(rounds), old=old, run_id=run_id, date="2026-12-30T10:00Z", libs=list(libs), **k)
 
     def test_only_its_row_changes_and_the_old_one_stays_in_the_history(self):
@@ -137,7 +137,7 @@ class OneLibrary(unittest.TestCase):
         for r in rounds:
             for x in r["runs"]:
                 if x["config"] == REF: x["metrics"] = {k: v and v * (1 + 0.1 * r["round"]) for k, v in x["metrics"].items()}
-        old = page(rounds); self.add(old, factor=lambda c, at: 1.55); self.assertIsInstance(self.refused(self.add, old, factor=lambda c, at: 1.7), publish.Flagged)
+        old = page(rounds); self.add(old, factor=lambda c, at: 1.7); self.assertIsInstance(self.refused(self.add, old, factor=lambda c, at: 1.8), publish.Flagged)
 
     def test_one_size_with_a_bad_reference_is_enough(self):
         rounds = everything(libs=["hypermeow"])
@@ -152,11 +152,11 @@ class OneLibrary(unittest.TestCase):
             for x in r["runs"]:
                 if x["config"] == REF: x["phases"]["dm"] = phase(True); x["metrics"].update(dmP50=None, dmP99=None)
         self.assertIsInstance(self.refused(page, rounds, old=page(everything()), run_id=2, libs=["hypermeow"], say="overloaded"), publish.Flagged)
-        rounds = everything(libs=["hypermeow"]); run(rounds[0], REF)["status"] = "timeout"; e = self.refused(page, rounds, old=page(everything()), run_id=2, libs=["hypermeow"], say="did not finish twice"); self.assertNotIsInstance(e, publish.Flagged)
+        rounds = everything(libs=["hypermeow"]); run(rounds[0], REF)["status"] = "timeout"; e = self.refused(page, rounds, old=page(everything()), run_id=2, libs=["hypermeow"], say="5 of 6"); self.assertNotIsInstance(e, publish.Flagged)
 
     def test_missing_sizes_and_other_numbers_of_rounds(self):
-        old = page(everything()); self.refused(page, [r for r in everything(libs=["hypermeow"]) if r["cell"] != "conns-50"], old=old, run_id=2, libs=["hypermeow"], say="not every size"); self.refused(self.add, old, rounds=6, say="5 rounds")
-        self.refused(page, everything(libs=["hypermeow"]), old=old, run_id=2, libs=["zapo"], say="is not complete")  # other libraries than planned
+        old = page(everything()); self.refused(page, [r for r in everything(libs=["hypermeow"]) if r["cell"] != "conns-50"], old=old, run_id=2, libs=["hypermeow"], say="50 connections: 0 of 6"); self.refused(self.add, old, rounds=5, say="5 of 6"); self.add(old, rounds=9)
+        self.refused(page, everything(libs=["hypermeow"]), old=old, run_id=2, libs=["zapo"], say="0 of 6")  # other libraries than planned
 
     def test_first_results_must_be_complete(self): self.refused(self.add, None, say="all libraries")
 
@@ -185,106 +185,38 @@ class OneLibrary(unittest.TestCase):
 
     def test_the_run_says_before_it_starts_what_it_will_do(self):
         old, r = page(everything()), "ubuntu-24.04-arm"
-        self.assertIn("only the rows of: zapo", publish.look(old, ["zapo"], r, 5)); self.assertIn("in the order they ran", publish.look(old, ["zapo"], r, 1)); self.refused(publish.look, None, ["zapo"], r, 8); self.refused(publish.look, old, None, r, 1)
-        with self.other(server="a" * 12): text = publish.look(old, ["zapo"], r, 5)
+        self.assertIn("only the rows of: zapo", publish.look(old, ["zapo"], r, 5)); self.assertIn("count together", publish.look(old, ["zapo"], r, 1)); self.refused(publish.look, None, ["zapo"], r, 8); self.refused(publish.look, old, None, r, 1)
+        with self.other(server="a" * 12): text = publish.look(old, ["zapo"], r, 6)
         self.assertIn("the test server. All libraries have to run again", text); self.assertIn("complete results of 2026-12-28 until", text); self.assertIn("whatsmeow", text.split("Still missing")[1]); self.assertNotIn("zapo", text.split("Still missing")[1])
 
 
-class Processors(unittest.TestCase):
-    """The check of single libraries on real rounds: the first published run, on two kinds of processors."""
+class Rounds(unittest.TestCase):
+    """Which rounds count."""
     refused = Publish.refused
 
-    def setUp(self):
-        self.old = json.load(open(f"{ROOT}/tests/data/run-52361285099.json")); publish.PAGE(self.old, "page"); self.key = self.old["current"]; self.detail = self.old["runs"]["52361285099"]
-        self.others = [c for c in publish.rows(self.old, self.key) if c != REF]
+    def test_only_one_kind_of_processor(self):
+        rounds = everything(); rounds[4]["machine"] = {"cpu": "Neoverse V3", "cores": 4}; self.refused(page, rounds, say="ran on Neoverse V3")
 
-    def again(self, config, choose):
-        """A run of one library made of published rounds. `choose` takes {processor: rounds} and gives eight rounds."""
-        detail = {}
-        for cell, rounds in self.detail.items():
-            detail[cell] = [{**r, "ratios": {c: v for c, v in r["ratios"].items() if c in (config, REF)}, "runs": [x for x in r["runs"] if x["config"] in (config, REF)]} for r in choose(publish.types(rounds))]
-            self.assertEqual(len(detail[cell]), 8)
-        now = publish.rows(self.old, self.key); entries = [{**copy.deepcopy(now[c]), "runId": 2} for c in (config, REF)]
-        return {"id": self.key, "entries": entries, "set": {**self.old["sets"][self.key], "runId": 2}, "detail": detail}
+    def test_a_second_wave_counts_whole(self):
+        more = [round_(100 + k, "conns-500", libs=["zapo"]) for k in range(6)]; p = page(everything(libs=["zapo"]) + more, old=page(everything()), run_id=2, libs=["zapo"]); s = {x["n"]: {(r["lib"], r["rt"]): r for r in x["rows"]} for x in publish.shown(p)[0]}
+        self.assertEqual([s[n]["Zapo 1.14.0", "Bun"]["n"] for n in (50, 250, 500)], [6, 6, 12]); self.assertEqual({r["ran"] for x in s.values() for r in x.values()}, {0}); self.assertEqual({r["n"] for r in s[500].values()}, {6, 12})
+        both = page(everything() + [round_(100 + k, "conns-50") for k in range(6)]); self.assertEqual([(x["n"], x["rounds"], x["rows"][0]["n"]) for x in publish.shown(both)[0]], [(50, 12, 12), (250, 6, 6), (500, 6, 6)])
 
-    def without(self, config):
-        p = copy.deepcopy(self.old); p["history"] = [e for e in p["history"] if e["config"] != config]; return p
-
-    def merged(self, config, choose): return publish.rows(publish.merge(self.without(config), self.again(config, choose)), self.key)[config]
-
-    def test_rounds_of_one_processor_are_refused_for_every_library(self):
-        for one in ("Neoverse N2, 4 cores", "Neoverse V3, 4 cores"):
-            for c in self.others:
-                e = self.refused(self.merged, c, lambda t: (t[one] * 8)[:8], say="the processors of this run do not match"); self.assertNotIsInstance(e, publish.Flagged)
-
-    def test_they_would_have_moved_the_row(self):
-        for one, low, high in (("Neoverse N2, 4 cores", 0.2, 0.3), ("Neoverse V3, 4 cores", 0.5, 0.6)):
-            q = [r["ratios"]["whatsmeow"]["dmP50"] for r in publish.types(self.detail["conns-250"])[one]]; self.assertTrue(low < sorted(q)[len(q) // 2] < high)
-
-    def test_one_round_on_a_processor_is_not_enough(self):
-        self.refused(self.merged, "whatsmeow", lambda t: t["Neoverse V3, 4 cores"][:1] + (t["Neoverse N2, 4 cores"] * 2)[:7], say="1 on Neoverse V3, 4 cores, needed 2")
-
-    def test_an_unknown_processor_is_refused(self):
-        def other(t): r = copy.deepcopy(t["Neoverse N2, 4 cores"][0]); r["cpu"] = ["Neoverse V2, 4 cores"]; return (t["Neoverse V3, 4 cores"][:2] + t["Neoverse N2, 4 cores"] * 2)[:7] + [r]
-        self.refused(self.merged, "whatsmeow", other, say="which the published run never had")
-
-    def test_the_same_rounds_give_the_same_row(self):
-        for c in self.others:
-            a, b = publish.rows(self.old, self.key)[c]["sizes"], self.merged(c, lambda t: [r for x in t.values() for r in x])["sizes"]
-            for cell in a:
-                for k, v in b[cell]["ratio"].items():
-                    for x, y in zip(v, a[cell]["ratio"][k]): self.assertAlmostEqual(x, y, 3)
-                self.assertEqual(set(a[cell]["ratio"]) - set(b[cell]["ratio"]), {k for k in a[cell]["ratio"] if 2 * sum(k in r["ratios"].get(c, {}) for r in self.detail[cell]) <= 8})
-
-    def test_another_mix_is_weighted_back(self):
-        """Half of the rounds on each processor. Unweighted, the direct messages of whatsmeow would move far from the published value."""
-        half = lambda t: [r for x in t.values() for r in (x * 4)[:4]]; run = self.again("whatsmeow", half); plain = sorted(r["ratios"]["whatsmeow"]["dmP50"] for r in run["detail"]["conns-250"]); plain = (plain[3] + plain[4]) / 2
-        was, now = (x["sizes"]["conns-250"]["ratio"]["dmP50"][0] for x in (publish.rows(self.old, self.key)["whatsmeow"], self.merged("whatsmeow", half)))
-        self.assertLess(abs(now / was - 1), 0.1); self.assertGreater(plain / was, 1.3)
-
-    def test_a_reference_that_is_off_on_one_processor_only_is_flagged(self):
-        def slow(t):
-            t = copy.deepcopy(t)
-            for r in t["Neoverse V3, 4 cores"]:
-                for x in r["runs"]:
-                    if x["config"] == REF: x["metrics"]["cpuMixed"] *= 1.4  # still inside the range of both processors together
-            return [r for x in t.values() for r in x]
-        e = self.refused(self.merged, "whatsmeow", slow, say="on Neoverse V3"); self.assertIsInstance(e, publish.Flagged); self.assertNotIn("N2", str(e)); self.assertNotIn("Direct", str(e))
-
-    def pool(self, kinds):
-        """Rounds of whatsmeow in the order they ran, on the given processors (2: N2, 3: V3, 1: an unknown one), at every size."""
-        return [{**round_(k, cell, libs=["whatsmeow"]), "machine": {"cpu": f"Neoverse {({'2': 'N2', '3': 'V3'}).get(x, 'V1')}", "cores": 4}} for cell in bench.ready() for k, x in enumerate(kinds)]
-
-    def test_only_the_processor_and_the_order_choose_the_rounds(self):
-        table = copy.deepcopy(self.detail); need = {t: max(2, len(r)) for t, r in publish.types(table["conns-250"]).items()}; n2, v3 = need["Neoverse N2, 4 cores"], need["Neoverse V3, 4 cores"]
-        for c in table: table[c] = table["conns-250"]
-        kinds = "1" + "2" * (n2 + 3) + "3" * (v3 + 2); rounds = self.pool(kinds); want = [*range(1, n2 + 1), *range(n2 + 4, n2 + 4 + v3)]
-        got, ran = publish.choose(table, rounds[::-1], ["whatsmeow"]); self.assertEqual([r["round"] for r in got if r["cell"] == "conns-50"], want); self.assertEqual(set(ran.values()), {len(kinds)})
-        for r in rounds: lose(r, "whatsmeow"); run(r, "whatsmeow").update(status="timeout")  # nothing the library does changes the choice
-        self.assertEqual([r["round"] for r in publish.choose(table, rounds, ["whatsmeow"])[0] if r["cell"] == "conns-50"], want)
-        bad = next(r for r in rounds if (r["cell"], r["round"]) == ("conns-50", 1)); run(bad, "whatsmeow")["status"] = "server-error"  # the next one takes its place
-        self.assertEqual([r["round"] for r in publish.choose(table, rounds, ["whatsmeow"])[0] if r["cell"] == "conns-50"], [*want[1:n2], n2 + 1, *want[n2:]])
-        self.refused(publish.choose, table, self.pool("2" * 20 + "3" * (v3 - 1)), ["whatsmeow"], say=f"{v3 - 1} of {v3} on Neoverse V3"); self.refused(publish.choose, table, rounds + rounds[:1], ["whatsmeow"], say="twice")
-
-    def test_one_published_round_on_a_processor_is_enough_and_the_new_run_needs_two(self):
-        old = copy.deepcopy(self.old); rounds = old["runs"]["52361285099"]["conns-250"]; v3 = [r for r in rounds if "V3" in r["cpu"][0]]
-        for r in v3[1:]: r["cpu"] = ["Neoverse N2, 4 cores"]
-        with unittest.mock.patch.object(bench, "basis", lambda *a: old["sets"][self.key]["basis"]): self.assertIn("1 rounds on Neoverse V3", publish.look(old, ["whatsmeow"], "ubuntu-24.04-arm", 8))
-        self.refused(publish.choose, old["runs"]["52361285099"], self.pool("2" * 20 + "3"), ["whatsmeow"], say="250 connections: 1 of 2 on Neoverse V3")
+    def test_never_a_result_decides(self):
+        rounds = everything(libs=["zapo"]) + [round_(9, c, libs=["zapo"]) for c in bench.ready()]
+        for r in rounds: lose(r, "zapo-bun"); run(r, "zapo-node").update(status="timeout")
+        got, ran = publish.choose(rounds, jobs(), ["zapo"]); self.assertEqual(len(got), 21); self.assertEqual(set(ran.values()), {7})
+        run(rounds[0], "zapo-bun")["status"] = "server-error"; got, ran = publish.choose(rounds, jobs(), ["zapo"]); self.assertEqual((len(got), set(ran.values())), (20, {7}))
+        self.refused(publish.choose, rounds + rounds[1:2], jobs(), ["zapo"], say="twice"); self.refused(publish.choose, [r for r in rounds if r["round"]], jobs()[:0], ["zapo"][:0] or ["hypermeow"], say="0 of 6")
 
     def test_the_page_says_how_many_rounds_count(self):
-        old = page(everything()); rounds = [round_(k, c, libs=["zapo"]) for c in bench.ready() for k in range(9)]; got, ran = publish.choose(old["runs"]["1"], rounds, ["zapo"]); self.assertEqual(len(got), 15)
-        p = publish.merge(old, publish.run_of(got, [{"cell": r["cell"], "round": r["round"]} for r in got], ["zapo"], "ubuntu-24.04-arm", 2, "2026-12-30T10:00Z", count=5, ran=ran)); publish.PAGE(p, "page")
-        self.assertEqual({(r["lib"], r["runs"], r["ran"]) for r in publish.shown(p)[0][1]["rows"] if r["ran"]}, {("Zapo 1.14.0", 5, 9)})
+        rounds = everything(8, libs=["zapo"]); run(rounds[0], "zapo-bun")["status"] = "run-killed"; p = page(rounds, old=page(everything()), run_id=2, libs=["zapo"]); cell = rounds[0]["cell"]
+        self.assertEqual({(x["n"], r["lib"], r["n"], r["ran"]) for x in publish.shown(p)[0] for r in x["rows"] if r["ran"]}, {(bench.CFG["cells"][cell]["n"], "Zapo 1.14.0", 7, 8)})
 
     def test_building_the_page_again_changes_no_result(self):
         with tempfile.TemporaryDirectory() as d:
             f = f"{ROOT}/tests/data/run-52361285099.json"; r = subprocess.run([sys.executable, "-B", f"{ROOT}/publish.py", "--rebuild", "--runner", "ubuntu-24.04-arm", "--previous", f, "--out", f"{d}/site"], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stdout)
             self.assertEqual(json.load(open(f"{d}/site/data/results.json")), json.load(open(f))); self.assertEqual(subprocess.run([sys.executable, "-B", f"{ROOT}/publish.py", "--rebuild", "--runner", "ubuntu-24.04-arm", "--previous", f"{d}/none", "--out", f"{d}/x"], capture_output=True).returncode, 1); self.assertFalse(os.path.exists(f"{d}/x"))
-
-    def test_the_weighted_median(self):
-        for v in ([3, 1, 2], [4, 1, 3, 2], [5], [1, 9]): self.assertEqual(publish.middle([(x, 1) for x in v]), statistics.median(v))
-        self.assertEqual(publish.middle([(1, 3), (2, 1), (3, 1)]), 1)
 
 
 # the unreleased builds of Baileys that are switched on: {number: commit}
@@ -300,21 +232,21 @@ class Page(unittest.TestCase):
         self.assertNotIn("p99", s[50]["Baileys 7.3.0", "Node"]["v"]); self.assertIn("p99", s[250]["Baileys 7.3.0", "Node"]["v"])
 
     def test_overloaded_in_half_of_the_rounds_has_no_value_but_all_counts(self):
-        rounds = everything(); [overload(r, "zapo-bun") for r in rounds[5:8]]; z = self.sizes(rounds)[250]["Zapo 1.14.0", "Bun"]
-        self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (3, 5)); self.assertEqual(z["rel"], [500, 3, 6, 6, 0, 0, 9, 0, 0])
+        rounds = everything(); [overload(r, "zapo-bun") for r in rounds[6:9]]; z = self.sizes(rounds)[250]["Zapo 1.14.0", "Bun"]
+        self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (3, 6)); self.assertEqual(z["rel"], [600, 3, 6, 6, 0, 0, 9, 0, 0])
 
     def test_a_repeat_is_counted_and_a_second_stop_is_a_failed_round(self):
-        rounds = everything(); run(rounds[5], "zapo-bun")["repeated"] = bench.REPEAT; p = page(rounds); self.assertEqual({(r["lib"], r["rt"], r["again"]) for r in publish.shown(p)[0][1]["rows"] if r["again"]}, {("Zapo 1.14.0", "Bun", 1)})
-        some = everything(libs=["zapo"]); run(some[5], REF)["repeated"] = bench.REPEAT; self.assertEqual({r["rt"] for r in publish.shown(page(some, old=p, run_id=2, libs=["zapo"]))[0][1]["rows"] if r["again"]}, {"Node", "Bun"})
-        run(rounds[5], "zapo-bun")["status"] = "server-error"
+        rounds = everything(); run(rounds[6], "zapo-bun")["repeated"] = bench.REPEAT; p = page(rounds); self.assertEqual({(r["lib"], r["rt"], r["again"]) for r in publish.shown(p)[0][1]["rows"] if r["again"]}, {("Zapo 1.14.0", "Bun", 1)})
+        some = everything(libs=["zapo"]); run(some[6], REF)["repeated"] = bench.REPEAT; self.assertEqual({r["rt"] for r in publish.shown(page(some, old=p, run_id=2, libs=["zapo"]))[0][1]["rows"] if r["again"]}, {"Node", "Bun"})
+        run(rounds[6], "zapo-bun")["status"] = "server-error"
         with self.assertRaises(publish.Refused): page(rounds)
 
     def test_a_lost_message_is_shown(self):
-        rounds = everything(); lose(rounds[5], "hypermeow"); self.assertEqual([r["rel"][1] for (n, _), r in self.sizes(rounds)[250].items() if n.startswith("HyperMeow")], [1])
+        rounds = everything(); lose(rounds[6], "hypermeow"); self.assertEqual([r["rel"][1] for (n, _), r in self.sizes(rounds)[250].items() if n.startswith("HyperMeow")], [1])
 
     def test_an_overloaded_reference_leaves_no_speed(self):
         rounds = everything()
-        for r in rounds[5:10]:
+        for r in rounds[6:12]:
             for x in r["runs"]:
                 if x["config"] == REF: x["phases"]["group-32"] = phase(True); x["metrics"]["groupP50"] = None
         s = self.sizes(rounds)[250]; self.assertFalse([1 for r in s.values() if "group" in r["v"]]); self.assertTrue(s["Baileys 7.3.0", "Node"]["over"]["group"])
@@ -332,7 +264,7 @@ class Page(unittest.TestCase):
     def test_an_unreleased_build_that_loses_messages_is_not_published(self):
         old = page(everything()); old["history"] = [e for e in old["history"] if e["library"] != "baileys-7.4.0"]
         for spoil in (lambda r: lose(r, "baileys-7.4.0-bun"), lambda r: overload(r, "baileys-7.4.0-node")):
-            rounds = everything(libs=["baileys-7.4.0"]); spoil(rounds[5])
+            rounds = everything(libs=["baileys-7.4.0"]); spoil(rounds[6])
             with self.assertRaisesRegex(publish.Flagged, "unreleased build lost"): page(rounds, old=old, run_id=2, libs=["baileys-7.4.0"])
         page(rounds, old=page(everything()), run_id=2, libs=["baileys-7.4.0"])  # later its losses are shown like those of any other library
 
@@ -341,7 +273,7 @@ class Page(unittest.TestCase):
         with unittest.mock.patch.dict(bench.CFG["configs"]["baileys-7.4.0-build-3-node"], opts=["fewer-secrets"]), unittest.mock.patch.dict(bench.CFG["configs"]["baileys-7.4.0-build-3-bun"], opts=["fewer-secrets"]): p = page(everything())
         self.assertEqual({e["config"] for e in p["history"] if "settings" in e}, {"baileys-7.4.0-build-3-node", "baileys-7.4.0-build-3-bun"})
         v = {(x["lib"], x["ver"]): x["set"] for x in publish.shown(p)[1]}; self.assertIn("fewer-secrets", v["Baileys", "7.4.0 build 3"]); self.assertFalse([k for k, x in v.items() if "fewer-secrets" in x and k != ("Baileys", "7.4.0 build 3")]); self.assertEqual(v["Zapo", "1.14.0"], [])
-        self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-release"})
+        self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-4"})
 
     def test_versions_on_the_page_are_the_measured_ones(self):
         v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), *(("Baileys", f"7.4.0 build {n}") for n in BUILDS), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})

@@ -153,7 +153,7 @@ def more(a):
     Only the spread between the rounds decides, never whether a result is good or bad."""
     rounds, libs, jobs, W = load(a.dir), choice(a.libraries), json.loads(a.jobs), CFG["secondWave"]; need = {j["name"]: j for j in jobs}; want = {}
     for name, j in need.items():
-        rs = [r for r in rounds if r["cell"] == j["cell"] and r.get("part", "") == j["part"]]; missing = j["need"] - len(rs)
+        rs = [r for r in rounds if r["cell"] == j["cell"] and r.get("part", "") == j["part"] and valid(r)]; missing = j["need"] - len(rs)
         if missing > 0: print(f"{name}: {missing} rounds are missing"); want[name] = missing; continue
         if j["part"] or j["need"] < CFG["rounds"]["default"]: continue  # the quick check and first checks stay short
         ratio = [ratios(r) for r in rs]; wide = {}
@@ -419,6 +419,11 @@ def confirmed(table):
 
 # ---- judge ------------------------------------------------------------------
 def ref_runs(res): return [r for r in res["runs"] if r["config"] == CFG["reference"] and r["status"] == "ok"]
+
+
+def valid(res):
+    """Whether a round can count: nothing outside the libraries stopped it, and the reference finished. What the libraries themselves did plays no part."""
+    return len(ref_runs(res)) == (1 if res.get("part") else 2) and not any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in res["runs"])
 
 
 def noise(res):

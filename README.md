@@ -25,19 +25,21 @@ One process opens 50, 250 or 500 connections, and they write to each other with 
 | Phase | Traffic |
 |---|---|
 | Connect | one new login per connection, 16 at a time |
-| Mixed, 30 s | direct and group texts, replies, reactions, edits, images, videos, a few documents |
-| Direct, 25 s | texts to one person |
-| Group, 25 s | texts to groups of 32 |
-| First message, 20 s | the first message to 8 new groups of 256; members without a connection exist only as addresses |
+| Mixed, 12 to 20 s | direct and group texts, replies, reactions, edits, images, videos, a few documents |
+| Direct, 15 to 25 s | texts to one person |
+| Group, 10 to 20 s | texts to groups of 32 |
+| First message, 12 to 14 s | the first message to 8 new groups of 256; members without a connection exist only as addresses |
 
-The rate per connection is the same for every size; only the first messages are always 8. Reported are the latency from the scheduled time to the arrival (p50), CPU time per received message, peak memory, the time until every session is ready (logged in, and the server holds its keys, so that others can write to it), and the messages that were lost, doubled, unreadable, out of order or wrong. Unreadable means that a message could not be decrypted at the first attempt; if the library asks for it again and it arrives, it is not lost. Memory is what belongs to the process alone, without shared program files.
+The rate per connection is the same for every size; only the first messages are always 8. A larger size sends more messages per second, so its phases are shorter. The lengths are in [workload.json](harness/workload.json). Reported are the latency from the scheduled time to the arrival (p50), CPU time per received message, peak memory, the time until every session is ready (logged in, and the server holds its keys, so that others can write to it), and the messages that were lost, doubled, unreadable, out of order or wrong. Unreadable means that a message could not be decrypted at the first attempt; if the library asks for it again and it arrives, it is not lost. Memory is what belongs to the process alone, without shared program files.
 
-The slowest 1% (p99) is shown only for direct messages, and only when at least 1,000 of them are planned in a run. That is the case with 250 and 500 connections. With 50 connections about 6 messages would decide it. The group phase sends too few messages for it at every size: 20, 96 and 207. The p50 of groups with 50 connections rests on 20 messages to 31 receivers each, so it is less exact.
+The slowest 1% (p99) is shown only for direct messages, and only when at least 1,000 of them are planned in a run. That is the case with 250 and 500 connections. It varies a lot between rounds, so read it together with its range. The group phase sends too few messages for it at every size. The p50 of groups with 50 connections rests on fewer than 20 messages to 31 receivers each, so it is less exact.
 
 ## How
 
 - The send times come from one seeded schedule, the same for every library. [`harness/analyze.py`](harness/analyze.py) judges the logs of all clients the same way.
 - **One job is one complete round of one size.** All libraries run one after another on the same machine. Each round starts at another library, and every second one runs backwards.
+- **Only one kind of processor is measured: Neoverse N2.** GitHub also hands out others, and the ratios between libraries depend on them. The first step of a job reads the processor. On any other kind the job ends within seconds, before anything is loaded.
+- All sizes and rounds run at the same time, in one wave of 6 rounds each. More jobs start than are needed. Those that reach the right processor first measure, the others end. A size gets 6 more rounds when the 95% range of a main number of a library is wider than 15% to either side. Only this spread decides, never the result. Missing rounds are started again.
 - GitHub's machines are shared and differ from job to job. So a result is a **ratio to Baileys 7.3.0 on Node.js in the same round**. The report shows the median of these ratios and the lowest and highest. Absolute values are only there for orientation.
 - Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is.
 - barback and the harness share core 0, the client has cores 1 to 3.
@@ -77,24 +79,31 @@ These limits are the same for every library and every size. They were set after 
 
 ## Run it
 
-People with write access: Actions → Benchmark → Run workflow. "small" is a first check: one round with 20 and 50 connections, never shown on the results page. "all" measures all three sizes, one job per size and round, at most 16 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. So does a run with "hold", which can measure all sizes; "add" publishes the rounds of some libraries later, from the same commit. Each client is built on its own and kept until its own files or pin change. Every Sunday all libraries are measured with 8 rounds of each size, and the page changes if every check passes. Two runs never overlap. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
+People with write access: Actions → Benchmark → Run workflow. The report is on the summary page of the run.
 
-"libraries" takes `all` or names from [versions.json](versions.json) with commas, such as `zapo` or `zapo@1.14.0, hypermeow`. The same from a terminal:
+- **all** measures all three sizes and updates the results page when everything is complete. "libraries" is `usual` by default: the newest build of Baileys and Zapo, beside the reference. The other libraries run again when their version or the test changes, and every Sunday.
+- **quick** is a short check with 250 connections. Each runtime is measured on machines of its own, with shorter phases and the reference once per round. Its numbers are for a first look and never reach the page.
+- **small** is one round with 20 and 50 connections, and never reaches the page either.
+- A single size gives a report and leaves the page as it is. So does "hold", which can measure all sizes; "add" publishes the rounds of some libraries later, from the same commit.
+
+A measuring run never compiles anything. After a pin or a file of a client has changed, start the workflow **Clients** first. It builds only what changed and keeps the rest, also the Rust core of Baileys, which is kept by the hash of its sources. Two measuring runs never overlap. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
+
+"libraries" takes `usual`, `all` or names from [versions.json](versions.json) with commas, such as `zapo` or `zapo@1.14.0, hypermeow`. From a terminal:
 
 ```sh
-gh workflow run benchmark.yml -R polymorfa/barfight -f cell=small -f rounds=1            # first check
-gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f rounds=8              # everything
-gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f rounds=8 -f libraries=zapo
+gh workflow run clients.yml -R polymorfa/barfight                                    # after a pin
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=quick                    # quick check
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all                      # newest build and Zapo, for the page
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f libraries=all     # everything
 ```
 
 A run of some libraries replaces only their rows on the results page. These rules keep the table fair:
 
 - The reference runs twice in every round of every run.
 - Results stand in one table only if they were measured with the same workload, the same measuring code, the same barback, the same base images and the same kind of runner. If one of them changes, all libraries have to run again. The run says so before it starts, and the page keeps the last complete table until the new one is complete.
-- GitHub hands out different processors, and the ratios depend on them. Some libraries therefore need, at every size and on each processor, **as many rounds as the table has there, and at least 2**. One round of the table on a processor is enough to compare with.
-- If the mix does not fit, nothing is published. Start more rounds of the sizes that lack some, from the same commit, then start "add". All rounds of the commit since the last published result of these libraries are put together. On each processor the first ones that ran count. Only the processor and the order decide, never a result. A round is left out only when the test server failed, a run was killed from outside or the reference did not finish twice. The page says how many rounds count and how many ran.
-- On each processor the reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
-- Each round is compared with the reference beside it, on the same machine. Then each processor counts as much as it did in the table (a weighted median).
+- Every size needs at least 6 rounds. All rounds of the commit since the last published result of these libraries are put together, and all of them count, whatever their result. A round is left out only when the test server failed, a run was killed from outside or the reference did not finish twice. The page says how many rounds count and how many ran.
+- The reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
+- Each round is compared with the reference beside it, on the same machine.
 
 Older results stay in the history, with version, date and link to the run.
 
@@ -113,6 +122,6 @@ The other sizes are `conns-50` and `conns-500`. `python3 tests/made_up.py DIR` w
 
 ## Add or update a library
 
-`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, and start a run for that library. For an unreleased build of Baileys, `pin` takes the full commit instead of a version, and its configurations in `bench.json` carry `"upcoming": true`. Two builds of the same version have a `build` number in `versions.json`, which the page shows behind the version. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
+`python3 bench.py pin zapo 1.14.0` changes the version in `versions.json` and in the lock file next to the client. Run `python3 bench.py check`, commit, start the workflow "Clients", then a run for that library. For an unreleased build of Baileys, `pin` takes the full commit instead of a version, and its configurations in `bench.json` carry `"upcoming": true`. Two builds of the same version have a `build` number in `versions.json`, which the page shows behind the version. A client reads one JSON file, takes commands on its standard input and writes one log line per message; the three in [`clients/`](clients) follow the same contract.
 
 The code is under the [MIT license](LICENSE). The license does not cover the name and the logos of Polymorfa in `site/brand/`. The font Geist in `site/fonts/` has [its own license](site/fonts/Geist-LICENSE.txt).

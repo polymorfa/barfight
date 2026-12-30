@@ -28,8 +28,8 @@ def round_(n, cell="conns-250", libs=None, factor=lambda config, at: 1 if config
     return {**r, "noise": bench.noise(r)}
 
 
-def jobs(rounds=5): return [{"cell": c, "round": k, "minutes": 200} for c in bench.ready() for k in range(rounds)]
-def everything(rounds=5, **kw): return [round_(j["round"], j["cell"], **kw) for j in jobs(rounds)]
+def jobs(rounds=6): return [{"cell": c, "round": k, "need": 6, "minutes": 200} for c in bench.ready() for k in range(rounds)]
+def everything(rounds=6, **kw): return [round_(j["round"], j["cell"], **kw) for j in jobs(rounds)]
 def run(r, config): return next(x for x in r["runs"] if x["config"] == config)
 
 
@@ -51,14 +51,14 @@ def page(rounds, plan=None, old=None, run_id=1, date="2026-12-28T04:05Z", libs=N
 def main(out):
     names = bench.configs("conns-250")
     def factor(c, at): return 1 + 0.02 * (at % 3) if c == REF else round(0.3 + 0.25 * (names.index(c) * 5 % 9) + 0.01 * (at % 4), 3)
-    rounds = everything(5, factor=factor)
+    rounds = everything(6, factor=factor)
     for r in rounds:
         if r["cell"] == "conns-500":
             overload(r, "baileys-7.3.0-bun")
             if r["round"] == 0: overload(r, "whatsmeow", "mixed")
         if r["cell"] == "conns-250" and r["round"] == 1: lose(r, "hypermeow")
         if r["cell"] == "conns-250" and r["round"] == 2: r["noise"] = [{"code": "stealCores", "config": "zapo-node", "value": 0.4}]
-    one = everything(5, libs=["zapo"], factor=lambda c, at: 1.01 if c == REF else factor(c, at))
+    one = everything(6, libs=["zapo"], factor=lambda c, at: 1.01 if c == REF else factor(c, at))
     publish.build(page(one, old=page(rounds), run_id=2, date="2026-12-30T16:20Z", libs=["zapo"]), out, example=True)
 
 
