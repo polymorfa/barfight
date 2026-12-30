@@ -272,6 +272,16 @@ class Processors(unittest.TestCase):
         with unittest.mock.patch.object(bench, "basis", lambda *a: old["sets"][self.key]["basis"]): self.assertIn("1 rounds on Neoverse V3", publish.look(old, ["whatsmeow"], "ubuntu-24.04-arm", 8))
         self.refused(publish.choose, old["runs"]["52361285099"], self.pool("2" * 20 + "3"), ["whatsmeow"], say="250 connections: 1 of 2 on Neoverse V3")
 
+    def test_only_the_named_library_may_have_fewer_and_the_page_says_so(self):
+        lib = bench.CFG["single"]["fewer"]["library"]; self.assertIsNone(publish.fewer(["zapo"])); self.assertIsNone(publish.fewer([lib, "zapo"])); self.assertIsNone(publish.fewer(None))
+        old = page(everything()); on = lambda r, n: {**r, "cpu": [f"Neoverse {n}, 4 cores"]}
+        for c, rs in old["runs"]["1"].items(): old["runs"]["1"][c] = [on(r, "V3" if k == 0 else "N2") for k, r in enumerate(rs)]
+        def go(libs):
+            rounds = [round_(k, c, libs=libs) for c in bench.ready() for k in range(9)]; got, ran = publish.choose(old["runs"]["1"], rounds, libs)
+            return publish.merge(old, publish.run_of(got, [{"cell": r["cell"], "round": r["round"]} for r in got], libs, "ubuntu-24.04-arm", 2, "2026-12-30T10:00Z", count=5, ran=ran))
+        self.refused(go, ["zapo"], say="0 of 2 on Neoverse V3"); p = go([lib]); publish.PAGE(p, "page")
+        self.assertEqual({(r["lib"], *map(tuple, r["mix"])) for r in publish.shown(p)[0][1]["rows"] if r["mix"]}, {("Baileys 7.4.0 build 3", ("Neoverse N2", 4, 4), ("Neoverse V3", 0, 1))})
+
     def test_the_page_says_how_many_rounds_count(self):
         old = page(everything()); rounds = [round_(k, c, libs=["zapo"]) for c in bench.ready() for k in range(9)]; got, ran = publish.choose(old["runs"]["1"], rounds, ["zapo"]); self.assertEqual(len(got), 15)
         p = publish.merge(old, publish.run_of(got, [{"cell": r["cell"], "round": r["round"]} for r in got], ["zapo"], "ubuntu-24.04-arm", 2, "2026-12-30T10:00Z", count=5, ran=ran)); publish.PAGE(p, "page")

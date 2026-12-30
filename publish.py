@@ -160,16 +160,21 @@ def valid(r, names):
     return sorted(x["config"] for x in r["runs"]) == sorted(names + [CFG["reference"]]) and len(bench.ref_runs(r)) == 2 and not any(x["status"].startswith("server-") or x["status"] == "run-killed" for x in r["runs"])
 
 
+def fewer(libs):
+    """The one exception in bench.json: rounds of a library from a named commit are published although one kind of processor has too few of them. The page then shows how many each kind has."""
+    x = CFG["single"].get("fewer"); return x if x and libs == [x["library"]] else None
+
+
 def choose(table, rounds, libs):
     """The rounds that count for some libraries: on each processor the first ones that ran, as many as the published run has there and at least two.
     Only the processor and the order decide, never a result. Returns them and {size: how many ran}."""
-    out, ran, short, least = [], {}, [], CFG["single"]["minRoundsPerProcessor"]; names = bench.configs(bench.ready()[0], libs)
+    out, ran, short, least, few = [], {}, [], CFG["single"]["minRoundsPerProcessor"], fewer(libs); names = bench.configs(bench.ready()[0], libs)
     for cell in bench.ready():
         mine = sorted((r for r in rounds if r["cell"] == cell), key=lambda r: r["round"]); ran[cell] = len(mine)
         if len({r["round"] for r in mine}) != len(mine): raise Refused("a round is there twice")
         for t, was in types(table[cell]).items():
             k = max(least, len(was)); x = [r for r in mine if cpu(r) == t and valid(r, names)][:k]; out += x
-            if len(x) < k: short.append(f"{CFG['cells'][cell]['n']} connections: {len(x)} of {k} on {t}")
+            if len(x) < k and not few: short.append(f"{CFG['cells'][cell]['n']} connections: {len(x)} of {k} on {t}")
     if short: raise Refused("more rounds are needed. " + "; ".join(short) + ". Start more rounds of these sizes from the same commit, then \"add\"")
     return sorted(out, key=lambda r: r["round"]), ran
 
@@ -178,7 +183,7 @@ def gather(out, run_id, libs, old):
     """Fetches the rounds of all earlier runs of this commit since these libraries were last published. None is left out, so nobody can choose between them."""
     last = max((e["runId"] for e in old["history"] if e["library"] in libs), default=0)
     gh = lambda *c: subprocess.run(["gh", *c], check=True, capture_output=True, text=True).stdout; repo = CFG["repository"]
-    runs = json.loads(gh("api", f"repos/{repo}/actions/workflows/benchmark.yml/runs?head_sha={os.environ['GITHUB_SHA']}&per_page=100"))
+    runs = json.loads(gh("api", f"repos/{repo}/actions/workflows/benchmark.yml/runs?head_sha={(fewer(libs) or {}).get('commit') or os.environ['GITHUB_SHA']}&per_page=100"))
     if runs["total_count"] > 100: raise Refused("too many runs of this commit")
     for r in runs["workflow_runs"]:
         if not last < r["id"] < run_id: continue
@@ -251,18 +256,19 @@ def usable(stored, detail):
                 if all(reference(r, k) is None for r in rounds): raise Refused(f"{at} no round on {t} with a value of the reference for {bench.METRICS[k][0]}. All libraries have to run again")
 
 
-def agrees(stored, old, new):
+def agrees(stored, old, new, few=None):
     """Stops a run of some libraries that cannot stand beside the published one. The ratios to the reference depend on the processor, so everything is compared per processor:
     the run needs the same processors at every size, enough rounds on each, and a reference like the published one on each."""
     usable(stored, old); C = CFG["single"]; least = C["minRoundsPerProcessor"]; mix, off = [], []
     for cell, metrics in stored.items():
         a, b = types(old[cell]), types(new[cell]); at = f"at {CFG['cells'][cell]['n']} connections"
-        mix += [f"{at} {len(b.get(t, []))} on {t}, needed {least}" for t in a if len(b.get(t, [])) < least] + [f"{at} {len(b[t])} on {t}, which the published run never had" for t in b if t not in a]
+        mix += [f"{at} {len(b.get(t, []))} on {t}, needed {least}" for t in a if len(b.get(t, [])) < least and not few] + [f"{at} {len(b[t])} on {t}, which the published run never had" for t in b if t not in a]
         for t in a.keys() & b.keys():
             for k in metrics:
                 x, y = ([v for r in part[t] if (v := reference(r, k)) is not None] for part in (a, b))
                 tol = C["tolerance"].get(k, C["tolerance"]["default"])
-                if len(y) < least: off.append(f"{bench.METRICS[k][0]} {at} on {t}: overloaded")
+                if few and not y and len(b[t]) < least: continue
+                if len(y) < (1 if few else least): off.append(f"{bench.METRICS[k][0]} {at} on {t}: overloaded")
                 elif not min(x) / tol <= (m := statistics.median(y)) <= max(x) * tol: off.append(f"{bench.METRICS[k][0]} {at} on {t}: {m:g}, expected {min(x) / tol:g} to {max(x) * tol:g}")
     if mix: raise Refused("the processors of this run do not match the published ones, and the ratios depend on them. Rounds " + "; ".join(sorted(mix)))
     if off: raise Flagged("the reference differs from the published one by more than allowed, so the machines or something else changed. " + "; ".join(sorted(off)))
@@ -283,7 +289,7 @@ def weigh(entry, old, new):
     then the rounds of a processor together count as much as that processor did in the published run. Counts of messages are only added up."""
     out = json.loads(json.dumps(entry)); c = entry["config"]
     for cell, x in out["sizes"].items():
-        a, b = types(old[cell]), types(new[cell]); weight = {t: Fraction(len(a[t]), len(b[t])) for t in a}; full = sum(len(r) for r in a.values())
+        a, b = types(old[cell]), types(new[cell]); weight = {t: Fraction(len(a[t]), len(b[t])) for t in a if t in b}; full = sum(len(r) for r in a.values())
         for k in METRICS:
             ratio = [(r["ratios"][c][k], weight[t]) for t, rounds in b.items() for r in rounds if k in r["ratios"].get(c, {})]
             value = [(z["metrics"][k], weight[t]) for t, rounds in b.items() for r in rounds for z in r["runs"] if z["config"] == c and z["status"] == "ok" and z["metrics"][k] is not None]
@@ -310,7 +316,7 @@ def merge(old, run):
     if {e["config"] for e in entries} >= need() or not known or known["runId"] == run_id: page["sets"][key] = run["set"]
     else:
         if known["rounds"] != run["set"]["rounds"]: raise Refused(f"this set has {known['rounds']} rounds of each size, the run has {run['set']['rounds']}")
-        published = page["runs"][str(known["runId"])]; agrees(known["reference"], published, run["detail"])
+        published = page["runs"][str(known["runId"])]; agrees(known["reference"], published, run["detail"], fewer(list(dict.fromkeys(e["library"] for e in entries if e["config"] != CFG["reference"]))))
         entries = [weigh(e, published, run["detail"]) for e in entries if e["config"] != CFG["reference"]]  # the stored reference stays the one for all rows
     page["history"] += entries; page["runs"][str(run_id)] = run["detail"]
     if not need() - set(rows(page, key)): page["current"] = key
@@ -365,6 +371,13 @@ def link(library, v):
     return {"npm": f"https://www.npmjs.com/package/{x.get('package')}/v/{v}", "crates.io": f"https://crates.io/crates/{x.get('package')}/{v}"}.get(x.get("source"), f"{url}/commit/{v.split('-')[-1]}")
 
 
+def mix(page, base, e, cell):
+    """[[processor, rounds of this row, rounds of the table]] when a row has too few rounds on a kind of processor, otherwise nothing."""
+    a, b = (types(page["runs"][str(x)][cell]) for x in (base["runId"], e["runId"])); least = CFG["single"]["minRoundsPerProcessor"]
+    if e["runId"] == base["runId"] or all(len(b.get(t, [])) >= max(least, len(r)) for t, r in a.items()): return []
+    return [[t.split(",")[0], len(b.get(t, [])), len(a[t])] for t in sorted(a)]
+
+
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
     the range is the lowest and highest ratio. A phase that was overloaded in half of the runs or more has no value."""
@@ -380,7 +393,7 @@ def shown(page):
                 if busy: over[key] = busy
                 if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]])]
             n = m["counts"]
-            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
+            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "runs": m["runs"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "mix": mix(page, base, e, cell), "again": x.get("repeated", 0),
                         "server": known["library"] == e["library"] and known["server"] == base["basis"]["server"] and ("rejected" in x or e["runId"] in known["runs"]) and sums(m["counts"], "notSent") > 0,
                         "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), None if {"runId": e["runId"], "library": e["library"]} in CFG["unreadableNotMeasured"] else sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
         gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
