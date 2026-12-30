@@ -84,10 +84,10 @@ These limits are the same for every library and every size. They were set after 
 
 People with write access: Actions → Benchmark → Run workflow. The report is on the summary page of the run.
 
-- **all** measures all three sizes and updates the results page when everything is complete. "libraries" is `usual` by default: the newest build of Baileys and Zapo, beside the reference, and the build before it for the report. The other libraries run again when their version or the test changes, and every Sunday.
+- **all** measures all three sizes and updates the results page when everything is complete. "libraries" is `usual` by default: the newest build of Baileys and Zapo, beside the reference, and the build before it for the report. The other libraries run again when their version or the test changes, and in the weekly run, which is paused at the moment.
 - **quick** is a short check with 250 connections. Each runtime is measured on machines of its own, with shorter phases and the reference once per round. Its numbers are for a first look and never reach the page.
 - **small** is one round with 20 and 50 connections, and never reaches the page either.
-- A single size gives a report and leaves the page as it is. So does "hold", which can measure all sizes; "add" publishes the rounds of some libraries later, from the same commit.
+- A single size gives a report and leaves the page as it is. So does every run with "hold", which is on by default. Only a run with "hold" switched off can change the page: "all" with its own rounds, or later "add" with the rounds of some libraries from the same commit.
 
 A measuring run never compiles anything. After a pin or a file of a client has changed, start the workflow **Clients** first. It builds only what changed and keeps the rest, also the Rust core of Baileys, which is kept by the hash of its sources. Two measuring runs never overlap. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
 
@@ -96,7 +96,7 @@ A measuring run never compiles anything. After a pin or a file of a client has c
 ```sh
 gh workflow run clients.yml -R polymorfa/barfight                                    # after a pin
 gh workflow run benchmark.yml -R polymorfa/barfight -f cell=quick                    # quick check
-gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all                      # newest build and Zapo, for the page
+gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all                      # newest build and Zapo, measured only
 gh workflow run benchmark.yml -R polymorfa/barfight -f cell=all -f libraries=all     # everything
 ```
 

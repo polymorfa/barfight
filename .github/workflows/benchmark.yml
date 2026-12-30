@@ -31,12 +31,13 @@ on:
         type: boolean
         default: false
       hold:
-        description: Measure only, for all sizes too. A later run with "add" publishes the rounds of some libraries
+        description: Measure only, for all sizes too. A later run with "add" publishes the rounds of some libraries. Switch it off to publish, also for "add" and "page"
         type: boolean
-        default: false
-  # Every Sunday: all libraries, 50, 250 and 500 connections, 6 rounds. It never runs beside another run (see concurrency).
-  schedule:
-    - cron: '23 3 * * 0'
+        default: true
+  # The weekly run is paused until the page has its next complete table, because it publishes by itself. To switch it on again, remove the two #:
+  # every Sunday, all libraries, 50, 250 and 500 connections, 6 rounds. It never runs beside another run (see concurrency).
+  # schedule:
+  #   - cron: '23 3 * * 0'
 
 permissions:
   contents: read
