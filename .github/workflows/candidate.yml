@@ -1,0 +1,159 @@
+name: Candidate
+
+# A commit of Baileys that is not released yet, built from source, beside Baileys 7.3.0 and zapo in the same rounds. By hand only. Nothing here changes the results page.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The full commit (40 characters) of WhiskeySockets/Baileys
+        type: string
+        required: true
+      cell:
+        description: Connections
+        type: choice
+        options: [all, '50', '250', '500']
+        default: all
+      rounds:
+        description: Complete rounds of each size, one job each (1 to 16). 0 takes the numbers in set.json
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+
+env:
+  SET: candidate
+  COMMIT: ${{ inputs.commit }}
+
+# Not the group of the benchmark, so that a run from here never takes the place of the weekly one.
+concurrency:
+  group: candidate
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      configs: ${{ steps.plan.outputs.configs }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: '[[ $COMMIT =~ ^[0-9a-f]{40}$ ]]'
+      - run: python3 bench.py check
+      - id: plan
+        env:
+          CELL: ${{ inputs.cell }}
+          ROUNDS: ${{ inputs.rounds }}
+        run: python3 sets/set.py plan "$SET" --cell "$CELL" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
+
+  # Builds only the candidate. The image with the other libraries is that of the message results. This job has no secret.
+  clients:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    outputs:
+      base: ${{ steps.key.outputs.base }}
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: '[[ $COMMIT =~ ^[0-9a-f]{40}$ ]]'
+      - id: key
+        env:
+          BASE: clients-ubuntu-24.04-arm-${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+          KEY: candidate-${{ inputs.commit }}-${{ hashFiles('versions.json', 'sets/candidate/*ource*', 'sets/candidate/tools.sh') }}
+        run: printf 'base=%s\nkey=%s\n' "$BASE" "$KEY" >> "$GITHUB_OUTPUT"
+      - id: base
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients.tar.zst
+          key: ${{ steps.key.outputs.base }}
+          lookup-only: true
+      - if: steps.base.outputs.cache-hit != 'true'
+        run: |
+          python3 bench.py build
+          docker save "$(jq -r .name bench.json)-clients" | zstd -q -T0 -o clients.tar.zst
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: candidate.tar.zst
+          key: ${{ steps.key.outputs.key }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          image() { jq -r ".images.$1" versions.json; }
+          docker build --progress plain --build-arg "NODE_IMAGE=$(image NODE_IMAGE)" --build-arg "RUST_IMAGE=$(image RUST_IMAGE)" --build-arg "COMMIT=$COMMIT" -f sets/candidate/source.Dockerfile -o candidate-libs .
+          tar -cf - candidate-libs | zstd -q -T0 -o candidate.tar.zst
+
+  round:
+    needs: [plan, clients]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: ${{ matrix.minutes }}
+    environment: benchmark
+    strategy:
+      fail-fast: false
+      max-parallel: 16 # all jobs of a run at once
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # First of all, before any library is on the machine: fetch the private test server and forget its key.
+      - name: Fetch the test server
+        env:
+          TEST_SERVER_KEY: ${{ secrets.TEST_SERVER_KEY }}
+        run: python3 bench.py server
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients.tar.zst
+          key: ${{ needs.clients.outputs.base }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: candidate.tar.zst
+          key: ${{ needs.clients.outputs.key }}
+          fail-on-cache-miss: true
+      - run: |
+          zstd -dc clients.tar.zst | docker load -q
+          zstd -dc candidate.tar.zst | tar -xf - && [ "$(cat candidate-libs/*/COMMIT)" = "$COMMIT" ]
+          python3 sets/set.py build "$SET" && rm -r clients.tar.zst candidate.tar.zst candidate-libs
+      - name: One complete round
+        env:
+          CELL: ${{ matrix.cell }}
+          ROUND: ${{ matrix.round }}
+          CONFIGS: ${{ needs.plan.outputs.configs }}
+        run: python3 sets/set.py round "$SET" --cell "$CELL" --configs "$CONFIGS" --round "$ROUND" --out out
+      - name: Remove the test server
+        if: always()
+        run: docker rmi -f "$(docker image inspect -f '{{.Id}}' test-server)" >/dev/null 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: set-candidate-${{ matrix.cell }}-${{ matrix.round }}
+          path: out/*.json
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true # for a job that is run again
+
+  report:
+    needs: [plan, round]
+    if: always() && needs.round.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: set-*
+          path: rounds
+      - run: python3 sets/set.py report rounds --out report.md >/dev/null && cat report.md >> "$GITHUB_STEP_SUMMARY"

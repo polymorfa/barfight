@@ -1,0 +1,20 @@
+{
+  "title": "A candidate for Baileys 7.4.0 beside Baileys 7.3.0 and zapo",
+  "image": "barfight-candidate",
+  "candidate": "baileys-7.4.0-candidate",
+  "reference": "baileys-7.3.0/node",
+  "pairs": "node",
+  "versus": ["baileys-7.4.0-candidate", "baileys-7.3.0"],
+  "cpus": { "harness": "0", "client": "1-3" },
+  "cells": { "50": { "n": 50, "runTimeoutMinutes": 18, "rounds": 4 }, "250": { "n": 250, "runTimeoutMinutes": 20, "rounds": 8 }, "500": { "n": 500, "runTimeoutMinutes": 22, "rounds": 4 } },
+  "configs": {
+    "baileys-7.3.0/node": { "lib": "baileys-7.3.0", "runtime": "node" },
+    "baileys-7.3.0/bun": { "lib": "baileys-7.3.0", "runtime": "bun" },
+    "baileys-7.4.0-candidate/node": { "lib": "baileys-7.4.0-candidate", "runtime": "node" },
+    "baileys-7.4.0-candidate/bun": { "lib": "baileys-7.4.0-candidate", "runtime": "bun" },
+    "zapo/node": { "lib": "zapo", "runtime": "node" },
+    "zapo/bun": { "lib": "zapo", "runtime": "bun" }
+  },
+  "empty": {},
+  "logLines": []
+}

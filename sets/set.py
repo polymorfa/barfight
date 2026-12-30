@@ -45,8 +45,8 @@ def choice(s, text):
 
 def plan(a):
     s = load(a.set); names = choice(s, a.configs); cells = list(s["cells"]) if a.cell == "all" else [a.cell]
-    if set(cells) - set(s["cells"]) or not 1 <= a.rounds <= 16: sys.exit("refused: unknown size or number of rounds")
-    jobs = [{"cell": c, "round": a.first * 16 + k, "minutes": min(350, (len(names) + 1) * s["cells"][c]["runTimeoutMinutes"] + 20)} for c in sorted(cells, key=int, reverse=True) for k in range(a.rounds)]
+    if set(cells) - set(s["cells"]) or not 0 <= a.rounds <= 16 or not a.rounds and any("rounds" not in s["cells"][c] for c in cells): sys.exit("refused: unknown size or number of rounds")
+    jobs = [{"cell": c, "round": a.first * 16 + k, "minutes": min(350, (len(names) + 1) * s["cells"][c]["runTimeoutMinutes"] + 20)} for c in sorted(cells, key=int, reverse=True) for k in range(a.rounds or s["cells"][c]["rounds"])]
     text = f"configs={','.join(names)}\njobs={json.dumps(jobs, separators=(',', ':'))}\n"; print(text, end="")
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text)
 
@@ -131,7 +131,7 @@ def round_(a):
     s = load(a.set); names = choice(s, a.configs)
     if a.cell not in s["cells"]: sys.exit("refused: unknown size")
     os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.set}-{a.cell}-{a.round}.json"; order = bench.order(names, a.round) if len(names) > 3 else names + [s["reference"]]
-    res = {"schema": 1, "set": a.set, "cell": a.cell, "round": a.round, "configs": names, "basis": basis(s, a.runner, bench.server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "machine": bench.machine(), "runs": []}
+    res = {"schema": 1, "set": a.set, "cell": a.cell, "round": a.round, "configs": names, "basis": basis(s, a.runner, bench.server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "machine": bench.machine(), "runs": [], **({"candidate": os.environ["COMMIT"]} if "candidate" in s else {})}
     if any(s["configs"][n].get("store") == "postgres" for n in names) and docker("pull", "-q", s["postgres"]["image"], capture_output=True).returncode: sys.exit("could not fetch Postgres")
     for at, key in enumerate(order):
         r = one(s, key, a.cell)
@@ -159,6 +159,7 @@ def report(a):
     rounds = sorted((json.load(open(f)) for f in glob.glob(f"{a.dir}/**/*.json", recursive=True)), key=lambda r: (int(r["cell"]), r["round"])); text = []
     if not rounds: sys.exit("no rounds")
     s = load(rounds[0]["set"]); text += [f"# {s['title']}", "", "Trial or full run of a comparison that is not on the results page. Per message means per delivered message.", ""]
+    if "candidate" in s: text += [f"`{s['candidate']}` is not released. It was built from the source code of commit {', '.join(sorted({r['candidate'] for r in rounds}))}.", ""]
     for cell in dict.fromkeys(r["cell"] for r in rounds):
         rs = [r for r in rounds if r["cell"] == cell]; good = lambda k: [x for r in rs for x in r["runs"] if x["config"] == k and x["status"] == "ok"]; m = lambda k, name, d: show([x["metrics"][name] for x in good(k)], d)
         text += [f"## {cell} connections, {len(rs)} round{'s' * (len(rs) > 1)}", "", "| | Runs, correct | Direct p50, ms | Direct p99, ms | Group of 32 p50, ms | First to 256 p50, ms | Client CPU per message, mixed, ms | Client CPU per message, direct, ms | Idle memory, MB | Peak memory, MB | Connect all, s |", "|---|" + "---:|" * 10]

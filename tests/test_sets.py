@@ -29,7 +29,7 @@ class Sets(unittest.TestCase):
         for name in sets.SETS:
             s = sets.load(name); self.assertIn(s["reference"], s["configs"])
             for k, c in s["configs"].items():
-                self.assertIn(f"{k.split('/')[0]}/{s['pairs']}", s["configs"]); self.assertIn(c["lib"].split("+")[0], bench.PINS["libraries"]); self.assertEqual("store" in c, "durability" in c); self.assertEqual("store" in c, "setup" in c)
+                self.assertIn(f"{k.split('/')[0]}/{s['pairs']}", s["configs"]); self.assertIn(c["lib"].split("+")[0], [*bench.PINS["libraries"], s.get("candidate")]); self.assertEqual("store" in c, "durability" in c); self.assertEqual("store" in c, "setup" in c)
                 if c["runtime"] == "go" and "store" in c: self.assertIn(f'"{c["opts"][0].split(":")[1]}"', open(f"{ROOT}/sets/stores/go/store.go").read() + open(f"{ROOT}/sets/stores/go/hypermeow.store.go").read())
             if "postgres" in s: self.assertIn("@sha256:", s["postgres"]["image"])
             self.assertFalse(set(s["configs"]) & set(s["empty"]))
@@ -43,6 +43,16 @@ class Sets(unittest.TestCase):
             count = lambda lib: sum(k.split("/")[0] == lib for k in s["configs"]); self.assertEqual(count(new), count(old)); self.assertEqual(len(s["configs"]), count(new) + count(old) + count("zapo"))
             files = "".join(open(f"{ROOT}/sets/{name}/{f}").read() for f in (["Dockerfile"] if name == "stores" else ["build.sh"]))
             for c in s["configs"].values(): self.assertIn(c["lib"].split("+")[0] + ("+$s" if "+" in c["lib"] else ""), files + "zapo baileys-7.4.0")
+
+    def test_a_candidate_is_measured_like_the_message_results(self):
+        """The same sizes, cores and settings, and every library in every round; only the candidate itself is not in versions.json."""
+        s = sets.load("candidate"); main = lambda k: bench.CFG["configs"].get(k.replace("/", "-"))
+        for k, c in s["configs"].items(): self.assertEqual(c, main(k) or {"lib": s["candidate"], "runtime": k.split("/")[1]})
+        self.assertEqual({k: (v["n"], v["runTimeoutMinutes"]) for k, v in s["cells"].items()}, {str(x["n"]): (x["n"], x["runTimeoutMinutes"]) for k in bench.ready() for x in [bench.CFG["cells"][k]]}); self.assertEqual(s["cpus"], bench.CFG["cpus"]); self.assertEqual(s["reference"].replace("/", "-"), REFERENCE)
+        with unittest.mock.patch("builtins.print") as out, unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": ""}): sets.plan(type("A", (), {"set": "candidate", "configs": "all", "cell": "all", "rounds": 0, "first": 3}))
+        jobs = json.loads(out.call_args.args[0].split("jobs=")[1]); self.assertEqual([sum(j["cell"] == c for j in jobs) for c in ("50", "250", "500")], [4, 8, 4])
+        with self.assertRaises(SystemExit): sets.plan(type("A", (), {"set": "stores", "configs": "all", "cell": "all", "rounds": 0, "first": 3}))
+        y = open(f"{ROOT}/.github/workflows/candidate.yml").read(); self.assertNotIn("pages", y); self.assertNotIn("publish.py", y)
 
     def test_the_report_compares_the_two_builds(self):
         s = sets.load("bun-aot-builds"); runs = []
