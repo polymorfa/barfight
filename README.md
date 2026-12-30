@@ -73,7 +73,7 @@ These limits are the same for every library and every size. They were set after 
 
 ## Run it
 
-People with write access: Actions → Benchmark → Run workflow. "small" is a first check: one round with 20 and 50 connections, never shown on the results page. "all" measures all three sizes, one job per size and round, at most 16 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. Every Sunday all libraries are measured with 8 rounds of each size, and the page changes if every check passes. Two runs never overlap. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
+People with write access: Actions → Benchmark → Run workflow. "small" is a first check: one round with 20 and 50 connections, never shown on the results page. "all" measures all three sizes, one job per size and round, at most 16 at a time. The report is on the summary page of the run. The results page changes only when every round of every size is complete. A run of a single size gives a report and leaves the page as it is. So does a run with "hold", which can measure all sizes; "add" publishes the rounds of some libraries later, from the same commit. Each client is built on its own and kept until its own files or pin change. Every Sunday all libraries are measured with 8 rounds of each size, and the page changes if every check passes. Two runs never overlap. [docs/setup.md](docs/setup.md) lists the settings the repository needs.
 
 "libraries" takes `all` or names from [versions.json](versions.json) with commas, such as `zapo` or `zapo@1.14.0, hypermeow`. The same from a terminal:
 
