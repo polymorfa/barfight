@@ -180,7 +180,7 @@
  "Median of {r} rounds. Choose a column to sort by it. The lowest value is marked.": "Mediana de {r} rodadas. Escolha uma coluna para ordenar. O menor valor está destacado.",
  "{l}: overloaded in the part “{t}” in {k} of {m} runs.": "{l}: sobrecarregada na etapa “{t}” em {k} de {m} execuções.",
  "{l}: {k} of {m} runs stopped early.": "{l}: {k} de {m} execuções pararam antes do fim.",
- "With {n} accounts, over {r} rounds. Every message was followed from its planned time to its arrival, and it counts once for each person who should receive it. With 50 and 250 accounts, Baileys 7.3.0 on Node runs twice in each round, so it has twice as many.": "Com {n} contas, em {r} rodadas. Cada mensagem foi acompanhada do horário previsto até a chegada e conta uma vez para cada pessoa que deveria recebê-la. Com 50 e 250 contas, o Baileys 7.3.0 no Node roda duas vezes por rodada e por isso tem o dobro.",
+ "With {n} accounts, over {r} rounds. Every message was followed from its planned time to its arrival, and it counts once for each person who should receive it. With 50 and 250 accounts, Baileys 7.3.0 on Node runs twice in each round, which doubles its messages.": "Com {n} contas, em {r} rodadas. Cada mensagem foi acompanhada do horário previsto até a chegada e conta uma vez para cada pessoa que deveria recebê-la. Com 50 e 250 contas, o Baileys 7.3.0 no Node roda duas vezes por rodada, o que dobra suas mensagens.",
  " cores": " núcleos",
  "Downloads failed": "Downloads com erro",
  "The message arrived, but the library could not fetch its image, video or document.": "A mensagem chegou, mas a biblioteca não conseguiu baixar a imagem, o vídeo ou o documento.",
