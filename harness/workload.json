@@ -19,7 +19,7 @@
   "groupsPerBotAndSize": 1,
   "memberChangeShare": 0.01,
   "textLength": { "median": 45, "sigma": 0.9, "min": 14, "max": 600 },
-  "settleSeconds": 3,
+  "settleSeconds": 8,
   "connectConcurrency": 16,
   "watchdog": { "everyMs": 5000, "limitMs": 10000, "slowMs": 2000 },
   "overload": { "drainLimitS": 180, "stallBeats": 15, "lateStartMs": 1000 },

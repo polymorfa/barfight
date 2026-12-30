@@ -151,15 +151,16 @@ def half_range(v):
 
 def more(a):
     """After the first wave: which sizes need more rounds. Missing ones are started again; a size gets as many again when a main number of a library is less exact than bench.json asks for.
-    Only the spread between the rounds decides, never whether a result is good or bad."""
+    Only the spread between the rounds decides, never whether a result is good or bad. A part in which the reference was overloaded in a round is left out: its own time then swings so much that more rounds would not help."""
     rounds, libs, jobs, W = load(a.dir), choice(a.libraries), json.loads(a.jobs), CFG["secondWave"]; need = {j["name"]: j for j in jobs}; want = {}
     for name, j in need.items():
         rs = [r for r in rounds if r["cell"] == j["cell"] and r.get("part", "") == j["part"] and valid(r)]; missing = j["need"] - len(rs)
         if missing > 0: print(f"{name}: {missing} rounds are missing"); want[name] = missing; continue
         if j["part"] or j["need"] < CFG["rounds"]["default"]: continue  # the quick check and first checks stay short
-        ratio = [ratios(r) for r in rs]; wide = {}
+        ratio = [ratios(r) for r in rs]; wide = {}; busy = {k for k in W["metrics"] if any(overloaded(x, k) for r in rs for x in ref_runs(r))}
+        if busy: print(f"{name}: not looked at, because the reference was overloaded there: " + ", ".join(METRICS[k][0] for k in W["metrics"] if k in busy))
         for c in configs(j["cell"], libs):
-            for k in W["metrics"]:
+            for k in (k for k in W["metrics"] if k not in busy):
                 v = [q[c][k] for q in ratio if k in q.get(c, {})]
                 if len(v) > 1 and (h := half_range(v)) > W["within"]: wide[f"{c}, {METRICS[k][0]}"] = h
         if wide: want[name] = CFG["rounds"]["default"]; print(f"{name}: a second wave, because these are less exact than {W['within']:.0%}: " + "; ".join(f"{k} (within {h:.0%})" for k, h in wide.items()))

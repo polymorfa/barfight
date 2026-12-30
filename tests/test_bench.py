@@ -1,5 +1,5 @@
 """python3 -m unittest discover tests"""
-import base64, gzip, json, os, sys, unittest, unittest.mock
+import base64, copy, gzip, json, os, sys, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/harness"]
@@ -194,6 +194,9 @@ class Wave(unittest.TestCase):
         calm, wild = [fake({"zapo-node": .5 + k / 100}) for k in range(6)], [fake({"zapo-node": .3 + k / 10}) for k in range(6)]
         self.assertEqual(self.second(calm), []); self.assertEqual({j["need"] for j in self.second(wild)}, {6}); self.assertEqual({j["need"] for j in self.second(calm[:4])}, {2}); self.assertEqual({j["need"] for j in self.second([])}, {6})
         self.assertGreater(min(j["round"] for j in self.second(wild)), 111); self.assertEqual(self.second(wild[:1], 1), [])
+        busy = copy.deepcopy(wild); x = next(x for x in busy[0]["runs"] if x["config"] == bench.CFG["reference"]); PHASE = lambda over: {"overloaded": over}
+        x["phases"] = {p: PHASE(True) for p in set(bench.PHASE_OF.values())}; self.assertEqual({j["need"] for j in self.second(busy)}, {6})  # memory has no part of its own and still decides
+        with unittest.mock.patch.dict(bench.CFG["secondWave"], metrics=["dmP50"]): self.assertEqual(self.second(busy), []); self.assertEqual({j["need"] for j in self.second(wild)}, {6})
 
     def test_the_range(self): self.assertAlmostEqual(bench.half_range([1, 1.1, .9, 1, 1.05, .95]), .0772, 3); self.assertEqual(bench.half_range([1]), bench.math.inf); self.assertEqual(bench.half_range([2, 2, 2]), 0)
 
