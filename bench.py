@@ -528,6 +528,7 @@ def versus(rounds):
         if not any({f"{new}-{rt}", f"{old}-{rt}"} <= have for rt in ("node", "bun")): continue
         rows = against(rounds, new, old); S = 1 + CFG["same"]; worse = sorted((x for x in rows if x[3] > S and x[4] > 1), key=lambda x: -x[3]); better = sorted((x for x in rows if x[3] < 1 / S and x[5] < 1), key=lambda x: x[3])
         opts = lambda b: next((c.get("opts") for k, c in CFG["configs"].items() if k.rsplit("-", 1)[0] == b), None) or ["defaults"]
+        if not rows: text += [f"## {new} against {old}", "", "Too few rounds to say anything: at least 3 of one size are needed.", ""]; continue
         def lines(rows): return ["| | | | Change | 95% range | Rounds |", "|---|---|---|---|---|---|"] + [f"| {CFG['cells'][c]['n']} | {rt} | {METRICS[k][0]} | {pc(g)} | {pc(lo)} to {pc(hi)} | {n} |" for c, rt, k, g, lo, hi, n in rows]
         text += [f"## {new} against {old}", "", f"Compared directly in the same rounds. Settings: {', '.join(opts(new))} against {', '.join(opts(old))}. Up to {100 * CFG['same']:g} % counts as the same.", ""]
         text += [f"**Worse: {len(worse)} of {len(rows)} values**", "", *(lines(worse) if worse else ["None."]), ""]

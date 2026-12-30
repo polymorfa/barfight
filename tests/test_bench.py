@@ -205,6 +205,7 @@ class Wave(unittest.TestCase):
         rows = {(rt, k): (g, lo, hi) for _, rt, k, g, lo, hi, _ in bench.against(R, mid, old)}; self.assertAlmostEqual(rows["node", "connectS"][0], 1.4); text = "\n".join(bench.versus(R)); worse = text.split("**Worse")[1].split("**Better")[0]
         self.assertIn("| 250 | node | Connect all | +40.0 % |", worse); self.assertNotIn("Peak memory", worse); self.assertNotIn("p99", worse); self.assertNotIn("Idle", worse); self.assertIn("Idle memory | -20.0 %", text.split("**Better")[1])  # 2% is the same, and a wild value is chance
         self.assertLess(text.index("**Worse"), text.index("**Better")); self.assertNotIn(f"## {new} against", text)  # only what was measured
+        self.assertIn("Too few rounds", "\n".join(bench.versus(R[:2]))); self.assertNotIn("Worse", "\n".join(bench.versus(R[:2])))
         R[0]["runs"][0]["phases"] = {"dm": {"overloaded": True}}; self.assertEqual({n for _, rt, k, *_, n in bench.against(R, mid, old) if (rt, k) == ("node", "dmP50")}, {5})
         self.assertEqual(set(bench.configs("conns-250")) & {f"{b}-{rt}" for b in (mid, old) for rt in ("node", "bun")}, set()); self.assertIn(old, libs)
 
