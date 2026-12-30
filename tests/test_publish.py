@@ -1,4 +1,4 @@
-import copy, json, os, re, subprocess, sys, tempfile, unittest, unittest.mock
+import copy, json, os, re, shutil, subprocess, sys, tempfile, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/tests"]
@@ -244,29 +244,46 @@ class Page(unittest.TestCase):
     def test_a_lost_message_is_shown(self):
         rounds = everything(); lose(rounds[6], "hypermeow"); self.assertEqual([r["rel"][1] for (n, _), r in self.sizes(rounds)[250].items() if n.startswith("HyperMeow")], [1])
 
-    def test_an_overloaded_reference_leaves_no_speed(self):
-        rounds = everything()
-        for r in rounds[6:12]:
-            for x in r["runs"]:
-                if x["config"] == REF: x["phases"]["group-32"] = phase(True); x["metrics"]["groupP50"] = None
-        s = self.sizes(rounds)[250]; self.assertFalse([1 for r in s.values() if "group" in r["v"]]); self.assertTrue(s["Baileys 7.3.0", "Node"]["over"]["group"])
+    def test_beside_an_overloaded_reference_every_library_is_shown_with_its_own_times(self):
+        def spoiled(n, start=6):
+            rounds = everything(factor=lambda c, at: 1 if c == REF else .5)
+            for r in rounds[start:start + n]: overload(r, REF)
+            return rounds
+        few, all_, none = (self.sizes(spoiled(n))[250] for n in (1, 6, 0)); z = ("Zapo 1.14.0", "Bun"); ref = ("Baileys 7.3.0", "Node")
+        for s in (few, all_):
+            self.assertEqual(s[z]["v"]["group"], [20, 20, 20]); self.assertEqual({k for r in s.values() for k in r["own"]}, {"group", "cpuG"}); self.assertEqual(s[z]["v"]["direct"], none[z]["v"]["direct"])  # other parts keep the ratio
+        self.assertEqual(few[ref]["v"]["group"], [40, 40, 40]); self.assertNotIn("group", all_[ref]["v"]); self.assertEqual(all_[ref]["over"]["group"], 6); self.assertFalse(any(r["own"] for r in none.values()))
+
+    def test_an_overloaded_part_of_the_reference_does_not_stop_a_later_run(self):
+        first = everything(); [overload(r, REF) for r in first[12:14]]; old = page(first); later = everything(libs=["zapo"]); [overload(r, REF) for r in later[12:16]]
+        self.assertEqual(only(page(later, old=old, run_id=2, libs=["zapo"]), "zapo-bun")["runId"], 2)
+        with self.assertRaises(publish.Flagged): page(later, old=page(everything()), run_id=2, libs=["zapo"])  # it never was overloaded there before
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_script_of_the_page_is_valid(self):
+        with tempfile.TemporaryDirectory() as d:
+            publish.build(page(everything()), f"{d}/s"); t = open(f"{d}/s/index.html").read(); i = t.rindex("<script>") + 8; open(f"{d}/p.js", "w").write(t[i:t.index("</script>", i)])
+            r = subprocess.run(["node", "--check", f"{d}/p.js"], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr[-300:])
+
+    def test_what_is_measured_only_for_the_report_stays_off_the_page(self):
+        libs = bench.choice("all,baileys-7.4.0-build-2,baileys-7.4.0-build-3-default"); rounds = everything(libs=libs); self.assertEqual(len(rounds[6]["runs"]), len(everything()[6]["runs"]) + 4)
+        p = page(rounds, libs=libs); text = json.dumps(p); self.assertNotIn("build-2", text); self.assertNotIn("build-3-default", text); self.assertEqual({e["config"] for e in p["history"]}, publish.need())
 
     def test_an_unreleased_build_is_marked_and_links_to_its_commit(self):
         p = page(everything()); s, v = publish.shown(p); self.assertEqual({(r["lib"], r["rt"]) for r in s[1]["rows"] if r["up"]}, {(f"Baileys 7.4.0 build {n}", r) for n in BUILDS for r in ("Node", "Bun")})
-        self.assertEqual([(x["ver"], x["up"], x["url"]) for x in v if x["up"]], [(f"7.4.0 build {n}", c[:7], f"https://github.com/WhiskeySockets/Baileys/commit/{c[:12]}") for n, c in BUILDS.items()]); self.assertEqual(BUILDS[1][:7], "b60d64c")
+        self.assertEqual([(x["ver"], x["up"], x["url"]) for x in v if x["up"]], [(f"7.4.0 build {n}", c[:7], f"https://github.com/WhiskeySockets/Baileys/commit/{c[:12]}") for n, c in BUILDS.items()]); self.assertEqual({n: c[:7] for n, c in BUILDS.items()}, {3: "9d41c66"})
 
     def test_two_builds_stand_beside_each_other_and_the_published_one_keeps_its_id(self):
         """The results of build 1 were published under the name baileys-7.4.0. Only the name on the page says which build it is."""
         self.assertEqual([publish.name(k, "7.4.0+b60d64ce32d5") for k in ("baileys-7.4.0", "baileys-7.4.0-build-2")], ["Baileys 7.4.0 build 1", "Baileys 7.4.0 build 2"]); self.assertEqual(publish.name("baileys-7.3.0", "7.3.0"), "Baileys 7.3.0")
-        old = page(everything()); old["history"] = [e for e in old["history"] if not e["library"].startswith("baileys-7.4.0-build-")]; rows = publish.shown(old)[0][0]["rows"]  # the published page, before the later builds have a result
-        self.assertEqual([r["lib"] for r in rows if r["up"]], ["Baileys 7.4.0 build 1"] * 2); self.assertEqual(len({(r["lib"], r["rt"]) for r in rows}), len(rows))
+        rows = publish.shown(page(everything()))[0][0]["rows"]; self.assertEqual([r["lib"] for r in rows if r["up"]], ["Baileys 7.4.0 build 3"] * 2); self.assertEqual(len({(r["lib"], r["rt"]) for r in rows}), len(rows))
 
     def test_an_unreleased_build_that_loses_messages_is_not_published(self):
-        old = page(everything()); old["history"] = [e for e in old["history"] if e["library"] != "baileys-7.4.0"]
-        for spoil in (lambda r: lose(r, "baileys-7.4.0-bun"), lambda r: overload(r, "baileys-7.4.0-node")):
-            rounds = everything(libs=["baileys-7.4.0"]); spoil(rounds[6])
-            with self.assertRaisesRegex(publish.Flagged, "unreleased build lost"): page(rounds, old=old, run_id=2, libs=["baileys-7.4.0"])
-        page(rounds, old=page(everything()), run_id=2, libs=["baileys-7.4.0"])  # later its losses are shown like those of any other library
+        old = page(everything()); old["history"] = [e for e in old["history"] if e["library"] != "baileys-7.4.0-build-3"]
+        for spoil in (lambda r: lose(r, "baileys-7.4.0-build-3-bun"), lambda r: overload(r, "baileys-7.4.0-build-3-node")):
+            rounds = everything(libs=["baileys-7.4.0-build-3"]); spoil(rounds[6])
+            with self.assertRaisesRegex(publish.Flagged, "unreleased build lost"): page(rounds, old=old, run_id=2, libs=["baileys-7.4.0-build-3"])
+        page(rounds, old=page(everything()), run_id=2, libs=["baileys-7.4.0-build-3"])  # later its losses are shown like those of any other library
 
     def test_a_setting_that_is_not_the_default_is_stored_and_shown(self):
         """Results with and without it are different series: each is a library of its own, and only the one with the setting carries it."""
@@ -276,7 +293,7 @@ class Page(unittest.TestCase):
         for e in p["history"]:
             if e["library"] == "zapo": del e["settings"]
         self.assertEqual([x["set"] for x in publish.shown(p)[1] if x["lib"] == "Zapo"], [["no-native-module"]])  # results from before it
-        self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-4"})
+        self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-3", "baileys-7.4.0-build-4"})
 
     def test_versions_on_the_page_are_the_measured_ones(self):
         v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), *(("Baileys", f"7.4.0 build {n}") for n in BUILDS), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})

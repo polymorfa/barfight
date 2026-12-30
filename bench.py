@@ -41,25 +41,30 @@ def docker(*a, **k): return subprocess.run(["docker", *a], text=True, **k)
 
 
 # ---- plan -------------------------------------------------------------------
+def chosen(c):
+    """The name that chooses a configuration: its library, or a name of its own for one that is only measured to compare builds. Such a one is not part of "all" and never on the page."""
+    return CFG["configs"][c].get("extra") or CFG["configs"][c]["lib"]
+
+
 def configs(cell, libs=None, part=""):
     """The configurations of a round. With a choice of libraries only theirs, and always the reference."""
     want = CFG["cells"][cell]["configs"]
-    return [c for c in (CFG["configs"] if want == "all" else want) if "notReady" not in CFG["configs"][c] and (not part or c == CFG["reference"] or CFG["configs"][c]["runtime"] == part) and (not libs or c == CFG["reference"] or CFG["configs"][c]["lib"] in libs)]
+    return [c for c in (CFG["configs"] if want == "all" else want) if "notReady" not in CFG["configs"][c] and (not part or c == CFG["reference"] or CFG["configs"][c]["runtime"] == part) and (c == CFG["reference"] or (chosen(c) in libs if libs else "extra" not in CFG["configs"][c]))]
 
 
 def choice(text):
     """`all`, `usual` for the libraries of a normal run (bench.json), or names from versions.json with commas, each with an optional @version that must be the pinned one. Returns None for all."""
-    can = list(dict.fromkeys(c["lib"] for c in CFG["configs"].values() if "notReady" not in c)); want = []
+    can = list(dict.fromkeys(chosen(k) for k, c in CFG["configs"].items() if "notReady" not in c)); full = {c["lib"] for c in CFG["configs"].values() if "notReady" not in c and "extra" not in c}; want = []
     for x in filter(None, (p.strip() for p in text.split(","))):
         name, _, version = x.partition("@")
-        if name == "all" and not version: want += can; continue
+        if name == "all" and not version: want += full; continue
         if name == "usual" and not version: want += CFG["usual"]; continue
         if name not in can: sys.exit(f"refused: unknown library, or not switched on. Known: {', '.join(can)}")
-        pin = PINS["libraries"][name]
+        pin = PINS["libraries"][next(c["lib"] for k, c in CFG["configs"].items() if chosen(k) == name)]
         if version and version not in (pin["version"], pin.get("commit")): sys.exit(f"refused: {name} is pinned to {pin['version']}. Run `python3 bench.py pin {name} VERSION`, commit the change, then start again")
         want.append(name)
     if not want: sys.exit("refused: no library chosen")
-    return None if set(want) == set(can) else [n for n in can if n in want]
+    return None if set(want) == full else [n for n in can if n in want]
 
 
 def order(names, r, references=2):
@@ -503,10 +508,45 @@ def reference_gap(rounds):
     return (statistics.median(x), max(x)) if x else None
 
 
+def against(rounds, new, old):
+    """Two builds, compared directly inside each round and not through the reference: [(size, runtime, metric, ratio, low, high, rounds)]. The ratio is the geometric mean over the rounds, low and high are its 95% range.
+    A round counts for a metric when neither of the two was overloaded there."""
+    out = []
+    for cell in sorted({r["cell"] for r in rounds}, key=lambda c: CFG["cells"][c]["n"]):
+        for rt in ("node", "bun"):
+            pairs = [p for r in rounds if r["cell"] == cell for p in [[next((x for x in r["runs"] if x["config"] == f"{b}-{rt}" and x["status"] == "ok"), None) for b in (new, old)]] if None not in p]
+            for k in METRICS:
+                v = [a["metrics"][k] / b["metrics"][k] for a, b in pairs if a["metrics"][k] and b["metrics"][k] and not overloaded(a, k) and not overloaded(b, k)]
+                if len(v) > 2: g, h = statistics.geometric_mean(v), 1 + half_range(v); out.append((cell, rt, k, g, g / h, g * h, len(v)))
+    return out
+
+
+def versus(rounds):
+    """The new build against the one before it. What got worse comes first: more than bench.json counts as the same, and outside the range that chance explains."""
+    text, have = [], {x["config"] for r in rounds for x in r["runs"]}; pc = lambda x: f"{100 * x - 100:+.1f} %"
+    for new, old in CFG["compare"]:
+        if not any({f"{new}-{rt}", f"{old}-{rt}"} <= have for rt in ("node", "bun")): continue
+        rows = against(rounds, new, old); S = 1 + CFG["same"]; worse = sorted((x for x in rows if x[3] > S and x[4] > 1), key=lambda x: -x[3]); better = sorted((x for x in rows if x[3] < 1 / S and x[5] < 1), key=lambda x: x[3])
+        opts = lambda b: next((c.get("opts") for k, c in CFG["configs"].items() if k.rsplit("-", 1)[0] == b), None) or ["defaults"]
+        def lines(rows): return ["| | | | Change | 95% range | Rounds |", "|---|---|---|---|---|---|"] + [f"| {CFG['cells'][c]['n']} | {rt} | {METRICS[k][0]} | {pc(g)} | {pc(lo)} to {pc(hi)} | {n} |" for c, rt, k, g, lo, hi, n in rows]
+        text += [f"## {new} against {old}", "", f"Compared directly in the same rounds. Settings: {', '.join(opts(new))} against {', '.join(opts(old))}. Up to {100 * CFG['same']:g} % counts as the same.", ""]
+        text += [f"**Worse: {len(worse)} of {len(rows)} values**", "", *(lines(worse) if worse else ["None."]), ""]
+        faults = []
+        for cell in sorted({r["cell"] for r in rounds}, key=lambda c: CFG["cells"][c]["n"]):
+            for rt in ("node", "bun"):
+                a, b = ([x for r in rounds if r["cell"] == cell for x in r["runs"] if x["config"] == f"{y}-{rt}"] for y in (new, old)); at = f"{CFG['cells'][cell]['n']}, {rt}"
+                if not a or not b: continue
+                faults += [f"- {at}: {k} {i} against {j}" for k in FAULTS if (i := sum(total(x, k) for x in a)) > (j := sum(total(x, k) for x in b))]
+                faults += [f"- {at}: overloaded in {i} runs against {j}" for i, j in [[sum(bool(overloaded(x)) for x in y) for y in (a, b)]] if i > j] + [f"- {at}: {i} runs broke off against {j}" for i, j in [[sum(x["status"] != "ok" for x in y) for y in (a, b)]] if i > j]
+        text += ["**More faults:**" if faults else "No kind of message fault got more.", "", *faults, ""]
+        text += [f"**Better: {len(better)} of {len(rows)} values**", "", *(lines(better) if better else ["None."]), "", "<details><summary>All values</summary>", "", *lines(rows), "", "</details>", ""]
+    return text
+
+
 def report(a):
     rounds = load(a.dir)
     if not rounds: sys.exit("no complete rounds")
-    text, ref = [f"# {CFG['name']}: {CFG['subtitle']}", ""], CFG["reference"]
+    text, ref = [f"# {CFG['name']}: {CFG['subtitle']}", "", *versus([r for r in rounds if valid(r)])], CFG["reference"]
     for cell in sorted({r["cell"] for r in rounds}):
         rs = sorted((r for r in rounds if r["cell"] == cell), key=lambda r: r["round"]); names = [c for c in CFG["configs"] if any(r["config"] == c for q in rs for r in q["runs"])]; quiet = [r for r in rs if not r["noise"]]
         text += [f"## {CFG['cells'][cell]['n']} connections", "", f"{len(rs)} complete rounds, {len(rs) - len(quiet)} of them marked noisy. Machines: " + ", ".join(sorted({r['machine']['cpu'] + ' x' + str(r['machine']['cores']) for r in rs})) + ".", "",
@@ -564,6 +604,7 @@ def check(a):
     bad += [f"{k}: a setting without a text on the page" for k in {o for c in CFG["configs"].values() for o in c.get("opts", [])} | {o for v in CFG["settings"].values() for o in v} if f'"{k}":' not in read("site/index.html")] + [f"{k}: settings" for k, x in PINS["libraries"].items() if x["package"] not in CFG["settings"]]
     bad += [f"{k}: unknown library" for k, c in CFG["configs"].items() if c["lib"] not in PINS["libraries"] and "notReady" not in c]
     bad += [f"{k}: its optional module and its settings differ" for k, c in CFG["configs"].items() if c["lib"] in PINS["libraries"] and ("with" in PINS["libraries"][c["lib"]]) != ("native-module" in c.get("opts", []))]
+    bad += [f"compare: {b}" for p in CFG["compare"] for b in p if f"{b}-node" not in CFG["configs"]] + [f"{k}: chosen by the name of a library on the page" for k, c in CFG["configs"].items() if c.get("extra") in {x["lib"] for x in CFG["configs"].values() if "extra" not in x}]
     S = CFG["server"]
     if not (re.fullmatch(r"[0-9a-f]{40}", S["commit"]) and re.fullmatch(r"[0-9a-f]{64}", S["sha256"]) and all(re.fullmatch(r"sha256:[0-9a-f]{64}", i) for i in S["image"]) and S["hostKey"].startswith("github.com ssh-ed25519 ")): bad.append("the pins of the test server")
     for f in glob.glob(f"{HERE}/.github/workflows/*"):

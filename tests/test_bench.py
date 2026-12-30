@@ -66,7 +66,7 @@ class Repeats(unittest.TestCase):
 
 class Choice(unittest.TestCase):
     def test_names_and_pinned_versions(self):
-        self.assertIsNone(bench.choice("all")); self.assertEqual(bench.choice(" hypermeow, zapo@1.14.0 "), ["zapo", "hypermeow"]); self.assertIsNone(bench.choice(",".join({c["lib"] for c in bench.CFG["configs"].values() if "notReady" not in c})))
+        self.assertIsNone(bench.choice("all")); self.assertEqual(bench.choice(" hypermeow, zapo@1.14.0 "), ["zapo", "hypermeow"]); self.assertIsNone(bench.choice(",".join({c["lib"] for c in bench.CFG["configs"].values() if "notReady" not in c and "extra" not in c})))
 
     def test_the_reference_runs_twice_beside_every_choice(self):
         for libs in (["hypermeow"], ["zapo"], ["baileys-7.3.0"], ["zapo", "whatsmeow"], ["zapo", "whatsmeow", "hypermeow"]):
@@ -198,11 +198,21 @@ class Wave(unittest.TestCase):
         x["phases"] = {p: PHASE(True) for p in set(bench.PHASE_OF.values())}; self.assertEqual({j["need"] for j in self.second(busy)}, {6})  # memory has no part of its own and still decides
         with unittest.mock.patch.dict(bench.CFG["secondWave"], metrics=["dmP50"]): self.assertEqual(self.second(busy), []); self.assertEqual({j["need"] for j in self.second(wild)}, {6})
 
+    def test_a_new_build_is_compared_directly_with_the_one_before(self):
+        new, mid, old = "baileys-7.4.0-build-3", "baileys-7.4.0-build-3-default", "baileys-7.4.0-build-2"; libs = bench.choice("usual"); R = []
+        for k in range(6):
+            r = {**fake({}), "cell": "conns-250", "round": k}; r["runs"] = [{**r["runs"][0], "config": f"{b}-{rt}", "phases": {}, "metrics": {**{m: 10 * (3 + k) for m in bench.METRICS}, **more}} for b, more in ((old, {}), (mid, {"connectS": 14 * (3 + k), "peakMB": 10.2 * (3 + k), "idleMB": 8 * (3 + k), "dmP99": 10 * (3 + k) * (3 if k % 2 else .5)})) for rt in ("node", "bun")]; R.append(r)
+        rows = {(rt, k): (g, lo, hi) for _, rt, k, g, lo, hi, _ in bench.against(R, mid, old)}; self.assertAlmostEqual(rows["node", "connectS"][0], 1.4); text = "\n".join(bench.versus(R)); worse = text.split("**Worse")[1].split("**Better")[0]
+        self.assertIn("| 250 | node | Connect all | +40.0 % |", worse); self.assertNotIn("Peak memory", worse); self.assertNotIn("p99", worse); self.assertNotIn("Idle", worse); self.assertIn("Idle memory | -20.0 %", text.split("**Better")[1])  # 2% is the same, and a wild value is chance
+        self.assertLess(text.index("**Worse"), text.index("**Better")); self.assertNotIn(f"## {new} against", text)  # only what was measured
+        R[0]["runs"][0]["phases"] = {"dm": {"overloaded": True}}; self.assertEqual({n for _, rt, k, *_, n in bench.against(R, mid, old) if (rt, k) == ("node", "dmP50")}, {5})
+        self.assertEqual(set(bench.configs("conns-250")) & {f"{b}-{rt}" for b in (mid, old) for rt in ("node", "bun")}, set()); self.assertIn(old, libs)
+
     def test_the_range(self): self.assertAlmostEqual(bench.half_range([1, 1.1, .9, 1, 1.05, .95]), .0772, 3); self.assertEqual(bench.half_range([1]), bench.math.inf); self.assertEqual(bench.half_range([2, 2, 2]), 0)
 
     def test_the_quick_check_measures_each_runtime_beside_the_reference(self):
         jobs = bench.jobs_for({"conns-250": 6}, bench.choice("usual"), 0, bench.PARTS["quick"]); self.assertEqual(len(jobs), 24); self.assertEqual({j["name"] for j in jobs}, {"conns-250 node", "conns-250 bun"})
-        for part in bench.PARTS["quick"]: names = bench.configs("conns-250", bench.choice("usual"), part); self.assertEqual({bench.CFG["configs"][c]["runtime"] for c in names if c != bench.CFG["reference"]}, {part}); self.assertEqual(len(names), 3)
+        for part in bench.PARTS["quick"]: names = bench.configs("conns-250", bench.choice("usual"), part); self.assertEqual({bench.CFG["configs"][c]["runtime"] for c in names if c != bench.CFG["reference"]}, {part}); self.assertEqual(len(names), 5)
 
     def test_the_phases_follow_the_size(self):
         self.assertEqual({len(schedule.spec(W, n)) for n in (20, 50, 250, 500, 1000)}, {4}); self.assertEqual(schedule.spec(W, 20), schedule.spec(W, 50)); self.assertLess(sum(x[2] for x in schedule.spec(W, 250, True)), sum(x[2] for x in schedule.spec(W, 250)))

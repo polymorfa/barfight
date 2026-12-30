@@ -56,6 +56,7 @@ def main(out):
         if r["cell"] == "conns-500":
             overload(r, "baileys-7.3.0-bun")
             if r["round"] == 0: overload(r, "whatsmeow", "mixed")
+            if r["round"] in (1, 3): overload(r, REF, "dm")
         if r["cell"] == "conns-250" and r["round"] == 1: lose(r, "hypermeow")
         if r["cell"] == "conns-250" and r["round"] == 2: r["noise"] = [{"code": "stealCores", "config": "zapo-node", "value": 0.4}]
     one = everything(6, libs=["zapo"], factor=lambda c, at: 1.01 if c == REF else factor(c, at))
