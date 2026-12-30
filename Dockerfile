@@ -40,11 +40,14 @@ FROM ${RUST_IMAGE} AS source
 COPY --from=node /usr/local/ /usr/node/
 COPY clients/node/from-source.sh /
 RUN PATH="/usr/node/bin:$PATH" sh /from-source.sh tools
+COPY parts/core/ /core/
 ARG LIB
 ARG COMMIT
-RUN PATH="/usr/node/bin:$PATH" sh /from-source.sh "$COMMIT" "/out/$LIB"
+ARG CORE
+RUN PATH="/usr/node/bin:$PATH" sh /from-source.sh "$COMMIT" "/out/$LIB" "$CORE"
 FROM scratch AS part-git
 COPY --from=source /out/ /clients/node/libs/
+COPY --from=source /core-out/ /core/
 
 # ---- everything together
 FROM ${BUN_IMAGE} AS bun

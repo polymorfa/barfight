@@ -60,7 +60,7 @@ class WholeRun(unittest.TestCase):
         def back(): [setattr(run, k, v) for k, v in old.items()]; [setattr(run.procstat, k, v) for k, v in stat.items()]; run.probe.Watch = watch
         self.addCleanup(back)
         w = copy.deepcopy(run.W); w["settleSeconds"] = 0; w["overload"]["stallBeats"] = 20
-        for p in w["phases"]: p.update(warmS=0.2, windowS=1.5)
+        for p in w["phases"]: p.update(warmS=0.2, windowS={"50": 1.5})
         run.APP, run.CONTROL, run.W, run.probe.Watch = d, f"http://127.0.0.1:{http.server_port}/control", w, Watch
         run.procstat.usage = lambda pid: {"cpuMs": 1, "rssMB": 1, "privateMB": 1}; run.procstat.machine = lambda: {"busy": 0, "irq": 0, "steal": 0}; run.procstat.memory = lambda: {"freePct": 90, "swapMB": 0}
         r = run.Run({"lib": lib, "n": 24, "records": True}, None); r.dir = d; r.wait_for_server = lambda: None; res = {"status": "ok"}

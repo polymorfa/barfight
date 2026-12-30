@@ -6,7 +6,7 @@ sys.path[:0] = [ROOT, f"{ROOT}/harness"]
 import analyze, bench, schedule
 
 W = json.load(open(f"{ROOT}/harness/workload.json"))
-SPEC = [(p["name"], p["warmS"], p["windowS"], p["rate"]) for p in W["phases"]]
+SPEC = schedule.spec(W, 250)
 
 
 def fake(values, **over):
@@ -137,7 +137,8 @@ class Overload(unittest.TestCase):
 
     def test_tmp_holds_the_media_of_the_largest_phase_three_times(self):
         for cell in bench.ready():
-            most = max(sum(W["mediaBytes"][{"I": "image", "V": "video", "F": "document"}[e[2]]] for e in ev if e[2] in "IVF") for _, _, _, ev in schedule.phases(W, bench.CFG["cells"][cell]["n"], SPEC)[2])
+            n = bench.CFG["cells"][cell]["n"]
+            most = max(sum(W["mediaBytes"][{"I": "image", "V": "video", "F": "document"}[e[2]]] for e in ev if e[2] in "IVF") for _, _, _, ev in schedule.phases(W, n, schedule.spec(W, n))[2])
             self.assertLess(3 * most, bench.CFG["tmpMB"] * 1048576)
 
 
@@ -155,11 +156,53 @@ class Server(unittest.TestCase):
         c = bench.clean({"errors": [{"text": "error | stream errored out | secret", "n": 20}, {"text": "secret", "n": 2}, {"text": "warn | other secret", "n": 1}]}); self.assertEqual(c["logLines"], {"stream errored out": 20, "other": 3})
 
 
+def job(name, at, conclusion="success", step=bench.PLACE, n=1): return {"id": n, "name": name, "steps": [{"name": "Set up job", "started_at": "0", "conclusion": "success"}, {"name": step, "started_at": at, "conclusion": conclusion}]}
+
+
+class Wave(unittest.TestCase):
+    def test_more_jobs_than_rounds_and_all_sizes_start_together(self):
+        jobs = bench.jobs_for({"conns-50": 6, "conns-250": 6, "conns-500": 6}, ["zapo"], 700)
+        self.assertEqual(len(jobs), 36); self.assertEqual({(j["cell"], j["round"]) for j in jobs[:18]}, {(c, 700 + k) for c in bench.ready() for k in range(6)}); self.assertEqual(jobs[0]["cell"], "conns-500")
+        self.assertLessEqual(3 * bench.CFG["rounds"]["default"], bench.CFG["rounds"]["maxParallel"])
+
+    def test_only_the_time_of_arrival_gives_a_place(self):
+        jobs = [job("round conns-50 3", "2026-01-01T00:00:09Z"), job("round conns-50 1", "2026-01-01T00:00:07Z", None), job("round conns-50 2", None, "skipped"), job("round conns-500 1", "2026-01-01T00:00:01Z"), job("round conns-50 4", "2026-01-01T00:00:07Z", n=0), {"id": 9, "name": "round conns-50 5"}]
+        self.assertEqual(bench.in_order(jobs, "round conns-50 "), ["round conns-50 4", "round conns-50 1", "round conns-50 3"])
+
+    def test_a_job_measures_when_github_does_not_answer(self):
+        import argparse, contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()) as out, unittest.mock.patch.object(bench.time, "sleep"), unittest.mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_ID": "1", "GH_TOKEN": "x"}), unittest.mock.patch.object(bench.urllib.request, "urlopen", side_effect=OSError):
+            os.environ.pop("GITHUB_OUTPUT", None); bench.place(argparse.Namespace(wave="round", name="conns-50", round=1, need=6))
+        self.assertIn("go=yes", out.getvalue())
+
+    def second(self, rounds, need=6):
+        import argparse, contextlib, io, tempfile
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
+            os.environ.pop("GITHUB_OUTPUT", None)
+            for k, r in enumerate(rounds): json.dump({"schema": 2, "cell": "conns-250", "round": k, "noise": [], **r}, open(f"{d}/{k}.json", "w"))
+            bench.more(argparse.Namespace(dir=d, libraries="zapo", jobs=json.dumps(bench.jobs_for({"conns-250": need}, ["zapo"], 100))))
+        return json.loads(next(l for l in out.getvalue().split("\n") if l.startswith("jobs="))[5:])
+
+    def test_the_second_wave_only_where_it_is_needed(self):
+        calm, wild = [fake({"zapo-node": .5 + k / 100}) for k in range(6)], [fake({"zapo-node": .3 + k / 10}) for k in range(6)]
+        self.assertEqual(self.second(calm), []); self.assertEqual({j["need"] for j in self.second(wild)}, {6}); self.assertEqual({j["need"] for j in self.second(calm[:4])}, {2}); self.assertEqual({j["need"] for j in self.second([])}, {6})
+        self.assertGreater(min(j["round"] for j in self.second(wild)), 111); self.assertEqual(self.second(wild[:1], 1), [])
+
+    def test_the_range(self): self.assertAlmostEqual(bench.half_range([1, 1.1, .9, 1, 1.05, .95]), .0772, 3); self.assertEqual(bench.half_range([1]), bench.math.inf); self.assertEqual(bench.half_range([2, 2, 2]), 0)
+
+    def test_the_quick_check_measures_each_runtime_beside_the_reference(self):
+        jobs = bench.jobs_for({"conns-250": 6}, bench.choice("usual"), 0, bench.PARTS["quick"]); self.assertEqual(len(jobs), 24); self.assertEqual({j["name"] for j in jobs}, {"conns-250 node", "conns-250 bun"})
+        for part in bench.PARTS["quick"]: names = bench.configs("conns-250", bench.choice("usual"), part); self.assertEqual({bench.CFG["configs"][c]["runtime"] for c in names if c != bench.CFG["reference"]}, {part}); self.assertEqual(len(names), 3)
+
+    def test_the_phases_follow_the_size(self):
+        self.assertEqual({len(schedule.spec(W, n)) for n in (20, 50, 250, 500, 1000)}, {4}); self.assertEqual(schedule.spec(W, 20), schedule.spec(W, 50)); self.assertLess(sum(x[2] for x in schedule.spec(W, 250, True)), sum(x[2] for x in schedule.spec(W, 250)))
+
+
 class Refuse(unittest.TestCase):
     def test_the_small_check_is_one_round_and_never_a_comparison(self):
         import argparse, contextlib, io
         with contextlib.redirect_stdout(io.StringIO()) as out: bench.plan(argparse.Namespace(runner="ubuntu-24.04-arm", cell="small", libraries="all", rounds=8, first=3))
-        jobs = json.loads(next(l for l in out.getvalue().split("\n") if l.startswith("jobs="))[5:]); self.assertEqual(sorted(j["cell"] for j in jobs), ["conns-20", "conns-50"]); self.assertNotIn("conns-20", bench.ready())
+        jobs = json.loads(next(l for l in out.getvalue().split("\n") if l.startswith("jobs="))[5:]); self.assertEqual(sorted({(j["cell"], j["need"]) for j in jobs}), [("conns-20", 1), ("conns-50", 1)]); self.assertNotIn("conns-20", bench.ready())
 
     def test_other_runners_cells_and_sizes(self):
         import argparse

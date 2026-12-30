@@ -6,7 +6,7 @@ sys.path[:0] = [ROOT, f"{ROOT}/harness"]
 import analyze, run, schedule
 
 W = json.load(open(f"{ROOT}/harness/workload.json"))
-SPEC = [(p["name"], p["warmS"], p["windowS"], p["rate"]) for p in W["phases"]]
+SPEC = schedule.spec(W, 250)
 GROUPS, PRIME, PHASES = schedule.phases(W, 60, SPEC)
 EVENTS = {name: ev for name, _, _, ev in PHASES}
 stanza = lambda i: f"3EB0{i:018X}"
@@ -97,9 +97,10 @@ class Judge(unittest.TestCase):
         a, b = two_in_a_row(); c = self.judge(hold={a: b}, retry=[a]); self.only(c, outOfOrder=1, outOfOrderAfterRetry=1, receivedAfterRetry=1, undecryptable=1); self.assertTrue(c["disorder"][0]["retry"])
 
     def test_order_is_compared_per_chat_and_sender_only(self):
-        ev = EVENTS["dm"]; m = analyze.messages(ev); a = next(i for i in m if any(m[j][4] == m[i][4] and m[j][3] != m[i][3] for j in list(m)[list(m).index(i) + 1:]))
-        lane, later = (m[a][3], m[a][4]), list(m)[list(m).index(a) + 1:]; b = next(j for j in later if m[j][4] == m[a][4] and m[j][3] != m[a][3])
-        if any((m[j][3], m[j][4]) == lane for j in later[:later.index(b)]): self.skipTest("the schedule has no such pair")
+        m = analyze.messages(EVENTS["dm"]); ids = list(m)
+        def next_from_another(at):  # the next message in the same chat, when another sender wrote it
+            j = next((j for j in ids[at + 1:] if m[j][4] == m[ids[at]][4]), None); return j if j and m[j][3] != m[ids[at]][3] else None
+        a, b = next((i, j) for at, i in enumerate(ids) if (j := next_from_another(at)))
         self.assertTrue(self.judge(hold={a: b})["correct"])
 
     def test_retry_that_arrives_is_received(self):

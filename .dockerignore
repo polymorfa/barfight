@@ -2,6 +2,7 @@
 !clients
 !harness
 !parts/all
+!parts/core
 clients/rust/target
 clients/**/node_modules
 **/__pycache__

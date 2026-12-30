@@ -129,10 +129,9 @@ class Run:
 
     def drain(self, queue):
         """Waits until the queue is empty, at most the fixed limit of workload.json. The limit is the same for every library and size."""
-        time.sleep(1); start = time.time() - 1; limit = W["overload"]["drainLimitS"]
-        while not (done := queue.empty(self.client.beats)) and time.time() - start < limit: self.check(); time.sleep(0.5)
+        time.sleep(0.5); start = time.time() - 0.5; limit = W["overload"]["drainLimitS"]  # the client writes its log every 0.25 s
+        while not (done := queue.empty(self.client.beats)) and time.time() - start < limit: self.check(); time.sleep(0.1)
         took = time.time() - start
-        time.sleep(1.2)  # late duplicates and the log flush
         return {"empty": done, "waitedS": round(took, 1)}
 
     def collect(self):
@@ -140,8 +139,7 @@ class Run:
 
     def go(self, res):
         cell, n = self.cell, self.cell["n"]
-        spec = [(p["name"], p["warmS"], p["windowS"], p["rate"]) for p in W["phases"]]
-        groups, prime, phases = schedule.phases(W, n, spec); schedule.write(f"{self.dir}/prime.tsv", prime)
+        groups, prime, phases = schedule.phases(W, n, schedule.spec(W, n, cell.get("quick"))); schedule.write(f"{self.dir}/prime.tsv", prime)
         for name, _, _, ev in phases: schedule.write(f"{self.dir}/main-{name}.tsv", ev)
         self.wait_for_server(); self.info = server("info"); open(f"{self.dir}/ca.pem", "w").write(self.info["ca"])
         w = W["watchdog"]; self.watch = probe.Watch(self.info["chat"], w["everyMs"], w["limitMs"], lambda: self.stop("server-stalled", "the probe could not log in"))
@@ -156,7 +154,7 @@ class Run:
         time.sleep(W["settleSeconds"]); self.collect(); res["idleMB"] = self.snap()["client"]["privateMB"]
         jids = server("groups", groups=[{"name": f"bench {j}", "members": [phones[m] for m in x["members"]], "extra": x["synthetic"]} for j, x in enumerate(groups)])["groups"]
         if len(set(jids)) != len(groups): raise Stop("server-error", "two groups with one address")
-        client.send(op="plan", ids=ids, groups=jids, extra=server("extra", count=len(groups))["accounts"]); client.wait("planned", 30, self); time.sleep(1)
+        client.send(op="plan", ids=ids, groups=jids, extra=server("extra", count=len(groups))["accounts"]); client.wait("planned", 30, self)
         log = analyze.Log([client.log]); queue = analyze.Queue(log, W["overload"]["stallBeats"])
 
         def mark(name): client.send(op="mark", name=name); return client.wait("mark", 90 + W["overload"]["drainLimitS"], self)
@@ -165,7 +163,7 @@ class Run:
         retries, spans = server("usage", reset=True)["retries"], []
         for name, warm, length, ev in phases:
             shutil.copy(f"{self.dir}/main-{name}.tsv", f"{self.dir}/main.new"); os.replace(f"{self.dir}/main.new", f"{self.dir}/main.tsv")
-            t0 = time.time() * 1000 + 1000
+            t0 = time.time() * 1000 + 300
             client.send(op="go", phase="main", t0=t0)
             self.sleep_until(t0 + warm); mark("start"); retries += server("usage", reset=True)["retries"]; w0 = self.snap()
             self.sleep_until(t0 + warm + length); queue.expect(ev, groups)
@@ -173,6 +171,7 @@ class Run:
             w1 = self.snap(); load = server("usage", reset=True); retries += load["retries"]; m = mark("end")
             if name != "first-256": wait = self.drain(queue)
             spans.append((name, t0, warm, warm + length, ev, w0, w1, m, load, {**wait, "carried": not before["empty"]})); before = wait
+        time.sleep(1.2)  # late duplicates
         client.send(op="finish"); f = client.wait("finished", 120, self); self.sampling = False
         res["runtime"], res["retries"], res["problems"] = f["runtime"], retries, sum(p["n"] for p in f["problems"] if p["k"].startswith(("error", "un")))
         res["errors"] = [{"text": analyze.tidy(p["k"]), "n": p["n"]} for p in f["problems"][:40]]

@@ -10,18 +10,18 @@ on:
         options: [ubuntu-24.04-arm]
         default: ubuntu-24.04-arm
       cell:
-        description: Connections. "small" is a first check with 20 and 50. Only "all" updates the results page. "page" measures nothing and builds the page again. "add" measures nothing and publishes the rounds of earlier runs of some libraries
+        description: Connections. "quick" is a short check with 250, each runtime on its own machines, never for the page. "small" is a first check with 20 and 50. Only "all" updates the results page. "page" measures nothing and builds the page again. "add" measures nothing and publishes the rounds of earlier runs of some libraries
         type: choice
-        options: [all, small, conns-50, conns-250, conns-500, page, add]
+        options: [all, quick, small, conns-50, conns-250, conns-500, page, add]
         default: all
       libraries:
-        description: all, or names from versions.json with commas, such as "zapo" or "zapo@1.14.0, hypermeow". The reference always runs too
+        description: usual (the newest build of Baileys and Zapo), all, or names from versions.json with commas, such as "zapo" or "zapo@1.14.0, hypermeow". The reference always runs too
         type: string
-        default: all
+        default: usual
       rounds:
-        description: Complete rounds of each size, one job each (1 to 16)
+        description: Complete rounds of each size (1 to 16). More jobs than that start, and those that are not needed end within seconds
         type: number
-        default: 8
+        default: 6
       new-page:
         description: Start a new results page (only for the first one, or after the published results were lost)
         type: boolean
@@ -34,7 +34,7 @@ on:
         description: Measure only, for all sizes too. A later run with "add" publishes the rounds of some libraries
         type: boolean
         default: false
-  # Every Sunday: all libraries, 50, 250 and 500 connections, 8 rounds. It never runs beside another run (see concurrency).
+  # Every Sunday: all libraries, 50, 250 and 500 connections, 6 rounds. It never runs beside another run (see concurrency).
   schedule:
     - cron: '23 3 * * 0'
 
@@ -69,23 +69,23 @@ jobs:
           RUNNER_LABEL: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
           CELL: ${{ inputs.cell || 'all' }}
           LIBRARIES: ${{ inputs.libraries || 'all' }}
-          ROUNDS: ${{ inputs.rounds || 8 }}
+          ROUNDS: ${{ inputs.rounds || 6 }}
         run: python3 bench.py plan --runner "$RUNNER_LABEL" --cell "$CELL" --libraries "$LIBRARIES" --rounds "$ROUNDS" --first "$GITHUB_RUN_NUMBER"
       # Says on the summary page what this run will do to the results page, and stops now if it could not be published.
       - if: steps.plan.outputs.cell == 'all' && !inputs.diagnose && !inputs.hold
         env:
           RUNNER_LABEL: ${{ steps.plan.outputs.runner }}
           LIBRARIES: ${{ steps.plan.outputs.libraries }}
-          ROUNDS: ${{ inputs.rounds || 8 }}
+          ROUNDS: ${{ inputs.rounds || 6 }}
           NEW_PAGE: ${{ inputs.new-page && '--new-page' || '' }}
         run: python3 publish.py --look --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --rounds "$ROUNDS" $NEW_PAGE
 
-  # Builds only the clients whose own files or pins changed, side by side. All sizes and later runs use the same image. This job has no secret.
+  # Only looks whether the image with these clients is there. It comes from the workflow "Clients": a measuring run never compiles anything.
   clients:
     needs: plan
     if: needs.plan.outputs.cell != 'page' && needs.plan.outputs.cell != 'add' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
-    runs-on: ${{ needs.plan.outputs.runner }}
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       key: ${{ steps.key.outputs.key }}
     steps:
@@ -97,26 +97,19 @@ jobs:
         env:
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
           FILES: ${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
-        run: printf 'key=clients-%s-%s\nparts=parts-%s-\nfiles=%s\n' "$RUNNER_LABEL" "$FILES" "$RUNNER_LABEL" "$FILES" >> "$GITHUB_OUTPUT"
+        run: printf 'key=clients-%s-%s\n' "$RUNNER_LABEL" "$FILES" >> "$GITHUB_OUTPUT"
       - id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: clients.tar.zst
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
-      # The parts of the newest image; bench.py keeps those that still fit.
       - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: parts
-          key: ${{ steps.key.outputs.parts }}${{ steps.key.outputs.files }}
-          restore-keys: ${{ steps.key.outputs.parts }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          python3 bench.py build
-          docker save "$(jq -r .name bench.json)-clients" | zstd -q -T0 -o clients.tar.zst
+        run: echo '::error::The clients of this commit are not built. Start the workflow "Clients" first.'; exit 1
 
+  # One wave: 6 rounds of each size at once. There are twice as many jobs. Those on another processor, and those that come when their size is complete, end within seconds.
   round:
+    name: round ${{ matrix.name }} ${{ matrix.round }}
     needs: [plan, clients]
     if: github.ref == 'refs/heads/main' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner)
     runs-on: ${{ needs.plan.outputs.runner }}
@@ -127,43 +120,97 @@ jobs:
       max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
-    steps:
+    steps: &round
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: processor
+        run: python3 bench.py processor
+      - name: Take a place
+        id: place
+        if: steps.processor.outputs.right == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAVE: ${{ github.job }}
+          NAME: ${{ matrix.name }}
+          ROUND: ${{ matrix.round }}
+          NEED: ${{ matrix.need }}
+        run: python3 bench.py place --wave "$WAVE" --name "$NAME" --round "$ROUND" --need "$NEED"
       # First of all, before any library is on the machine: fetch the private test server and forget its key.
       - name: Fetch the test server
+        if: steps.place.outputs.go == 'yes'
         env:
           TEST_SERVER_KEY: ${{ secrets.TEST_SERVER_KEY }}
         run: python3 bench.py server
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: steps.place.outputs.go == 'yes'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: clients.tar.zst
           key: ${{ needs.clients.outputs.key }}
           fail-on-cache-miss: true
-      - run: zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst
+      - if: steps.place.outputs.go == 'yes'
+        run: zstd -dc clients.tar.zst | docker load -q && rm clients.tar.zst
       - name: One complete round
+        if: steps.place.outputs.go == 'yes'
         env:
           CELL: ${{ matrix.cell }}
           ROUND: ${{ matrix.round }}
+          PART: ${{ matrix.part }}
           RUNNER_LABEL: ${{ needs.plan.outputs.runner }}
           LIBRARIES: ${{ needs.plan.outputs.libraries }}
           DIAGNOSE: ${{ inputs.diagnose && '--diagnose' || '' }}
-        run: python3 bench.py round $DIAGNOSE --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --cell "$CELL" --round "$ROUND" --out out
+        run: python3 bench.py round $DIAGNOSE --runner "$RUNNER_LABEL" --libraries "$LIBRARIES" --cell "$CELL" --part "$PART" --round "$ROUND" --out out
       - name: Remove the test server
-        if: always()
+        if: always() && steps.place.outputs.go == 'yes'
         run: docker rmi -f "$(docker image inspect -f '{{.Id}}' test-server)" >/dev/null 2>&1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.place.outputs.go == 'yes'
         with:
-          name: round-${{ matrix.cell }}-${{ matrix.round }}
+          name: ${{ matrix.part && 'quick' || 'round' }}-${{ matrix.cell }}${{ matrix.part }}-${{ matrix.round }}
           path: out/*.json
           retention-days: 5
           if-no-files-found: ignore
           overwrite: true # for a job that is run again
 
-  report:
+  # Which sizes need more rounds: some are missing, or a main number is not exact enough. Usually none.
+  more:
     needs: [plan, round]
+    if: ${{ !cancelled() && needs.round.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.more.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{round,quick}-*'
+          path: rounds
+      - id: more
+        env:
+          JOBS: ${{ needs.plan.outputs.jobs }}
+          LIBRARIES: ${{ needs.plan.outputs.libraries }}
+        run: python3 bench.py more rounds --libraries "$LIBRARIES" --jobs "$JOBS" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The second wave, the same steps.
+  again:
+    name: again ${{ matrix.name }} ${{ matrix.round }}
+    needs: [plan, clients, more]
+    if: ${{ !cancelled() && needs.more.result == 'success' && needs.more.outputs.jobs != '[]' && github.ref == 'refs/heads/main' && contains(fromJSON('["ubuntu-24.04-arm","ubuntu-24.04"]'), needs.plan.outputs.runner) }}
+    runs-on: ${{ needs.plan.outputs.runner }}
+    timeout-minutes: ${{ matrix.minutes }}
+    environment: benchmark
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
+      matrix:
+        include: ${{ fromJSON(needs.more.outputs.jobs) }}
+    steps: *round
+
+  report:
+    needs: [plan, round, again]
     if: always() && needs.round.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -173,7 +220,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: round-*
+          pattern: '{round,quick}-*'
           path: rounds
       - run: python3 bench.py report rounds --out report.md >/dev/null && cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -185,8 +232,8 @@ jobs:
 
   # Adds a complete run of all sizes to the results page, once. Reads only; anything missing, unknown or out of line stops it, and the page stays as it is.
   page:
-    needs: [plan, round]
-    if: ${{ !cancelled() && !inputs.hold && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.round.result == 'success' || needs.plan.outputs.cell == 'page' || needs.plan.outputs.cell == 'add') }}
+    needs: [plan, round, more, again]
+    if: ${{ !cancelled() && !inputs.hold && github.ref == 'refs/heads/main' && (needs.plan.outputs.cell == 'all' && !inputs.diagnose && needs.more.result == 'success' && (needs.again.result == 'success' || needs.again.result == 'skipped') || needs.plan.outputs.cell == 'page' || needs.plan.outputs.cell == 'add') }}
     permissions:
       contents: read
       actions: read # the rounds of earlier runs

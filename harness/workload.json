@@ -1,10 +1,10 @@
 {
   "seed": 20261223,
   "phases": [
-    { "name": "mixed", "warmS": 5, "windowS": 30, "rate": 0.25 },
-    { "name": "dm", "warmS": 3, "windowS": 25, "rate": 0.5 },
-    { "name": "group-32", "warmS": 3, "windowS": 25, "rate": 0.5 },
-    { "name": "first-256", "warmS": 1, "windowS": 20, "rate": 8 }
+    { "name": "mixed", "warmS": 3, "windowS": { "50": 20, "250": 20, "500": 12, "quick": 8 }, "rate": 0.25 },
+    { "name": "dm", "warmS": 2, "windowS": { "50": 25, "250": 25, "500": 15, "quick": 12 }, "rate": 0.5 },
+    { "name": "group-32", "warmS": 2, "windowS": { "50": 20, "250": 15, "500": 10, "quick": 8 }, "rate": 0.5 },
+    { "name": "first-256", "warmS": 1, "windowS": { "50": 12, "250": 12, "500": 14, "quick": 10 }, "rate": 8 }
   ],
   "mixed": { "dmText": 0.55, "groupText": 0.30, "reactEditQuote": 0.05, "image": 0.08, "video": 0.019, "document": 0.001 },
   "reactEditQuoteSplit": { "reaction": 0.5, "quote": 0.4, "edit": 0.1 },
@@ -19,7 +19,7 @@
   "groupsPerBotAndSize": 1,
   "memberChangeShare": 0.01,
   "textLength": { "median": 45, "sigma": 0.9, "min": 14, "max": 600 },
-  "settleSeconds": 8,
+  "settleSeconds": 3,
   "connectConcurrency": 16,
   "watchdog": { "everyMs": 5000, "limitMs": 10000, "slowMs": 2000 },
   "overload": { "drainLimitS": 180, "stallBeats": 15, "lateStartMs": 1000 },

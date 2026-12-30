@@ -1,6 +1,6 @@
 #!/bin/sh
 # from-source.sh tools        installs what a build of Baileys needs
-# from-source.sh COMMIT OUT   builds Baileys from one commit of its public repository, for versions that are not on npm yet.
+# from-source.sh COMMIT OUT ID   builds Baileys from one commit of its public repository, for versions that are not on npm yet.
 # Runs only inside `docker build`. The result has the same layout as an installation from npm; dependencies are those of the commit's own lock file.
 set -eu
 again() { "$@" || { sleep 5; "$@"; } || { sleep 15; "$@"; }; }
@@ -26,8 +26,14 @@ git init -q /src/baileys; cd /src/baileys
 again git fetch -q --depth 1 https://github.com/WhiskeySockets/Baileys.git "$1"
 git checkout -q --detach FETCH_HEAD; [ "$(git rev-parse HEAD)" = "$1" ]
 again pnpm install --frozen-lockfile --ignore-scripts
-(cd packages/core && again rustup show >/dev/null && again cargo fetch --locked --target wasm32-unknown-unknown)
-pnpm --filter baileys-core build
+# The Rust core takes most of the time and rarely changes. It is kept under the hashes of its sources and of the lock file; ID stands for the tools.
+core="$(git rev-parse HEAD:packages/core)-$(git rev-parse HEAD:pnpm-lock.yaml)-$3.tar"; mkdir -p /core-out
+if [ -f "/core/$core" ]; then tar -xf "/core/$core" -C packages/core; echo "core: kept"
+else
+  (cd packages/core && again rustup show >/dev/null && again cargo fetch --locked --target wasm32-unknown-unknown)
+  pnpm --filter baileys-core build
+  tar -cf "/core-out/$core" -C packages/core dist pkg THIRD_PARTY_LICENSES.md; echo "core: built"
+fi
 pnpm build
 again pnpm --filter baileys deploy --legacy --prod --ignore-scripts "$2/node_modules/baileys"
 cd "$2" && node -e 'import("./node_modules/baileys/lib/index.js").then(m => { if (typeof (m.makeWASocket ?? m.default) !== "function") throw new Error("no makeWASocket"); process.exit(0) })'

@@ -195,6 +195,12 @@ def shares_for(cfg, traffic):
     raise SystemExit(f"unknown traffic {traffic}")
 
 
+def spec(cfg, n, quick=False):
+    """[(name, warm s, window s, rate)] of a size. A larger size sends more messages per second, so its phases are shorter; a size without own lengths takes those of the nearest one. The quick check has its own."""
+    size = lambda x: "quick" if quick else min((k for k in x if k != "quick"), key=lambda k: abs(int(k) - n))
+    return [(p["name"], p["warmS"], p["windowS"][size(p["windowS"])], p["rate"]) for p in cfg["phases"]]
+
+
 def phases(cfg, n, spec):
     """One set of accounts, four measured phases one after another. spec: [(name, warm s, window s, rate per connection)].
     Returns groups, prime and [(name, warm ms, window ms, events)], the times of each phase start at 0."""

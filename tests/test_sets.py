@@ -72,7 +72,7 @@ class Sets(unittest.TestCase):
     def test_only_known_numbers_and_texts_leave_the_container(self):
         s = sets.load("stores"); c = sets.clean(s, result(errors=[{"text": "warn | database is locked | /private", "n": 3}, {"text": "private words", "n": 1}]))
         self.assertNotIn("secret", json.dumps(c)); self.assertNotIn("private", json.dumps(c)); self.assertEqual(c["storeLines"], {"database is locked": 3}); self.assertEqual(sets.per({**c}, "dm", "writes"), 2)
-        self.assertAlmostEqual(c["load"]["mixed"]["otherCores"], 0.5 - 6000 / 30000)
+        self.assertAlmostEqual(c["load"]["mixed"]["otherCores"], 0.5 - 6000 / 20000)
 
     def test_the_reason_of_an_early_end(self):
         s = sets.load("stores"); f = lambda t, status="client-died": sets.why(s, {"status": status, "why": t})

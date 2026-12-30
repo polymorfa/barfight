@@ -1,0 +1,52 @@
+name: Clients
+
+# Builds the image with all clients and keeps it, so that a measuring run only has to fetch it. Start it after a pin or a file of a client has changed.
+# Each library is built on its own and kept until its own files or its pin change. The Rust core of Baileys is kept by the hash of its sources. This workflow has no secret and measures nothing.
+on:
+  workflow_dispatch:
+  # Before the weekly run, in case GitHub has dropped the kept image. Ends within seconds when it is there.
+  schedule:
+    - cron: '23 1 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clients-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  clients:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Taken once, here: Python leaves files in harness/ later, and the hash would change. The same key as in the workflow "Benchmark".
+      - id: key
+        env:
+          RUNNER_LABEL: ubuntu-24.04-arm
+          FILES: ${{ hashFiles('versions.json', 'Dockerfile', 'clients/**', 'harness/**') }}
+        run: printf 'key=clients-%s-%s\nparts=parts-%s-\nfiles=%s\n' "$RUNNER_LABEL" "$FILES" "$RUNNER_LABEL" "$FILES" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients.tar.zst
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      # The parts of the newest image; bench.py keeps those that still fit.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parts
+          key: ${{ steps.key.outputs.parts }}${{ steps.key.outputs.files }}
+          restore-keys: ${{ steps.key.outputs.parts }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python3 bench.py build
+          docker save "$(jq -r .name bench.json)-clients" | zstd -q -T0 -o clients.tar.zst

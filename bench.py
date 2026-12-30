@@ -4,6 +4,7 @@
   bench.py check                                   pins, settings and workflow agree with each other
   bench.py plan --runner L --cell C --rounds N     prints the job matrix (GitHub outputs); the cell "all" means every size, "small" a first check with 20 and 50 connections
   bench.py pin LIBRARY VERSION                     changes a version and its lock file
+  bench.py processor, place, more                  run inside the workflow: is this the right processor, is this job still needed, which sizes need more rounds
   bench.py server                                  fetches the private test server; reads its key from TEST_SERVER_KEY (only on GitHub)
   bench.py build                                   builds the image with all clients
   bench.py round --cell conns-250 --round 0 --out DIR   one complete round: every library once, the reference twice
@@ -11,7 +12,7 @@
 
 `round` needs the local image `test-server`. Clients share its network, which has no interface but loopback.
 """
-import argparse, base64, concurrent.futures, glob, gzip, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time
+import argparse, base64, concurrent.futures, glob, gzip, hashlib, inspect, json, math, os, re, shutil, statistics, subprocess, sys, tempfile, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(f"{HERE}/bench.json"))
@@ -40,18 +41,19 @@ def docker(*a, **k): return subprocess.run(["docker", *a], text=True, **k)
 
 
 # ---- plan -------------------------------------------------------------------
-def configs(cell, libs=None):
+def configs(cell, libs=None, part=""):
     """The configurations of a round. With a choice of libraries only theirs, and always the reference."""
     want = CFG["cells"][cell]["configs"]
-    return [c for c in (CFG["configs"] if want == "all" else want) if "notReady" not in CFG["configs"][c] and (not libs or c == CFG["reference"] or CFG["configs"][c]["lib"] in libs)]
+    return [c for c in (CFG["configs"] if want == "all" else want) if "notReady" not in CFG["configs"][c] and (not part or c == CFG["reference"] or CFG["configs"][c]["runtime"] == part) and (not libs or c == CFG["reference"] or CFG["configs"][c]["lib"] in libs)]
 
 
 def choice(text):
-    """`all`, or names from versions.json with commas, each with an optional @version that must be the pinned one. Returns None for all."""
+    """`all`, `usual` for the libraries of a normal run (bench.json), or names from versions.json with commas, each with an optional @version that must be the pinned one. Returns None for all."""
     can = list(dict.fromkeys(c["lib"] for c in CFG["configs"].values() if "notReady" not in c)); want = []
     for x in filter(None, (p.strip() for p in text.split(","))):
         name, _, version = x.partition("@")
         if name == "all" and not version: want += can; continue
+        if name == "usual" and not version: want += CFG["usual"]; continue
         if name not in can: sys.exit(f"refused: unknown library, or not switched on. Known: {', '.join(can)}")
         pin = PINS["libraries"][name]
         if version and version not in (pin["version"], pin.get("commit")): sys.exit(f"refused: {name} is pinned to {pin['version']}. Run `python3 bench.py pin {name} VERSION`, commit the change, then start again")
@@ -74,7 +76,18 @@ def ready():
     return [c for c, x in CFG["cells"].items() if "notReady" not in x and not x.get("onlyCheck")]
 
 
-GROUPS = {"page": lambda: [], "add": lambda: [], "all": ready, "small": lambda: ["conns-20", "conns-50"]}
+GROUPS = {"page": lambda: [], "add": lambda: [], "all": ready, "small": lambda: ["conns-20", "conns-50"], "quick": lambda: [CFG["defaultCell"]]}
+PARTS = {"quick": ("node", "bun")}  # the quick check measures each runtime on machines of its own, with the reference beside it
+
+
+def jobs_for(need, libs, first, parts=("",)):
+    """The jobs of one wave. `need`: {size: rounds}. Each size gets more jobs than rounds: a job ends within seconds when it is on another processor or when the size is full.
+    One job of each size after another, the largest size first, so that all sizes start together."""
+    cells = sorted(need, key=lambda c: -CFG["cells"][c]["n"]); out = []
+    minutes = lambda c, p: min(350, math.ceil((len(configs(c, libs, p)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
+    for k in range(max(need.values(), default=0) * CFG["rounds"]["candidates"]):
+        out += [{"name": f"{c} {p}".strip(), "cell": c, "part": p, "round": first + k, "need": need[c], "minutes": minutes(c, p)} for c in cells for p in parts if k < need[c] * CFG["rounds"]["candidates"]]
+    return out
 
 
 def plan(a):
@@ -85,12 +98,73 @@ def plan(a):
     if a.cell not in GROUPS and "notReady" in CFG["cells"][a.cell]: sys.exit(f"cell {a.cell} is not ready: {CFG['cells'][a.cell]['notReady']}")
     if not 1 <= a.rounds <= CFG["rounds"]["max"]: sys.exit(f"refused: 1 to {CFG['rounds']['max']} rounds")
     if a.cell == "small": a.rounds = 1
-    cells = sorted(GROUPS[a.cell](), key=lambda c: -CFG["cells"][c]["n"]) if a.cell in GROUPS else [a.cell]  # the longest jobs first, so that none of them is left over at the end
-    minutes = lambda c: min(350, math.ceil((len(configs(c, libs)) + 1) * CFG["cells"][c]["runTimeoutMinutes"] + 20))
-    out = {"runner": a.runner, "cell": a.cell, "libraries": ",".join(libs) if libs else "all", "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps([{"cell": c, "round": a.first * CFG["rounds"]["max"] + k, "minutes": minutes(c)} for c in cells for k in range(a.rounds)], separators=(",", ":"))}
+    cells = GROUPS[a.cell]() if a.cell in GROUPS else [a.cell]
+    out = {"runner": a.runner, "cell": a.cell, "libraries": ",".join(libs) if libs else "all", "parallel": CFG["rounds"]["maxParallel"], "jobs": json.dumps(jobs_for({c: a.rounds for c in cells}, libs, a.first * 100, PARTS.get(a.cell, ("",))), separators=(",", ":"))}
+    answer(**out)
+
+
+def answer(**out):
+    """Prints the values and hands them to the next step of a job on GitHub."""
     text = "".join(f"{k}={v}\n" for k, v in out.items()); print(text, end="")
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(text)
 
+
+PLACE = "Take a place"  # the name of this step in the workflow
+
+
+def processor(a):
+    """The first step of a round: only one kind of processor is measured. A job on another one ends here, before anything is loaded."""
+    cpu = machine()["cpu"]; right = cpu == CFG["processor"]; answer(right="yes" if right else "no")
+    if not right: print(f"::notice::Skipped, other processor: {cpu}")
+
+
+def place(a):
+    """Whether this job still has to measure. The first jobs of a size on the right processor do, by the time they came here; the others end. Results play no part: there are none yet.
+    When GitHub does not answer, the job measures. A round too many does no harm, and it counts like the others."""
+    mine = f"{a.wave} {a.name} {a.round}"; rank = 0
+    for _ in range(4):
+        time.sleep(4)
+        try:
+            jobs = []
+            for page in (1, 2):
+                r = urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/jobs?per_page=100&page={page}", headers={"authorization": f"Bearer {os.environ['GH_TOKEN']}", "accept": "application/vnd.github+json"})
+                jobs += json.load(urllib.request.urlopen(r, timeout=10))["jobs"]
+            came = in_order(jobs, f"{a.wave} {a.name} ")
+        except (OSError, ValueError, KeyError) as e: print(f"no answer from GitHub: {type(e).__name__}"); continue
+        if mine in came: rank = came.index(mine); break
+    go = rank < a.need; answer(go="yes" if go else "no"); print(f"number {rank + 1} of {a.need}" + ("" if go else ": this size is complete, so the job ends")); 
+    if not go: print("::notice::Not needed, the rounds of this size are complete")
+
+
+def in_order(jobs, prefix):
+    """The names of the jobs of one size that reached the step above, in the order they did."""
+    came = [(s["started_at"], j["id"], j["name"]) for j in jobs if j["name"].startswith(prefix) for s in j.get("steps") or [] if s["name"] == PLACE and s.get("started_at") and s.get("conclusion") != "skipped"]
+    return [name for *_, name in sorted(came)]
+
+
+def half_range(v):
+    """How far the true ratio may lie from the mean of these ratios, as a share: half of the 95% range (Student's t on the logarithms)."""
+    t = (12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 2.16, 2.14, 2.13)
+    return math.expm1(t[min(len(v) - 2, 14)] * statistics.stdev(map(math.log, v)) / math.sqrt(len(v))) if len(v) > 1 else math.inf
+
+
+def more(a):
+    """After the first wave: which sizes need more rounds. Missing ones are started again; a size gets as many again when a main number of a library is less exact than bench.json asks for.
+    Only the spread between the rounds decides, never whether a result is good or bad."""
+    rounds, libs, jobs, W = load(a.dir), choice(a.libraries), json.loads(a.jobs), CFG["secondWave"]; need = {j["name"]: j for j in jobs}; want = {}
+    for name, j in need.items():
+        rs = [r for r in rounds if r["cell"] == j["cell"] and r.get("part", "") == j["part"]]; missing = j["need"] - len(rs)
+        if missing > 0: print(f"{name}: {missing} rounds are missing"); want[name] = missing; continue
+        if j["part"] or j["need"] < CFG["rounds"]["default"]: continue  # the quick check and first checks stay short
+        ratio = [ratios(r) for r in rs]; wide = {}
+        for c in configs(j["cell"], libs):
+            for k in W["metrics"]:
+                v = [q[c][k] for q in ratio if k in q.get(c, {})]
+                if len(v) > 1 and (h := half_range(v)) > W["within"]: wide[f"{c}, {METRICS[k][0]}"] = h
+        if wide: want[name] = CFG["rounds"]["default"]; print(f"{name}: a second wave, because these are less exact than {W['within']:.0%}: " + "; ".join(f"{k} (within {h:.0%})" for k, h in wide.items()))
+        else: print(f"{name}: exact enough")
+    first = max((j["round"] for j in jobs), default=0) + 1
+    answer(jobs=json.dumps([x for n, k in want.items() for x in jobs_for({need[n]["cell"]: k}, libs, first, (need[n]["part"],))], separators=(",", ":")))
 
 def pin(a):
     """Changes the version of one library in versions.json and in its lock file. Needs npm, go or cargo; nothing of the library is run."""
@@ -151,7 +225,7 @@ def basis(runner, image=None):
     """What must be the same for results that stand in one table: the workload, the measuring code, the test server, the base images and the kind of runner.
     The adapter of a library is not part of it, but its hash is kept with each result."""
     files = sorted(f"harness/{f}" for f in os.listdir(f"{HERE}/harness") if f.endswith(".py")) + ["clients/node/client.mjs", "clients/node/guard.cjs"]
-    code = [open(f"{HERE}/{f}", "rb").read() for f in files] + [inspect.getsource(f) for f in (one, clean, order, ratios)] + [json.dumps({k: CFG[k] for k in ("reference", "cpus", "tmpMB", "p99MinSends")}, sort_keys=True)]
+    code = [open(f"{HERE}/{f}", "rb").read() for f in files] + [inspect.getsource(f) for f in (one, clean, order, ratios)] + [json.dumps({k: CFG[k] for k in ("reference", "processor", "cpus", "tmpMB", "p99MinSends")}, sort_keys=True)]
     return {"workload": sha(open(f"{HERE}/harness/workload.json", "rb").read()), "harness": sha(*code), "server": CFG["server"]["sha256"][:12] if image is None or image in CFG["server"]["image"] else "other",
             "images": sha(json.dumps(PINS["images"], sort_keys=True)), "runner": runner}
 
@@ -171,19 +245,22 @@ def build(a):
     kinds = {k: x for k, x in PINS["libraries"].items() if x.get("commit") or x["source"] != "git"}; d = f"{HERE}/parts"; os.makedirs(d, exist_ok=True); args = [x for k, v in PINS["images"].items() for x in ("--build-arg", f"{k}={v}")]
     keyed = lambda name: open(f"{d}/{name}.key").read() if os.path.isdir(f"{d}/{name}") and os.path.exists(f"{d}/{name}.key") else None
     for f in os.listdir(d):
-        if f.removesuffix(".key") not in kinds: shutil.rmtree(f"{d}/{f}") if os.path.isdir(f"{d}/{f}") else os.remove(f"{d}/{f}")
+        if f != "core" and f.removesuffix(".key") not in kinds: shutil.rmtree(f"{d}/{f}") if os.path.isdir(f"{d}/{f}") else os.remove(f"{d}/{f}")
     def part(name):
         x, key, t = kinds[name], part_key(name), time.time()
         if keyed(name) == key: return name, 0, "kept", ""
         for f in (name, f"{name}.key"): shutil.rmtree(f"{d}/{f}", ignore_errors=True) if f == name else os.path.exists(f"{d}/{f}") and os.remove(f"{d}/{f}")
-        more = [y for k, v in {"LIB": name, "PACKAGE": x["package"], "COMMIT": x.get("commit")}.items() if v for y in ("--build-arg", f"{k}={v}")]
+        more = [y for k, v in {"LIB": name, "PACKAGE": x["package"], "COMMIT": x.get("commit"), "CORE": tools}.items() if v for y in ("--build-arg", f"{k}={v}")]
         r = docker("build", "--progress", "plain", "--target", f"part-{x['source']}", *args, *more, "-o", f"{d}/{name}", HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if not r.returncode: open(f"{d}/{name}.key", "w").write(key)
-        return name, r.returncode, f"built in {time.time() - t:.0f} s", r.stdout
-    os.makedirs(f"{d}/all")
+        for f in glob.glob(f"{d}/{name}/core/*"): os.replace(f, f"{d}/core/{os.path.basename(f)}")
+        shutil.rmtree(f"{d}/{name}/core", ignore_errors=True)
+        return name, r.returncode, f"built in {time.time() - t:.0f} s" + (", with the kept core" if "core: kept" in r.stdout else ""), r.stdout
+    os.makedirs(f"{d}/all"); os.makedirs(f"{d}/core", exist_ok=True); tools = sha(PINS["images"]["RUST_IMAGE"], PINS["images"]["NODE_IMAGE"], os.uname().machine, open(f"{HERE}/clients/node/from-source.sh").read())
     with concurrent.futures.ThreadPoolExecutor(4) as pool: done = list(pool.map(part, sorted(kinds, key=lambda k: ["crates.io", "git", "npm", "go"].index(kinds[k]["source"]))))
     for name, code, what, log in done: print(f"{name}: {'FAILED' if code else what}", *([log[-6000:]] if code else []), sep="\n" if code else "", flush=True)
     if any(code for _, code, *_ in done): sys.exit(1)
+    for f in sorted(glob.glob(f"{d}/core/*"), key=os.path.getmtime)[:-6]: os.remove(f)
     for name in kinds: subprocess.run(["cp", "-a", f"{d}/{name}/.", f"{d}/all/"], check=True)  # one folder: a wildcard in COPY fails on links inside a library
     code = docker("build", "--target", "clients", *args, "-t", IMAGE, HERE).returncode; shutil.rmtree(f"{d}/all"); sys.exit(code)
 
@@ -233,7 +310,7 @@ def one(key, cell, a):
     names = ("bench-server", "bench-client"); docker("rm", "-f", *names, capture_output=True)
     hard = ["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--ulimit", "nofile=65536:65536", "--pids-limit", "4096"]
     pin = CFG["cpus"] if a.pin else None
-    spec = {**CFG["configs"][key], "n": CFG["cells"][cell]["n"], "records": a.explain}
+    spec = {**CFG["configs"][key], "n": CFG["cells"][cell]["n"], "records": a.explain, "quick": bool(getattr(a, "part", ""))}
     try:
         s = docker("run", "-d", "--name", names[0], "--network", "none", "--dns", "192.0.2.1", "--log-driver", "none", *hard, *(["--cpuset-cpus", pin["harness"]] if pin else []), server_id() or SERVER, capture_output=True)
         if s.returncode: return {"status": "server-error"}  # its message could name the image, so it is not printed
@@ -264,8 +341,10 @@ def machine():
 
 def round_(a):
     if a.cell not in CFG["cells"] or "notReady" in CFG["cells"][a.cell]: sys.exit("this cell cannot run")
-    libs = choice(a.libraries); names = order(configs(a.cell, libs), a.round); os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
-    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, "libraries": libs or "all", "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
+    libs = choice(a.libraries); names = order(configs(a.cell, libs, a.part), a.round)
+    if a.part: names.pop(len(names) - 1 - names[::-1].index(CFG["reference"]))  # the quick check runs the reference once
+    os.makedirs(a.out, exist_ok=True); path = f"{a.out}/{a.cell}-{a.round}.json"
+    res = json.load(open(path)) if a.resume and os.path.exists(path) else {"schema": 2, "cell": a.cell, "round": a.round, **({"part": a.part} if a.part else {}), "libraries": libs or "all", "pinned": a.pin, "basis": basis(a.runner, server_id()), "commit": os.environ.get("GITHUB_SHA", ""), "runnerImage": f"{os.environ.get('ImageOS', '')} {os.environ.get('ImageVersion', '')}".strip(), "machine": machine(), "runs": []}
     for at, key in list(enumerate(names))[len(res["runs"]):][: a.max or None]:
         r, again = measure(key, a)
         if a.explain and "records" in r: open(f"{a.out}/messages-{a.cell}-{a.round}-{at}-{key}.tsv.gz", "wb").write(base64.b64decode(r.pop("records")))
@@ -356,7 +435,8 @@ def noise(res):
     cal = [r["calibrationMs"] for r in res["runs"] if r["calibrationMs"]]
     if cal and max(cal) / min(cal) > lim["calibrationSpread"]: add("coreSpeed", value=max(cal) / min(cal))
     refs = ref_runs(res)
-    if len(refs) < 2: add("referenceMissing")
+    if len(refs) < (1 if res.get("part") else 2): add("referenceMissing")
+    elif res.get("part"): pass
     else:
         for k, limit in (("cpuMixed", lim["referenceCpu"]), ("dmP50", lim["referenceLatency"]), ("groupP50", lim["referenceLatency"])):
             if any(overloaded(r, k) or r["metrics"][k] is None for r in refs): continue  # shown as overloaded, not as noise
@@ -483,6 +563,7 @@ def check(a):
             if name == "deploy" and (re.findall(r"^    permissions:\n((?:      .*\n)+)", job, re.M) != ["      pages: write\n      id-token: write\n"] or "run:" in job or "secrets." in job or job.count("uses:") != 1): bad.append(f"{f}: deploy job")
             if name == "page" and re.findall(r"^    permissions:\n((?:      .*\n)+)", job, re.M) != ["      contents: read\n      actions: read # the rounds of earlier runs\n"]: bad.append(f"{f}: page job")
             if name not in ("deploy", "page") and "permissions:" in job: bad.append(f"{f}: {name} has permissions of its own")
+            if name == "again" and ("    environment: benchmark\n" not in job or "github.ref == 'refs/heads/main'" not in job or not job.rstrip().split("\n\n")[0].endswith("    steps: *round")): bad.append(f"{f}: the second wave must take the steps of the first one")
             if name != "round" and "secrets." in job: bad.append(f"{f}: {name} reads a secret")
             if name == "round" and (re.findall(r"secrets\.\w+", job) != ["secrets.TEST_SERVER_KEY"] or "    environment: benchmark\n" not in job or "github.ref == 'refs/heads/main'" not in job or not 0 < job.find("bench.py server") < job.find("clients.tar.zst")): bad.append(f"{f}: the server's key must be used once, on main, before the clients are on the machine")
         for r in re.findall(r"runs-on: (.*)", jobs):
@@ -498,6 +579,9 @@ if __name__ == "__main__":
     q = s.add_parser("build"); q.set_defaults(f=build)
     q = s.add_parser("server"); q.set_defaults(f=server)
     q = s.add_parser("pin"); q.set_defaults(f=pin); q.add_argument("library"); q.add_argument("version")
-    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--libraries", default="all"); q.add_argument("--round", type=int, default=0); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--diagnose", action="store_true", help="name the reasons for lost and failed messages; never for the page"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
+    q = s.add_parser("round"); q.set_defaults(f=round_); q.add_argument("--runner", default=CFG["runners"]["default"]); q.add_argument("--cell", default=CFG["defaultCell"]); q.add_argument("--libraries", default="all"); q.add_argument("--round", type=int, default=0); q.add_argument("--part", default="", choices=("", "node", "bun"), help="the quick check of one runtime: shorter phases, the reference once"); q.add_argument("--out", default="out"); q.add_argument("--no-pin", dest="pin", action="store_false"); q.add_argument("--resume", action="store_true", help="go on with a round that was stopped"); q.add_argument("--max", type=int, default=0, help="stop after so many runs"); q.add_argument("--explain", action="store_true", help="keep raw results and one line per message, and print errors; for your own machine only"); q.add_argument("--diagnose", action="store_true", help="name the reasons for lost and failed messages; never for the page"); q.add_argument("--tmp-mb", type=int, help="another size for /tmp")
+    q = s.add_parser("processor"); q.set_defaults(f=processor)
+    q = s.add_parser("place"); q.set_defaults(f=place); q.add_argument("--wave", required=True); q.add_argument("--name", required=True); q.add_argument("--round", type=int, required=True); q.add_argument("--need", type=int, required=True)
+    q = s.add_parser("more"); q.set_defaults(f=more); q.add_argument("dir"); q.add_argument("--libraries", default="all"); q.add_argument("--jobs", required=True)
     q = s.add_parser("report"); q.set_defaults(f=report); q.add_argument("dir"); q.add_argument("--out")
     a = p.parse_args(); a.f(a)

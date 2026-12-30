@@ -7,7 +7,7 @@ import argparse, glob, json, os, re, statistics, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
-import bench
+import bench, schedule
 from bench import docker, number, sha
 
 SETS = sorted(os.path.basename(os.path.dirname(f)) for f in glob.glob(f"{HERE}/*/set.json"))
@@ -122,7 +122,7 @@ def clean(s, r):
     if c["status"] != "ok": c["why"] = why(s, r)
     if c["store"]["kind"] == "postgres":  # the database is a part of what is measured, not another program
         for p, load in c["load"].items():
-            wall = {x["name"]: x["windowS"] for x in bench.WORK["phases"]}[p] * 1000; used = c["store"]["phases"].get(p, {}).get("cpuMs")
+            wall = {x[0]: x[2] for x in schedule.spec(bench.WORK, (r.get("cell") or {}).get("n", 250))}[p] * 1000; used = c["store"]["phases"].get(p, {}).get("cpuMs")
             if used and load["otherCores"]: load["otherCores"] = max(0, round(load["otherCores"] - used / wall, 4))
     return c
 
