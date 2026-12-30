@@ -199,7 +199,7 @@ class Wave(unittest.TestCase):
         with unittest.mock.patch.dict(bench.CFG["secondWave"], metrics=["dmP50"]): self.assertEqual(self.second(busy), []); self.assertEqual({j["need"] for j in self.second(wild)}, {6})
 
     def test_a_new_build_is_compared_directly_with_the_one_before(self):
-        new, mid, old = "baileys-7.4.0-build-3", "baileys-7.4.0-build-3-default", "baileys-7.4.0-build-2"; libs = bench.choice("usual"); R = []
+        (mid, old), (new, _) = bench.CFG["compare"][:2]; libs = bench.choice("usual"); R = []
         for k in range(6):
             r = {**fake({}), "cell": "conns-250", "round": k}; r["runs"] = [{**r["runs"][0], "config": f"{b}-{rt}", "phases": {}, "metrics": {**{m: 10 * (3 + k) for m in bench.METRICS}, **more}} for b, more in ((old, {}), (mid, {"connectS": 14 * (3 + k), "peakMB": 10.2 * (3 + k), "idleMB": 8 * (3 + k), "dmP99": 10 * (3 + k) * (3 if k % 2 else .5)})) for rt in ("node", "bun")]; R.append(r)
         rows = {(rt, k): (g, lo, hi) for _, rt, k, g, lo, hi, _ in bench.against(R, mid, old)}; self.assertAlmostEqual(rows["node", "connectS"][0], 1.4); text = "\n".join(bench.versus(R)); worse = text.split("**Worse")[1].split("**Better")[0]
@@ -213,7 +213,7 @@ class Wave(unittest.TestCase):
 
     def test_the_quick_check_measures_each_runtime_beside_the_reference(self):
         jobs = bench.jobs_for({"conns-250": 6}, bench.choice("usual"), 0, bench.PARTS["quick"]); self.assertEqual(len(jobs), 24); self.assertEqual({j["name"] for j in jobs}, {"conns-250 node", "conns-250 bun"})
-        for part in bench.PARTS["quick"]: names = bench.configs("conns-250", bench.choice("usual"), part); self.assertEqual({bench.CFG["configs"][c]["runtime"] for c in names if c != bench.CFG["reference"]}, {part}); self.assertEqual(len(names), 5)
+        for part in bench.PARTS["quick"]: names = bench.configs("conns-250", bench.choice("usual"), part); self.assertEqual({bench.CFG["configs"][c]["runtime"] for c in names if c != bench.CFG["reference"]}, {part}); self.assertEqual(len(names), 1 + len(bench.CFG["usual"]))
 
     def test_the_phases_follow_the_size(self):
         self.assertEqual({len(schedule.spec(W, n)) for n in (20, 50, 250, 500, 1000)}, {4}); self.assertEqual(schedule.spec(W, 20), schedule.spec(W, 50)); self.assertLess(sum(x[2] for x in schedule.spec(W, 250, True)), sum(x[2] for x in schedule.spec(W, 250)))

@@ -11,7 +11,7 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | Library | Version | Runs on |
 |---|---|---|
 | [Baileys](https://github.com/WhiskeySockets/Baileys) | 7.3.0 and 7.0.0-rc14 | Node.js, Bun |
-| [zapo](https://github.com/vinikjkkj/zapo) | 1.14.0, with `@zapo-js/native` 0.1.0 | Node.js, Bun |
+| [zapo](https://github.com/vinikjkkj/zapo) | 1.14.0, plain and with `@zapo-js/native` 0.1.0 | Node.js, Bun |
 | [whatsmeow](https://github.com/tulir/whatsmeow) | commit `64f7de68a738` | Go |
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
@@ -39,8 +39,8 @@ The slowest 1% (p99) is shown only for direct messages, and only when at least 1
 - The send times come from one seeded schedule, the same for every library. [`harness/analyze.py`](harness/analyze.py) judges the logs of all clients the same way.
 - **One job is one complete round of one size.** All libraries run one after another on the same machine. Each round starts at another library, and every second one runs backwards.
 - **Only one kind of processor is measured: Neoverse N2.** GitHub also hands out others, and the ratios between libraries depend on them. The first step of a job reads the processor. On any other kind the job ends within seconds, before anything is loaded.
-- All sizes and rounds run at the same time, in one wave of 6 rounds each. More jobs start than are needed. Those that reach the right processor first measure, the others end. A size gets 6 more rounds when the 95% range of a main number of a library is wider than 15% to either side. Only this spread decides, never the result. A part in which Baileys 7.3.0 was overloaded in a round does not count for this, because more rounds would not make it more exact. Missing rounds are started again.
-- GitHub's machines are shared and differ from job to job. So a result is a **ratio to Baileys 7.3.0 on Node.js in the same round**. The report shows the median of these ratios and the lowest and highest. Absolute values are only there for orientation. The one exception is a part in which Baileys 7.3.0 was overloaded in at least one round: a ratio to it says nothing there, so the page shows the median of what was measured for each library itself, and says so.
+- All sizes and rounds run at the same time, in one wave of 6 rounds each. More jobs start than are needed. Those that reach the right processor first measure, the others end. A size gets 6 more rounds when the 95% range of a main number of a library is wider than 15% to either side. Only this spread decides, never the result. A value for which Baileys 7.3.0 was at its limit does not count for this, because more rounds would not make it more exact. Missing rounds are started again.
+- GitHub's machines are shared and differ from job to job. So a result is a **ratio to Baileys 7.3.0 on Node.js in the same round**. The report shows the median of these ratios and the lowest and highest. Absolute values are only there for orientation. The one exception is a value for which Baileys 7.3.0 was at its limit: it was overloaded in at least one round, or its highest round is more than twice its lowest. A ratio to it says nothing there, so the page shows the median of what was measured for each library itself, and says so.
 - With 50 and 250 connections, Baileys 7.3.0 on Node.js runs twice in each round. The difference between its two runs shows how exact the round is. With 500 it runs once, because it takes much longer there.
 - A new build of Baileys is also compared directly with the build before it, in the same rounds. The report starts with everything that got worse by more than 2.5% and by more than chance explains (95% range of the ratios). For this, the rounds have rows that are never on the results page: the build before, and the new build with its default settings when the page shows it with another setting.
 - The delivery time of every direct message is kept for 30 days as an artifact of the run (`samples-…`).
@@ -72,7 +72,7 @@ These limits are the same for every library and every size. They were set after 
 - Defaults are used wherever possible. All other settings, also shown on the results page:
   - **Baileys**: the cache for keys that its README recommends, `getMessage` to look up sent messages, and no cache for group data. It logs warnings only.
   - **Baileys 7.4.0 since build 3**: `persistAllMessageSecrets: false`. Saves message secrets only for polls, events and bot prompts, like Zapo's default. Baileys saves them for every message unless you turn this off. 7.3.0 runs with its default. The list on the results page says which results were measured with this setting.
-  - **Zapo**: its optional native module, `@zapo-js/native` 0.1.0, which Zapo uses by itself once it is installed. npm has it as WebAssembly. The results page says for each result of Zapo whether it was measured with it.
+  - **Zapo + native**: Zapo with its optional module `@zapo-js/native` 0.1.0, which does key exchanges and signatures in WebAssembly. Zapo uses it by itself once it is installed. Zapo is measured twice, plain and with it, because each is better at something.
   - **whatsmeow and HyperMeow**: the in-memory store of this repository.
   - **whatsapp-rust**: a fixed WhatsApp version instead of asking for the newest one, and no signature checks at login, as described below.
 - barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.
@@ -105,7 +105,7 @@ A run of some libraries replaces only their rows on the results page. These rule
 - The reference runs in every round of every run.
 - Results stand in one table only if they were measured with the same workload, the same measuring code, the same barback, the same base images and the same kind of runner. If one of them changes, all libraries have to run again. The run says so before it starts, and the page keeps the last complete table until the new one is complete.
 - Every size needs at least 6 rounds. All rounds of the commit since the last published result of these libraries are put together, and all of them count, whatever their result. A round is left out only when the test server failed, a run was killed from outside or the reference did not finish. The page says how many rounds count and how many ran.
-- The reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. Parts in which the reference was overloaded are left out. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
+- The reference has to agree with the table: its median has to lie within the lowest and highest round there, with 15% added on both sides. Values for which the reference was at its limit are left out. The slowest 1% may differ by a factor of 2, because it changes that much between rounds. Otherwise the run is flagged and nothing is published.
 - Each round is compared with the reference beside it, on the same machine.
 
 Older results stay in the history, with version, date and link to the run.

@@ -148,6 +148,11 @@ def in_order(jobs, prefix):
     return [name for *_, name in sorted(came)]
 
 
+def swings(v):
+    """Whether the reference was so near its limit in a part that its own values swing: the highest of its rounds is more than bench.json allows times the lowest. A ratio to it then says nothing."""
+    return len(v) > 1 and max(v) > CFG["ownTimes"] * min(v)
+
+
 def half_range(v):
     """How far the true ratio may lie from the mean of these ratios, as a share: half of the 95% range (Student's t on the logarithms)."""
     t = (12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 2.16, 2.14, 2.13)
@@ -156,14 +161,14 @@ def half_range(v):
 
 def more(a):
     """After the first wave: which sizes need more rounds. Missing ones are started again; a size gets as many again when a main number of a library is less exact than bench.json asks for.
-    Only the spread between the rounds decides, never whether a result is good or bad. A part in which the reference was overloaded in a round is left out: its own time then swings so much that more rounds would not help."""
+    Only the spread between the rounds decides, never whether a result is good or bad. A value for which the reference was overloaded in a round, or for which its own rounds swing, is left out: more rounds would not help there."""
     rounds, libs, jobs, W = load(a.dir), choice(a.libraries), json.loads(a.jobs), CFG["secondWave"]; need = {j["name"]: j for j in jobs}; want = {}
     for name, j in need.items():
         rs = [r for r in rounds if r["cell"] == j["cell"] and r.get("part", "") == j["part"] and valid(r)]; missing = j["need"] - len(rs)
         if missing > 0: print(f"{name}: {missing} rounds are missing"); want[name] = missing; continue
         if j["part"] or j["need"] < CFG["rounds"]["default"]: continue  # the quick check and first checks stay short
-        ratio = [ratios(r) for r in rs]; wide = {}; busy = {k for k in W["metrics"] if any(overloaded(x, k) for r in rs for x in ref_runs(r))}
-        if busy: print(f"{name}: not looked at, because the reference was overloaded there: " + ", ".join(METRICS[k][0] for k in W["metrics"] if k in busy))
+        ratio = [ratios(r) for r in rs]; wide = {}; busy = {k for k in W["metrics"] if any(overloaded(x, k) for r in rs for x in ref_runs(r)) or swings([statistics.geometric_mean(v) for r in rs if (v := [x["metrics"][k] for x in ref_runs(r) if x["metrics"][k]])])}
+        if busy: print(f"{name}: not looked at, because the reference was at its limit there: " + ", ".join(METRICS[k][0] for k in W["metrics"] if k in busy))
         for c in configs(j["cell"], libs):
             for k in (k for k in W["metrics"] if k not in busy):
                 v = [q[c][k] for q in ratio if k in q.get(c, {})]

@@ -200,6 +200,16 @@ def run_of(rounds, jobs, libs, runner, run_id, date):
     return {"id": key, "entries": entries, "set": {"basis": want, "runId": run_id, "date": date, "rounds": n, "reference": {s: parts[s][1] for s in cells}}, "detail": {s: parts[s][2] for s in cells}}
 
 
+KEPT = f"{HERE}/site/kept-results.json"
+
+
+def kept(page, runner, file=KEPT):
+    """The published results with the rows added that were measured in an earlier run and have not been published yet. They are made by run_of() like all others.
+    Nothing is added once their set is on the page, or when the workload, the measuring code or the test server is not the same any more."""
+    if not page or not os.path.exists(file): return page
+    run = json.load(open(file)); return page if run["id"] in page["sets"] or run["id"] != set_id(bench.basis(runner)) else merge(page, run)
+
+
 def previous(source):
     """The published results. Only a valid file is accepted; a page that is missing, broken or unreachable stops everything."""
     try:
@@ -235,7 +245,7 @@ def agrees(stored, old, new):
         for k in metrics:
             x, y = ([v for r in part[cell] if (v := reference(r, k)) is not None] for part in (old, new)); at = f"{bench.METRICS[k][0]} at {CFG['cells'][cell]['n']} connections"
             tol = T.get(k, T["default"])
-            if len(x) < len(old[cell]): continue  # the reference was overloaded there, so each library is shown with its own time and nothing is multiplied by this value
+            if len(x) < len(old[cell]) or bench.swings(x): continue  # the reference was at its limit there, so each library is shown with its own time and nothing is multiplied by this value
             if 2 * len(y) <= len(new[cell]): off.append(f"{at}: overloaded")
             elif not min(x) / tol <= (m := statistics.median(y)) <= max(x) * tol: off.append(f"{at}: {m:g}, expected {min(x) / tol:g} to {max(x) * tol:g}")
     if off: raise Flagged("the reference differs from the published one by more than allowed, so the machines or something else changed. " + "; ".join(sorted(off)))
@@ -298,6 +308,7 @@ def name(library, version):
     """`Baileys 7.3.0`, `whatsmeow 64f7de6`, `Baileys 7.4.0 build 1` for an unreleased build. The stored results keep the name from versions.json."""
     short = version.split("-")[-1][:7] if version.startswith("v0.0.0-") else version.split("+")[0]
     if n := bench.PINS["libraries"].get(library, {}).get("build"): short += f" build {n}"
+    if x := bench.PINS["libraries"].get(library, {}).get("label"): short += f" {x}"
     return f"{next(v for k, v in SHOWN.items() if library.startswith(k))} {short}"
 
 
@@ -310,7 +321,7 @@ def link(library, v):
 
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
-    the range is the lowest and highest ratio. Where the reference was overloaded in a round, the value of every library is the median of its own runs. A phase that was overloaded in half of the runs or more has no value."""
+    the range is the lowest and highest ratio. Where the reference was overloaded in a round, or its rounds swing (bench.swings), the value of every library is the median of its own runs. A phase that was overloaded in half of the runs or more has no value."""
     base, known = page["sets"][page["current"]], CFG["serverRejections"]; ref, now = CFG["reference"], rows(page, page["current"]); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
     listed = sorted(now.values(), key=lambda e: ([e["library"].startswith(k) for k in SHOWN].index(True), list(CFG["configs"]).index(e["config"]))); sizes = []
     for cell in sorted(base["reference"], key=lambda c: CFG["cells"][c]["n"]):
@@ -321,10 +332,10 @@ def shown(page):
                 busy = m["overloaded"].get(bench.PHASE_OF.get(k), 0)
                 if k not in stored and not busy_ref.get(bench.PHASE_OF.get(k)): continue  # not measured at this size
                 if busy: over[key] = busy
-                if busy_ref.get(bench.PHASE_OF.get(k)) and "own" in x:  # a ratio to an overloaded reference says nothing, so every library is shown with what was measured
+                if "own" in x and (busy_ref.get(bench.PHASE_OF.get(k)) or k in stored and bench.swings(stored[k]["rounds"])):  # a ratio to a reference at its limit says nothing, so every library is shown with what was measured
                     if k in x["own"] and 2 * busy < m["runs"]: values[key] = x["own"][k][:3]; own[key] = x["own"][k][3]
                     continue
-                if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]])]
+                if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]] if CFG["cells"][cell].get("references", 2) > 1 else [1, *(v / stored[k]["value"] for v in stored[k]["rounds"])])]  # where it runs once per round, its range is the one between the rounds
             n = m["counts"]
             out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "own": own, "runs": m["runs"], "n": len(page["runs"][str(e["runId"])][cell]), "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
                         "server": known["library"] == e["library"] and known["server"] == base["basis"]["server"] and ("rejected" in x or e["runId"] in known["runs"]) and sums(m["counts"], "notSent") > 0,
@@ -366,6 +377,7 @@ def main():
         if a.rebuild:
             if not old: raise Refused("there are no published results")
             build(old, a.out); return say("Built the page again from the published results. Nothing was measured and no result changed.")
+        old = kept(old, a.runner)
         if a.look: return say(look(old, a.libraries, a.runner, a.rounds))
         rounds, jobs = bench.load(a.results), a.expected
         rounds = [r for r in rounds if r["libraries"] == (a.libraries or "all") and r["cell"] in bench.ready() and not r.get("part") and not any("diagnose" in x for x in r["runs"])]

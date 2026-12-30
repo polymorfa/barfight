@@ -8,7 +8,7 @@
     "baileys-7.4.0/aot": { "lib": "baileys-7.4.0", "runtime": "/app/bin/baileys-7.4.0.aot.sh" },
     "baileys-7.4.0-build-2/bun": { "lib": "baileys-7.4.0-build-2", "runtime": "bun" },
     "baileys-7.4.0-build-2/aot": { "lib": "baileys-7.4.0-build-2", "runtime": "/app/bin/baileys-7.4.0-build-2.aot.sh" },
-    "zapo/bun": { "lib": "zapo", "runtime": "bun", "opts": ["native-module"] },
+    "zapo/bun": { "lib": "zapo", "runtime": "bun" },
     "zapo/aot": { "lib": "zapo", "runtime": "/app/bin/zapo.aot.sh" }
   },
   "empty": {}

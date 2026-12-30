@@ -57,8 +57,8 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY parts/all/ /app/
 COPY clients/node/*.mjs clients/node/*.cjs /app/clients/node/
 COPY harness/ /app/harness/
-# zapo falls back to plain JavaScript without a word when its optional module does not load, so the build fails instead
-RUN for r in node bun; do "$r" -e 'import("/app/clients/node/libs/zapo/node_modules/zapo-js/dist/esm/crypto/nativeBackend.js").then(m => { if (!m.resolveNativeCryptoBackend()?.x25519ScalarMult) throw new Error("the native module of zapo did not load"); console.log("native module of zapo: loaded") }).catch(e => { console.error(e.message); process.exit(1) })' || exit 1; done
+# zapo falls back to plain JavaScript without a word when its optional module does not load, so the build fails instead. The plain one must not have it
+RUN for r in node bun; do for l in zapo zapo-native; do LIB=$l "$r" -e 'const l = process.env.LIB; import(`/app/clients/node/libs/${l}/node_modules/zapo-js/dist/esm/crypto/nativeBackend.js`).then(m => { const there = !!m.resolveNativeCryptoBackend()?.x25519ScalarMult; if (there !== (l === "zapo-native")) throw new Error(`${l}: native module ${there ? "loaded" : "did not load"}`); console.log(`${l}: as it should be`) }).catch(e => { console.error(e.message); process.exit(1) })' || exit 1; done; done
 RUN python3 /app/harness/pool.py /app/pool && chmod -R a+rX /app
 USER 1000:1000
 WORKDIR /work
