@@ -35,6 +35,8 @@
  "Defaults wherever possible. <a href=\"#sets\">Every other setting is listed.</a> All libraries keep their keys in memory, and all versions are pinned.": "Valores padrão sempre que possível. <a href=\"#sets\">Todas as outras configurações estão listadas.</a> Todas as bibliotecas guardam as chaves na memória, e todas as versões são fixas.",
  "Settings that are not the default": "Configurações fora do padrão",
  "None": "Nenhuma",
+ "Runs with its optional native module, @zapo-js/native 0.1.0, in the WebAssembly version from npm.": "Roda com seu módulo nativo opcional, @zapo-js/native 0.1.0, na versão WebAssembly do npm.",
+ "Runs as a plain npm install, without its optional native module.": "Roda como uma instalação npm simples, sem seu módulo nativo opcional.",
  "Saves message secrets only for polls, events and bot prompts, like Zapo’s default. Baileys saves them for every message unless you turn this off.": "Salva os segredos das mensagens só para enquetes, eventos e pedidos a bots, como o padrão do Zapo. O Baileys salva os de todas as mensagens, a menos que você desative isso.",
  "Uses the key cache that Baileys’ README recommends.": "Usa o cache de chaves recomendado no README do Baileys.",
  "Can look up sent messages when someone asks for one again (getMessage).": "Consegue buscar mensagens enviadas quando alguém pede uma de novo (getMessage).",

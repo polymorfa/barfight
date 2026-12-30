@@ -12,8 +12,8 @@
     "baileys-7.3.0/bun": { "lib": "baileys-7.3.0", "runtime": "bun" },
     "baileys-7.4.0-candidate/node": { "lib": "baileys-7.4.0-candidate", "runtime": "node" },
     "baileys-7.4.0-candidate/bun": { "lib": "baileys-7.4.0-candidate", "runtime": "bun" },
-    "zapo/node": { "lib": "zapo", "runtime": "node" },
-    "zapo/bun": { "lib": "zapo", "runtime": "bun" }
+    "zapo/node": { "lib": "zapo", "runtime": "node", "opts": ["native-module"] },
+    "zapo/bun": { "lib": "zapo", "runtime": "bun", "opts": ["native-module"] }
   },
   "empty": {},
   "logLines": []

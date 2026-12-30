@@ -177,7 +177,7 @@ def pin(a):
         if not re.fullmatch(r"v?[0-9][0-9A-Za-z.+-]*", a.version): sys.exit("give an exact version")
         line = next(l for l in text.split("\n") if l.strip().startswith(f'"{a.library}":')); new = line.replace(f'"version": "{x["version"]}"', f'"version": "{a.version}"')
         if x["source"] == "npm":
-            d = f"clients/node/libs/{a.library}"; open(f"{HERE}/{d}/package.json", "w").write(json.dumps({"private": True, "dependencies": {x["package"]: a.version}}) + "\n"); here(d, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps")
+            d = f"clients/node/libs/{a.library}"; open(f"{HERE}/{d}/package.json", "w").write(json.dumps({"private": True, "dependencies": {x["package"]: a.version, **x.get("with", {})}}) + "\n"); here(d, "npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps")
         elif x["source"] == "go":
             with tempfile.TemporaryDirectory() as d:  # as in the Dockerfile: each library has its own module
                 files = {f"{a.library}.mod": "go.mod", f"{a.library}.sum": "go.sum"}; copy = shutil.copyfile
@@ -551,7 +551,7 @@ def check(a):
     for name, x in PINS["libraries"].items():
         if x["source"] == "npm":
             d = f"clients/node/libs/{name}"; lock = json.loads(read(f"{d}/package-lock.json"))["packages"]
-            if json.loads(read(f"{d}/package.json"))["dependencies"] != {x["package"]: x["version"]} or lock[f"node_modules/{x['package']}"]["version"] != x["version"]: bad.append(f"{name}: package files")
+            if json.loads(read(f"{d}/package.json"))["dependencies"] != (want := {x["package"]: x["version"], **x.get("with", {})}) or any(lock.get(f"node_modules/{p}", {}).get("version") != v for p, v in want.items()): bad.append(f"{name}: package files")
             if any(k and "integrity" not in v for k, v in lock.items()): bad.append(f"{name}: a package without checksum")
         elif x["source"] == "git":  # only a full commit of one public repository, and nothing is measured without it
             if x["url"] != "https://github.com/WhiskeySockets/Baileys" or not re.fullmatch(r"[a-z0-9.-]+", name) or not (x["commit"] is None or re.fullmatch(r"[0-9a-f]{40}", x["commit"])): bad.append(f"{name}: source")
@@ -562,6 +562,7 @@ def check(a):
     bad += [f"{k}: image without digest" for k, v in PINS["images"].items() if "@sha256:" not in v]
     bad += [f"{k}: a setting without a text on the page" for k in {o for c in CFG["configs"].values() for o in c.get("opts", [])} | {o for v in CFG["settings"].values() for o in v} if f'"{k}":' not in read("site/index.html")] + [f"{k}: settings" for k, x in PINS["libraries"].items() if x["package"] not in CFG["settings"]]
     bad += [f"{k}: unknown library" for k, c in CFG["configs"].items() if c["lib"] not in PINS["libraries"] and "notReady" not in c]
+    bad += [f"{k}: its optional module and its settings differ" for k, c in CFG["configs"].items() if c["lib"] in PINS["libraries"] and ("with" in PINS["libraries"][c["lib"]]) != ("native-module" in c.get("opts", []))]
     S = CFG["server"]
     if not (re.fullmatch(r"[0-9a-f]{40}", S["commit"]) and re.fullmatch(r"[0-9a-f]{64}", S["sha256"]) and all(re.fullmatch(r"sha256:[0-9a-f]{64}", i) for i in S["image"]) and S["hostKey"].startswith("github.com ssh-ed25519 ")): bad.append("the pins of the test server")
     for f in glob.glob(f"{HERE}/.github/workflows/*"):

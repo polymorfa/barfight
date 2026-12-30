@@ -11,7 +11,7 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | Library | Version | Runs on |
 |---|---|---|
 | [Baileys](https://github.com/WhiskeySockets/Baileys) | 7.3.0 and 7.0.0-rc14 | Node.js, Bun |
-| [zapo](https://github.com/vinikjkkj/zapo) | 1.14.0 | Node.js, Bun |
+| [zapo](https://github.com/vinikjkkj/zapo) | 1.14.0, with `@zapo-js/native` 0.1.0 | Node.js, Bun |
 | [whatsmeow](https://github.com/tulir/whatsmeow) | commit `64f7de68a738` | Go |
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
@@ -71,6 +71,7 @@ These limits are the same for every library and every size. They were set after 
 - Defaults are used wherever possible. All other settings, also shown on the results page:
   - **Baileys**: the cache for keys that its README recommends, `getMessage` to look up sent messages, and no cache for group data. It logs warnings only.
   - **Baileys 7.4.0, but not its builds 1 to 3**: `persistAllMessageSecrets: false`. Saves message secrets only for polls, events and bot prompts, like Zapo's default. Baileys saves them for every message unless you turn this off. Builds 1 to 3 and 7.3.0 run with the default.
+  - **Zapo**: its optional native module, `@zapo-js/native` 0.1.0, which Zapo uses by itself once it is installed. npm has it as WebAssembly. The results page says for each result of Zapo whether it was measured with it.
   - **whatsmeow and HyperMeow**: the in-memory store of this repository.
   - **whatsapp-rust**: a fixed WhatsApp version instead of asking for the newest one, and no signature checks at login, as described below.
 - barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.

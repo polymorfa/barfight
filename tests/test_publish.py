@@ -271,8 +271,11 @@ class Page(unittest.TestCase):
     def test_a_setting_that_is_not_the_default_is_stored_and_shown(self):
         """Results with and without it are different series: each is a library of its own, and only the one with the setting carries it."""
         with unittest.mock.patch.dict(bench.CFG["configs"]["baileys-7.4.0-build-3-node"], opts=["fewer-secrets"]), unittest.mock.patch.dict(bench.CFG["configs"]["baileys-7.4.0-build-3-bun"], opts=["fewer-secrets"]): p = page(everything())
-        self.assertEqual({e["config"] for e in p["history"] if "settings" in e}, {"baileys-7.4.0-build-3-node", "baileys-7.4.0-build-3-bun"})
-        v = {(x["lib"], x["ver"]): x["set"] for x in publish.shown(p)[1]}; self.assertIn("fewer-secrets", v["Baileys", "7.4.0 build 3"]); self.assertFalse([k for k, x in v.items() if "fewer-secrets" in x and k != ("Baileys", "7.4.0 build 3")]); self.assertEqual(v["Zapo", "1.14.0"], [])
+        self.assertEqual({e["config"] for e in p["history"] if "settings" in e}, {"baileys-7.4.0-build-3-node", "baileys-7.4.0-build-3-bun", "zapo-node", "zapo-bun"})
+        v = {(x["lib"], x["ver"]): x["set"] for x in publish.shown(p)[1]}; self.assertIn("fewer-secrets", v["Baileys", "7.4.0 build 3"]); self.assertFalse([k for k, x in v.items() if "fewer-secrets" in x and k != ("Baileys", "7.4.0 build 3")]); self.assertEqual(v["Zapo", "1.14.0"], ["native-module"])
+        for e in p["history"]:
+            if e["library"] == "zapo": del e["settings"]
+        self.assertEqual([x["set"] for x in publish.shown(p)[1] if x["lib"] == "Zapo"], [["no-native-module"]])  # results from before it
         self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-4"})
 
     def test_versions_on_the_page_are_the_measured_ones(self):
