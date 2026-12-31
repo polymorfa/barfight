@@ -16,6 +16,8 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | 0.9.0 | Rust |
 
+Older versions leave the normal list and stand in a group of their own, with the results they had. Baileys 7.3.0 stays the reference of every round.
+
 Only published versions are compared. The one exception is builds of an upcoming version of Baileys. They are built from a pinned commit of its public repository and marked as unreleased. A build of the final commit loses the mark once npm has that version. If such a build loses messages before it has its first row, we look for the cause first. From then on it is treated like every other library. [versions.json](versions.json) has the exact pins, also of Node.js, Bun, Go and Rust. The two Go libraries are pinned to a commit because whatsmeow publishes no releases and the only standing tag of HyperMeow is from August 2026. Dependencies are the ones npm, Go and Cargo chose on the day of the pin.
 
 ## What is measured

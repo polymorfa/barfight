@@ -131,6 +131,8 @@
  "Messages sent": "Mensagens enviadas",
  "Deliveries": "Entregas",
  "Not delivered": "Não entregues",
+ "Older versions": "Versões anteriores",
+ "older version": "versão anterior",
  "Rounds": "Rodadas",
  "Test runs": "Execuções",
  "One program runs them all, and they keep writing to each other.": "Um único programa mantém todas conectadas, e elas trocam mensagens entre si o tempo todo.",

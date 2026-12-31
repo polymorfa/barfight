@@ -324,18 +324,20 @@ def measured_in(e):
     return CFG["measuredIn"].get(str(e["runId"]), e["runId"])
 
 
-def visible(now):
-    """The entries for the page. "hidden" in bench.json names libraries that are measured and stay in the raw results, but are not on the page."""
-    return [e for e in now.values() if e["library"] not in CFG["hidden"]]
+def visible(page):
+    """The entries for the page. "hidden" in bench.json names libraries that are measured and stay in the raw results, but are not on the page.
+    "archived" names older versions, shown in a group of their own. One that is not measured any more keeps its last result of the set."""
+    now = rows(page, page["current"]); old = {e["config"]: e for e in page["history"] if e["set"] == page["current"] and e["library"] in CFG["archived"]}
+    return [e for e in {**old, **now}.values() if e["library"] not in CFG["hidden"]]
 
 
 def pair(entries):
-    """The two libraries that are chosen when the page opens: the newest Baileys on Node and the reference, Baileys 7.3.0 on Node. A release is newer than its builds, and a build newer than a release candidate."""
+    """The two libraries that are chosen when the page opens, from "opening" in bench.json: names of configurations, or "newest" for the newest Baileys on Node that is not archived. A release is newer than its builds, and a build newer than a release candidate."""
     def age(e):
         v, _, candidate = e["version"].split("+")[0].partition("-"); build = bench.PINS["libraries"].get(e["library"], {}).get("build")
         return [int(n) for n in v.split(".")], not candidate, build is None, build or 0
-    node = [e for e in entries if e["runtime"] == "node"]
-    return [[name(e["library"], e["version"]), RUNTIME["node"]] for e in (max((e for e in node if e["library"].startswith("baileys") and e["config"] != CFG["reference"]), key=age), next(e for e in node if e["config"] == CFG["reference"]))]
+    newest = max((e for e in entries if e["runtime"] == "node" and e["library"].startswith("baileys") and e["config"] not in CFG["opening"]), key=lambda e: (e["library"] not in CFG["archived"], age(e)))
+    return [[name(e["library"], e["version"]), RUNTIME[e["runtime"]]] for e in (newest if c == "newest" else next(e for e in entries if e["config"] == c) for c in CFG["opening"])]
 
 
 @functools.lru_cache
@@ -357,7 +359,7 @@ def marked(e):
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
     the range is the lowest and highest ratio. Where the reference was overloaded in a round, or its rounds swing (bench.swings), the value of every library is the median of its own runs. A phase that was overloaded in half of the runs or more has no value."""
-    base, known = page["sets"][page["current"]], CFG["serverRejections"]; ref, now = CFG["reference"], rows(page, page["current"]); seen = visible(now); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
+    base, known = page["sets"][page["current"]], CFG["serverRejections"]; ref, now = CFG["reference"], rows(page, page["current"]); seen = visible(page); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
     listed = sorted(seen, key=lambda e: ([e["library"].startswith(k) for k in SHOWN].index(True), list(CFG["configs"]).index(e["config"]))); sizes = []
     for cell in sorted(base["reference"], key=lambda c: CFG["cells"][c]["n"]):
         stored, out = base["reference"][cell], []
@@ -372,21 +374,21 @@ def shown(page):
                     continue
                 if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]] if CFG["cells"][cell].get("references", 2) > 1 else [1, *(v / stored[k]["value"] for v in stored[k]["rounds"])])]  # where it runs once per round, its range is the one between the rounds
             n = m["counts"]
-            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": marked(e), "src": e["upcoming"], "v": values, "over": over, "own": own, "runs": m["runs"], "sent": sums(m["counts"], "accepted"), "got": sums(m["counts"], "received"), "n": len(page["runs"][str(e["runId"])][cell]), "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
+            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": marked(e), "src": e["upcoming"], "v": values, "over": over, "own": own, "runs": m["runs"], "sent": sums(m["counts"], "accepted"), "got": sums(m["counts"], "received"), "n": len(d[cell]) if (d := page["runs"].get(str(e["runId"]))) else m["runs"], "old": e["library"] in CFG["archived"], "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
                         "server": known["library"] == e["library"] and known["server"] == base["basis"]["server"] and ("rejected" in x or e["runId"] in known["runs"]) and sums(m["counts"], "notSent") > 0,
                         "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), None if {"runId": e["runId"], "library": e["library"]} in CFG["unreadableNotMeasured"] else sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
         gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": len(page["runs"][str(now[ref]["runId"])][cell]), "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
     versions = {}
     for e in listed:
-        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": marked(e) and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []) + ["no-native-module"] * (e["library"] == "zapo" and "native-module" not in e.get("settings", [])), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(e)}"}); v["rts"].append(RUNTIME[e["runtime"]])
+        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": marked(e) and e["version"].split("+")[-1][:7], "old": e["library"] in CFG["archived"], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []) + ["no-native-module"] * (e["library"] == "zapo" and "native-module" not in e.get("settings", [])), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(e)}"}); v["rts"].append(RUNTIME[e["runtime"]])
     return sizes, list(versions.values())
 
 
 def build(page, out, example=False):
     """Fills site/index.html with the newest comparison and writes the site."""
     read = lambda p: open(f"{HERE}/site/{p}").read()
-    sizes, versions = shown(page); seen = visible(rows(page, page["current"])); last = max(seen, key=lambda e: e["date"])
+    sizes, versions = shown(page); seen = visible(page); last = max(seen, key=lambda e: e["date"])
     data = {"updated": last["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(last)}", "example": example, "start": CFG["cells"][CFG["defaultCell"]]["n"], "pair": pair(seen), "sizes": sizes, "versions": versions}
     script = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     html = read("index.html")

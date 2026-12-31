@@ -302,11 +302,30 @@ class Page(unittest.TestCase):
         with unittest.mock.patch.dict(bench.CFG, hidden=[]):
             every = built(page(everything()))[0]; self.assertEqual({r["rt"] for r in every["sizes"][0]["rows"] if r["lib"].endswith("+ native")}, {"Node", "Bun"}); self.assertEqual(every["pair"], raw["pair"])
 
+    @unittest.mock.patch.dict(bench.CFG, opening=["newest", "baileys-7.3.0-node"])
     def test_the_page_opens_with_the_newest_baileys_and_the_reference(self):
-        p = page(everything()); now = publish.rows(p, p["current"]); pair = publish.pair(publish.visible(now)); self.assertEqual(pair, [[publish.name(NEWEST, publish.version(NEWEST)), "Node"], ["Baileys 7.3.0", "Node"]])
+        p = page(everything()); now = publish.rows(p, p["current"]); pair = publish.pair(publish.visible(p)); self.assertEqual(pair, [[publish.name(NEWEST, publish.version(NEWEST)), "Node"], ["Baileys 7.3.0", "Node"]])
         for s in publish.shown(p)[0]: self.assertEqual([[r["lib"], r["rt"]] for r in s["rows"] if [r["lib"], r["rt"]] in pair], pair[::-1])
         e = {"runtime": "node", "config": "x", "library": "baileys-7.4.0-release", "version": "7.4.0"}; self.assertEqual(publish.pair([e, *now.values()])[0], ["Baileys 7.4.0", "Node"])  # a release comes after its builds
         few = [x for x in now.values() if x["library"] != NEWEST]; self.assertEqual(publish.pair(few), [["Baileys 7.0.0-rc14", "Node"], ["Baileys 7.3.0", "Node"]])
+
+    def test_older_versions_stand_in_a_group_of_their_own_with_the_same_values(self):
+        """One switch, "archived" in bench.json. The rounds and the stored results do not change by it."""
+        p = page(everything()); now, _ = publish.shown(p); before = copy.deepcopy(p); drop = lambda s: [{**x, "rows": [{**r, "old": None} for r in x["rows"]]} for x in s]
+        with unittest.mock.patch.dict(bench.CFG, archived=["baileys-7.3.0", NEWEST]):
+            s, v = publish.shown(p); self.assertEqual(drop(s), drop(now)); self.assertEqual({r["lib"] for r in s[0]["rows"] if r["old"]}, {"Baileys 7.3.0", publish.name(NEWEST, publish.version(NEWEST))}); self.assertEqual({x["ver"] for x in v if x["old"]}, {"7.3.0", *BUILDS}); self.assertEqual(p, before)
+            # a build that is not measured any more keeps its result, also when its rounds have left the page
+            gone = {k: {**c, **({"extra": "x"} if c["lib"] == NEWEST else {})} for k, c in bench.CFG["configs"].items()}
+            for e in p["history"]:
+                if e["library"] == NEWEST: e["runId"] = 77
+            with unittest.mock.patch.dict(bench.CFG, configs=gone), unittest.mock.patch.dict(bench.CFG, archived=[NEWEST]): self.assertEqual({(r["rt"], r["n"], r["runs"]) for r in publish.shown(p)[0][0]["rows"] if r["old"]}, {("Node", 6, 6), ("Bun", 6, 6)})
+        self.assertLessEqual({*bench.CFG["archived"]}, {*bench.PINS["libraries"]})
+
+    def test_the_opening_pair_is_one_setting(self):
+        p = page(everything()); opening = lambda *x: unittest.mock.patch.dict(bench.CFG, opening=list(x)); pair = lambda: publish.pair(publish.visible(p))
+        with opening("newest", "zapo-node"): self.assertEqual(pair(), [[publish.name(NEWEST, publish.version(NEWEST)), "Node"], ["Zapo 1.14.0", "Node"]])
+        with opening("zapo-bun", "whatsmeow"): self.assertEqual(pair(), [["Zapo 1.14.0", "Bun"], ["whatsmeow 64f7de6", "Go"]])
+        with unittest.mock.patch.dict(bench.CFG, archived=["baileys-7.3.0"], opening=["newest", "baileys-7.3.0-node"]): self.assertEqual(pair()[1], ["Baileys 7.3.0", "Node"])  # an older version can still be one of the two
 
     def test_rows_of_an_earlier_run_are_kept_until_the_rest_is_measured(self):
         names = bench.choice("all,baileys-7.4.0-build-2"); early = [x for x in names if x in ("baileys-7.3.0", "baileys-7.0.0-rc14", "whatsmeow", "hypermeow", "whatsapp-rust")]; late = [x for x in names if x not in early and x != "baileys-7.4.0-build-2"]
