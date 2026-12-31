@@ -30,8 +30,8 @@
   "unreadableNotMeasured": [{ "runId": 52361285099, "library": "zapo" }],
   "serverRejections": { "library": "whatsapp-rust", "line": "device-identity ADV validation failed for companion", "server": "75eb44dbebec", "runs": [52407516960] },
   "p99MinSends": 1000,
-  "archived": [],
-  "opening": ["newest", "baileys-7.3.0-node"],
+  "archived": ["baileys-7.3.0", "baileys-7.0.0-rc14", "baileys-7.4.0-build-4"],
+  "opening": ["newest", "zapo-node"],
   "defaultCell": "conns-250",
   "runTimeouts": "estimates: the time of a run on a local 4-core machine (2.5 to 5 minutes) plus the longest possible wait of 5 x 180 s; to be confirmed on a GitHub runner",
   "cells": {
