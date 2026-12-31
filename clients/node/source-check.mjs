@@ -44,10 +44,9 @@ say(`core with SIMD: ${core.__wasmSimdActive ? 'yes' : 'NO'}`)
 if (!core.__wasmSimdActive) process.exitCode = 1
 
 const { generateOrGetPreKeys } = await load(join(root, 'lib/Utils/signal.js')), { INITIAL_PREKEY_COUNT: n } = await load(join(root, 'lib/Defaults/index.js'))
-let made
-const k = await during(() => { made = Object.keys(generateOrGetPreKeys({ nextPreKeyId: 1, firstUnuploadedPreKeyId: 1 }, n).newPreKeys).length })
-if (made !== n) throw new Error(`${made} of ${n} keys`)
-say(`_generatePreKeyBatch: ${typeof core._generatePreKeyBatch === 'function' ? 'there' : 'not there'}; the ${n} keys of a login took ${k._generatePreKeyBatch ?? 0} calls of it`)
+// 12 accounts, because a library may change its way after the first logins of a process
+const k = await during(() => { for (let i = 0; i < 12; i++) { const made = Object.keys(generateOrGetPreKeys({ nextPreKeyId: 1, firstUnuploadedPreKeyId: 1 }, n).newPreKeys).length; if (made !== n) throw new Error(`${made} of ${n} keys`) } })
+say(`_generatePreKeyBatch: ${typeof core._generatePreKeyBatch === 'function' ? 'there' : 'not there'}; 12 logins with ${n} keys each took ${k._generatePreKeyBatch ?? 0} calls of it`)
 
 // Two accounts write to each other. From the third message on, a message only moves the session one step
 const s = await load(entry.libsignal)
