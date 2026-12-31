@@ -235,7 +235,7 @@ class Page(unittest.TestCase):
 
     def test_overloaded_in_half_of_the_rounds_has_no_value_but_all_counts(self):
         rounds = everything(); [overload(r, "zapo-bun") for r in rounds[6:9]]; z = self.sizes(rounds)[250]["Zapo 1.14.0", "Bun"]
-        self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (3, 6)); self.assertEqual(z["rel"], [600, 3, 6, 6, 0, 0, 9, 0, 0])
+        self.assertNotIn("group", z["v"]); self.assertIn("direct", z["v"]); self.assertEqual((z["over"]["group"], z["runs"]), (3, 6)); self.assertEqual(z["rel"], [600, 3, 6, 6, 0, 0, 9, 0, 0]); self.assertEqual(z["got"] + sum(z["rel"][1:4]), z["rel"][0])
 
     def test_a_repeat_is_counted_and_a_second_stop_is_a_failed_round(self):
         rounds = everything(); run(rounds[6], "zapo-bun")["repeated"] = bench.REPEAT; p = page(rounds); self.assertEqual({(r["lib"], r["rt"], r["again"]) for r in publish.shown(p)[0][1]["rows"] if r["again"]}, {("Zapo 1.14.0", "Bun", 1)})
