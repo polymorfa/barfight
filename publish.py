@@ -319,6 +319,11 @@ def link(library, v):
     return {"npm": f"https://www.npmjs.com/package/{x.get('package')}/v/{v}", "crates.io": f"https://crates.io/crates/{x.get('package')}/{v}"}.get(x.get("source"), f"{url}/commit/{v.split('-')[-1]}")
 
 
+def measured_in(e):
+    """The run to link to. One that only published the rounds of an earlier run stands in bench.json beside the one that measured them."""
+    return CFG["measuredIn"].get(str(e["runId"]), e["runId"])
+
+
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
     the range is the lowest and highest ratio. Where the reference was overloaded in a round, or its rounds swing (bench.swings), the value of every library is the median of its own runs. A phase that was overloaded in half of the runs or more has no value."""
@@ -344,7 +349,7 @@ def shown(page):
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": len(page["runs"][str(now[ref]["runId"])][cell]), "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
     versions = {}
     for e in listed:
-        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": e["upcoming"] and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []) + ["no-native-module"] * (e["library"] == "zapo" and "native-module" not in e.get("settings", [])), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{e['runId']}"}); v["rts"].append(RUNTIME[e["runtime"]])
+        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": e["upcoming"] and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []) + ["no-native-module"] * (e["library"] == "zapo" and "native-module" not in e.get("settings", [])), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(e)}"}); v["rts"].append(RUNTIME[e["runtime"]])
     return sizes, list(versions.values())
 
 
@@ -352,7 +357,7 @@ def build(page, out, example=False):
     """Fills site/index.html with the newest comparison and writes the site."""
     read = lambda p: open(f"{HERE}/site/{p}").read()
     sizes, versions = shown(page); last = max(rows(page, page["current"]).values(), key=lambda e: e["date"])
-    data = {"updated": last["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{last['runId']}", "example": example, "start": CFG["cells"][CFG["defaultCell"]]["n"], "sizes": sizes, "versions": versions}
+    data = {"updated": last["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(last)}", "example": example, "start": CFG["cells"][CFG["defaultCell"]]["n"], "sizes": sizes, "versions": versions}
     script = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     html = read("index.html")
     for k, v in {"SYMBOL": read("brand/symbol.svg").strip(), "LOCKUP": read("brand/lockup.svg").strip(), "PT": script(json.loads(read("pt-BR.json"))), "DATA": script(data)}.items():

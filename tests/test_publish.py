@@ -331,6 +331,12 @@ class Page(unittest.TestCase):
         v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), *(("Baileys", f"7.4.0 build {n}") for n in BUILDS), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("Zapo", "1.14.0 + native"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})
         self.assertEqual(v["Zapo", "1.14.0"]["url"], "https://www.npmjs.com/package/zapo-js/v/1.14.0"); self.assertEqual(v["whatsmeow", "64f7de6"]["url"], "https://github.com/tulir/whatsmeow/commit/64f7de68a738"); self.assertEqual(v["Baileys", "7.3.0"]["rts"], ["Node", "Bun"])
 
+    def test_rows_link_to_the_run_that_measured_them(self):
+        """A run that only publishes has no rounds of its own. The stored results keep its number, the page links to the one with the rounds."""
+        p = page(everything(), run_id=7)
+        with unittest.mock.patch.dict(bench.CFG["measuredIn"], {"7": 5}): self.assertEqual({v["run"].rsplit("/", 1)[1] for v in publish.shown(p)[1]}, {"5"})
+        self.assertEqual({v["run"].rsplit("/", 1)[1] for v in publish.shown(p)[1]}, {"7"})
+
     def test_nothing_from_outside_and_nothing_left_over(self):
         html = read("site/index.html")
         self.assertFalse(re.findall(r"<script[^>]+src|<link[^>]+href=.https?:|@import|url\((?!fonts/|\"data:)|fetch\(|sendBeacon|/Users/|MacBook", html))
