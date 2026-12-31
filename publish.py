@@ -330,12 +330,12 @@ def visible(now):
 
 
 def pair(entries):
-    """The two libraries that are chosen when the page opens: the newest Baileys and the plain Zapo, both on Node. A release is newer than its builds, and a build newer than a release candidate."""
+    """The two libraries that are chosen when the page opens: the newest Baileys on Node and the reference, Baileys 7.3.0 on Node. A release is newer than its builds, and a build newer than a release candidate."""
     def age(e):
         v, _, candidate = e["version"].split("+")[0].partition("-"); build = bench.PINS["libraries"].get(e["library"], {}).get("build")
         return [int(n) for n in v.split(".")], not candidate, build is None, build or 0
     node = [e for e in entries if e["runtime"] == "node"]
-    return [[name(e["library"], e["version"]), RUNTIME["node"]] for e in (max((e for e in node if e["library"].startswith("baileys")), key=age), next(e for e in node if e["library"] == "zapo"))]
+    return [[name(e["library"], e["version"]), RUNTIME["node"]] for e in (max((e for e in node if e["library"].startswith("baileys") and e["config"] != CFG["reference"]), key=age), next(e for e in node if e["config"] == CFG["reference"]))]
 
 
 @functools.lru_cache

@@ -302,11 +302,11 @@ class Page(unittest.TestCase):
         with unittest.mock.patch.dict(bench.CFG, hidden=[]):
             every = built(page(everything()))[0]; self.assertEqual({r["rt"] for r in every["sizes"][0]["rows"] if r["lib"].endswith("+ native")}, {"Node", "Bun"}); self.assertEqual(every["pair"], raw["pair"])
 
-    def test_the_page_opens_with_the_newest_baileys_and_the_plain_zapo(self):
-        p = page(everything()); now = publish.rows(p, p["current"]); pair = publish.pair(publish.visible(now)); self.assertEqual(pair, [[publish.name(NEWEST, publish.version(NEWEST)), "Node"], ["Zapo 1.14.0", "Node"]])
-        for s in publish.shown(p)[0]: self.assertEqual([[r["lib"], r["rt"]] for r in s["rows"] if [r["lib"], r["rt"]] in pair], pair)
-        e = {"runtime": "node", "library": "baileys-7.4.0-release", "version": "7.4.0"}; self.assertEqual(publish.pair([e, *now.values()])[0], ["Baileys 7.4.0", "Node"])  # a release comes after its builds
-        few = [x for x in now.values() if x["library"] != NEWEST]; self.assertEqual(publish.pair(few)[0], ["Baileys 7.3.0", "Node"])
+    def test_the_page_opens_with_the_newest_baileys_and_the_reference(self):
+        p = page(everything()); now = publish.rows(p, p["current"]); pair = publish.pair(publish.visible(now)); self.assertEqual(pair, [[publish.name(NEWEST, publish.version(NEWEST)), "Node"], ["Baileys 7.3.0", "Node"]])
+        for s in publish.shown(p)[0]: self.assertEqual([[r["lib"], r["rt"]] for r in s["rows"] if [r["lib"], r["rt"]] in pair], pair[::-1])
+        e = {"runtime": "node", "config": "x", "library": "baileys-7.4.0-release", "version": "7.4.0"}; self.assertEqual(publish.pair([e, *now.values()])[0], ["Baileys 7.4.0", "Node"])  # a release comes after its builds
+        few = [x for x in now.values() if x["library"] != NEWEST]; self.assertEqual(publish.pair(few), [["Baileys 7.0.0-rc14", "Node"], ["Baileys 7.3.0", "Node"]])
 
     def test_rows_of_an_earlier_run_are_kept_until_the_rest_is_measured(self):
         names = bench.choice("all,baileys-7.4.0-build-2"); early = [x for x in names if x in ("baileys-7.3.0", "baileys-7.0.0-rc14", "whatsmeow", "hypermeow", "whatsapp-rust")]; late = [x for x in names if x not in early and x != "baileys-7.4.0-build-2"]
