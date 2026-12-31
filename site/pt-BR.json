@@ -185,7 +185,7 @@
  "Downloads failed": "Downloads com erro",
  "The message arrived, but the library could not fetch its image, video or document.": "A mensagem chegou, mas a biblioteca não conseguiu baixar a imagem, o vídeo ou o documento.",
  "Baileys 7.4.0": "Baileys 7.4.0",
- "Build 3 is an unreleased build that we made from the source code. Build 1 and 2 are no longer shown.": "A build 3 é uma build não lançada que nós compilamos do código-fonte. As builds 1 e 2 não aparecem mais.",
+ "Build 4 is an unreleased build that we made from the source code. Builds 1 to 3 are no longer shown.": "A build 4 é uma build não lançada que nós compilamos do código-fonte. As builds 1 a 3 não aparecem mais.",
  "unreleased build": "build não lançada",
  "The exact versions in this comparison, when each was last measured, and where to read more.": "As versões exatas desta comparação, quando cada uma foi medida pela última vez e onde saber mais.",
  "Last measured": "Última medição",
