@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/harness"]
 import bench, publish
+REAL_ON_NPM, publish.on_npm = publish.on_npm, lambda *a: False  # no test asks npm
 
 REF, RUNNER = bench.CFG["reference"], "ubuntu-24.04-arm"
 LOAD = {p: {"stealCores": 0, "otherCores": 0} for p in bench.PHASES}

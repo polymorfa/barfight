@@ -1,9 +1,9 @@
-import copy, json, os, re, shutil, subprocess, sys, tempfile, unittest, unittest.mock
+import copy, io, json, os, re, shutil, subprocess, sys, tempfile, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, f"{ROOT}/tests"]
 import bench, publish
-from made_up import REF, everything, jobs, lose, overload, page, phase, round_, run
+from made_up import REAL_ON_NPM, REF, everything, jobs, lose, overload, page, phase, round_, run
 
 read = lambda p: open(f"{ROOT}/{p}").read()
 
@@ -326,6 +326,21 @@ class Page(unittest.TestCase):
     def test_an_unreleased_build_is_marked_and_links_to_its_commit(self):
         p = page(everything()); s, v = publish.shown(p); self.assertEqual({(r["lib"], r["rt"]) for r in s[1]["rows"] if r["up"]}, {(f"Baileys {n}", r) for n in BUILDS for r in ("Node", "Bun")})
         self.assertEqual([(x["ver"], x["up"], x["url"]) for x in v if x["up"]], [(n, c[:7], f"https://github.com/WhiskeySockets/Baileys/commit/{c[:12]}") for n, c in BUILDS.items()]); self.assertEqual([f"Baileys {n}" for n in BUILDS], [publish.name(NEWEST, publish.version(NEWEST))])
+
+    def test_the_mark_goes_when_npm_has_the_version(self):
+        """Asked whenever the page is built, so it needs no change of the code. A numbered build keeps its mark."""
+        with unittest.mock.patch.dict(bench.PINS["libraries"][NEWEST]):
+            bench.PINS["libraries"][NEWEST].pop("build", None)
+            for there in (False, True):
+                with unittest.mock.patch.object(publish, "on_npm", lambda *a: there): s, v = publish.shown(page(everything()))
+                self.assertEqual({(r["lib"], bool(r["up"])) for r in s[0]["rows"] if r["lib"].startswith("Baileys 7.4")}, {("Baileys 7.4.0", not there)}); self.assertEqual([(bool(x["up"]), "/commit/" in x["url"]) for x in v if x["ver"] == "7.4.0"], [(not there, True)])
+            bench.PINS["libraries"][NEWEST]["build"] = 9
+            with unittest.mock.patch.object(publish, "on_npm", lambda *a: True): self.assertTrue(all(r["up"] for r in publish.shown(page(everything()))[0][0]["rows"] if r["lib"].endswith("build 9")))
+        ask = lambda **k: unittest.mock.patch.object(publish.urllib.request, "urlopen", **k); error = lambda n: publish.urllib.error.HTTPError("", n, "", {}, None)
+        with ask(return_value=io.BytesIO(b'{"version": "7.4.0"}')): self.assertTrue(REAL_ON_NPM("a", "7.4.0"))
+        with ask(side_effect=error(404)): self.assertFalse(REAL_ON_NPM("b", "7.4.0"))
+        for bad in (error(503), OSError()):
+            with ask(side_effect=bad), self.assertRaises(publish.Refused): REAL_ON_NPM("c", "7.4.0")
 
     def test_two_builds_stand_beside_each_other_and_the_published_one_keeps_its_id(self):
         """The results of build 1 were published under the name baileys-7.4.0. Only the name on the page says which build it is."""

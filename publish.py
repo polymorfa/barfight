@@ -19,7 +19,7 @@ When the basis changes, a new set begins. The page keeps the old one until every
 It copies only known fields, checks every value of the result against a strict description, and stops with an error
 when anything is missing, unknown or too large. Then nothing is published and the page stays as it is.
 """
-import argparse, datetime, json, math, os, re, shutil, statistics, subprocess, sys, urllib.error, urllib.request
+import argparse, datetime, functools, json, math, os, re, shutil, statistics, subprocess, sys, urllib.error, urllib.request
 
 import bench
 
@@ -338,6 +338,22 @@ def pair(entries):
     return [[name(e["library"], e["version"]), RUNTIME["node"]] for e in (max((e for e in node if e["library"].startswith("baileys")), key=age), next(e for e in node if e["library"] == "zapo"))]
 
 
+@functools.lru_cache
+def on_npm(package, version):
+    """Whether npm has this version. Any answer but yes or no stops the page."""
+    try:
+        with urllib.request.urlopen(f"https://registry.npmjs.org/{package}/{version}", timeout=20) as r: return json.load(r)["version"] == version
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return False
+        raise Refused(f"npm answered {e.code}")
+    except OSError: raise Refused("npm can't be reached")
+
+
+def marked(e):
+    """Whether the page marks a result as unreleased. A numbered build always is, the build of the version itself until npm has that version."""
+    x = bench.PINS["libraries"].get(e["library"], {}); return e["upcoming"] and ("build" in x or not on_npm(x["package"], x["version"]))
+
+
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
     the range is the lowest and highest ratio. Where the reference was overloaded in a round, or its rounds swing (bench.swings), the value of every library is the median of its own runs. A phase that was overloaded in half of the runs or more has no value."""
@@ -356,14 +372,14 @@ def shown(page):
                     continue
                 if k in stored and k in x["ratio"] and 2 * busy < m["runs"]: values[key] = [round(stored[k]["value"] * r, 4) for r in (x["ratio"][k] if e["config"] != ref else [1, *stored[k]["pair"]] if CFG["cells"][cell].get("references", 2) > 1 else [1, *(v / stored[k]["value"] for v in stored[k]["rounds"])])]  # where it runs once per round, its range is the one between the rounds
             n = m["counts"]
-            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": e["upcoming"], "v": values, "over": over, "own": own, "runs": m["runs"], "n": len(page["runs"][str(e["runId"])][cell]), "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
+            out.append({"lib": name(e["library"], e["version"]), "rt": RUNTIME[e["runtime"]], "up": marked(e), "v": values, "over": over, "own": own, "runs": m["runs"], "n": len(page["runs"][str(e["runId"])][cell]), "stopped": m["brokeOff"], "noisy": x["noisyRounds"] if e["runId"] != base["runId"] else 0, "ran": x.get("ran", 0), "again": x.get("repeated", 0),
                         "server": known["library"] == e["library"] and known["server"] == base["basis"]["server"] and ("rejected" in x or e["runId"] in known["runs"]) and sums(m["counts"], "notSent") > 0,
                         "rel": [sums(n, "expected"), sums(n, "lost"), sums(n, "notSent"), sums(n, "notFinished"), sums(n, "duplicated"), None if {"runId": e["runId"], "library": e["library"]} in CFG["unreadableNotMeasured"] else sums(n, "undecryptable"), sums(n, "outOfOrder"), sums(n, "downloadFailed", "mediaMissing", "mediaUnfinished"), sums(n, "wrongPayload", "wrongHash", "unexpectedReceiver")]})
         gap = max((e["sizes"][cell]["referenceGap"] or [1])[0] for e in listed)
         sizes.append({"n": CFG["cells"][cell]["n"], "ref": f"{name(now[ref]['library'], now[ref]['version'])} {RUNTIME[now[ref]['runtime']]}", "rounds": len(page["runs"][str(now[ref]["runId"])][cell]), "noisy": now[ref]["sizes"][cell]["noisyRounds"], "margin": max(15, math.ceil(100 * gap - 100)), "cpus": sorted({c for e in listed for c in e["cpus"]}), "rows": out})
     versions = {}
     for e in listed:
-        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": e["upcoming"] and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []) + ["no-native-module"] * (e["library"] == "zapo" and "native-module" not in e.get("settings", [])), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(e)}"}); v["rts"].append(RUNTIME[e["runtime"]])
+        v = versions.setdefault((e["library"], e["version"], e["runId"], *e.get("settings", [])), {"lib": name(e["library"], e["version"]).split(" ")[0], "ver": name(e["library"], e["version"]).split(" ", 1)[1], "up": marked(e) and e["version"].split("+")[-1][:7], "home": bench.PINS["libraries"].get(e["library"], {}).get("url", ""), "url": link(e["library"], e["version"]), "rts": [], "set": bench.CFG["settings"].get(bench.PINS["libraries"].get(e["library"], {}).get("package"), []) + e.get("settings", []) + ["no-native-module"] * (e["library"] == "zapo" and "native-module" not in e.get("settings", [])), "date": e["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(e)}"}); v["rts"].append(RUNTIME[e["runtime"]])
     return sizes, list(versions.values())
 
 
