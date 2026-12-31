@@ -17,6 +17,7 @@
   "processor": "Neoverse N2",
   "rounds": { "default": 6, "max": 16, "publishMin": 6, "candidates": 2, "maxParallel": 20 },
   "secondWave": { "within": 0.15, "metrics": ["dmP50", "groupP50", "firstP50", "cpuMixed", "peakMB"] },
+  "hidden": ["zapo-native"],
   "usual": ["baileys-7.4.0-build-4", "zapo", "zapo-native", "baileys-7.4.0-build-2", "baileys-7.4.0-build-3", "baileys-7.4.0-build-4-default"],
   "compare": [["baileys-7.4.0-build-4-default", "baileys-7.4.0-build-2"], ["baileys-7.4.0-build-4", "baileys-7.4.0-build-3"], ["baileys-7.4.0-build-4", "baileys-7.4.0-build-2"], ["baileys-7.4.0-build-4", "baileys-7.4.0-build-4-default"]],
   "same": 0.025,

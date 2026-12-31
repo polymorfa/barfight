@@ -324,11 +324,25 @@ def measured_in(e):
     return CFG["measuredIn"].get(str(e["runId"]), e["runId"])
 
 
+def visible(now):
+    """The entries for the page. "hidden" in bench.json names libraries that are measured and stay in the raw results, but are not on the page."""
+    return [e for e in now.values() if e["library"] not in CFG["hidden"]]
+
+
+def pair(entries):
+    """The two libraries that are chosen when the page opens: the newest Baileys and the plain Zapo, both on Node. A release is newer than its builds, and a build newer than a release candidate."""
+    def age(e):
+        v, _, candidate = e["version"].split("+")[0].partition("-"); build = bench.PINS["libraries"].get(e["library"], {}).get("build")
+        return [int(n) for n in v.split(".")], not candidate, build is None, build or 0
+    node = [e for e in entries if e["runtime"] == "node"]
+    return [[name(e["library"], e["version"]), RUNTIME["node"]] for e in (max((e for e in node if e["library"].startswith("baileys")), key=age), next(e for e in node if e["library"] == "zapo"))]
+
+
 def shown(page):
     """The sizes and versions for the page. Machines differ from round to round, so a value is the reference of the set times the ratio to it inside the rounds;
     the range is the lowest and highest ratio. Where the reference was overloaded in a round, or its rounds swing (bench.swings), the value of every library is the median of its own runs. A phase that was overloaded in half of the runs or more has no value."""
-    base, known = page["sets"][page["current"]], CFG["serverRejections"]; ref, now = CFG["reference"], rows(page, page["current"]); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
-    listed = sorted(now.values(), key=lambda e: ([e["library"].startswith(k) for k in SHOWN].index(True), list(CFG["configs"]).index(e["config"]))); sizes = []
+    base, known = page["sets"][page["current"]], CFG["serverRejections"]; ref, now = CFG["reference"], rows(page, page["current"]); seen = visible(now); sums = lambda c, *k: sum(c.get(x, 0) for x in k)
+    listed = sorted(seen, key=lambda e: ([e["library"].startswith(k) for k in SHOWN].index(True), list(CFG["configs"]).index(e["config"]))); sizes = []
     for cell in sorted(base["reference"], key=lambda c: CFG["cells"][c]["n"]):
         stored, out = base["reference"][cell], []
         for e in listed:
@@ -356,8 +370,8 @@ def shown(page):
 def build(page, out, example=False):
     """Fills site/index.html with the newest comparison and writes the site."""
     read = lambda p: open(f"{HERE}/site/{p}").read()
-    sizes, versions = shown(page); last = max(rows(page, page["current"]).values(), key=lambda e: e["date"])
-    data = {"updated": last["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(last)}", "example": example, "start": CFG["cells"][CFG["defaultCell"]]["n"], "sizes": sizes, "versions": versions}
+    sizes, versions = shown(page); seen = visible(rows(page, page["current"])); last = max(seen, key=lambda e: e["date"])
+    data = {"updated": last["date"], "run": f"https://github.com/{CFG['repository']}/actions/runs/{measured_in(last)}", "example": example, "start": CFG["cells"][CFG["defaultCell"]]["n"], "pair": pair(seen), "sizes": sizes, "versions": versions}
     script = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     html = read("index.html")
     for k, v in {"SYMBOL": read("brand/symbol.svg").strip(), "LOCKUP": read("brand/lockup.svg").strip(), "PT": script(json.loads(read("pt-BR.json"))), "DATA": script(data)}.items():

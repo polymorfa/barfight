@@ -69,10 +69,10 @@ These limits are the same for every library and every size. They were set after 
 - barback is not WhatsApp. It has no internet latency, no rate limits and no old history. Its code is private, so you can't repeat the runs without access to it.
 - Go and Rust can use all three client cores. Node.js and Bun run a library's code on one thread. Compare CPU per message, not only latency.
 - All libraries keep their keys in memory. A database costs more, in each library a different amount. The two Go libraries ship only SQL stores, so they use [an in-memory store of this repository](clients/go/memstore.go).
-- Defaults are used wherever possible. All other settings, also shown on the results page:
+- Defaults are used wherever possible. All other settings:
   - **Baileys**: the cache for keys that its README recommends, `getMessage` to look up sent messages, and no cache for group data. It logs warnings only.
   - **Baileys 7.4.0 since build 3**: `persistAllMessageSecrets: false`. Saves message secrets only for polls, events and bot prompts, like Zapo's default. Baileys saves them for every message unless you turn this off. 7.3.0 runs with its default. The list on the results page says which results were measured with this setting.
-  - **Zapo + native**: Zapo with its optional module `@zapo-js/native` 0.1.0, which does key exchanges and signatures in WebAssembly. Zapo uses it by itself once it is installed. Zapo is measured twice, plain and with it, because each is better at something.
+  - **Zapo + native**: Zapo with its optional module `@zapo-js/native` 0.1.0, which does key exchanges and signatures in WebAssembly. Zapo uses it by itself once it is installed. The results page shows Zapo in its default form, without it. The values with it are in the raw results.
   - **whatsmeow and HyperMeow**: the in-memory store of this repository.
   - **whatsapp-rust**: a fixed WhatsApp version instead of asking for the newest one, and no signature checks at login, as described below.
 - barback signs logins with its own key. whatsapp-rust can't be given another key, so it skips the two signature checks of each login that the other libraries make. This only touches the time to connect.
