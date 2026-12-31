@@ -10,7 +10,7 @@ Polymorfa runs this benchmark and maintains HyperMeow, one of the libraries in i
 
 | Library | Version | Runs on |
 |---|---|---|
-| [Baileys](https://github.com/WhiskeySockets/Baileys) | 7.3.0 and 7.0.0-rc14 | Node.js, Bun |
+| [Baileys](https://github.com/WhiskeySockets/Baileys) | 7.4.0, 7.3.0 and 7.0.0-rc14 | Node.js, Bun |
 | [zapo](https://github.com/vinikjkkj/zapo) | 1.14.0, plain and with `@zapo-js/native` 0.1.0 | Node.js, Bun |
 | [whatsmeow](https://github.com/tulir/whatsmeow) | commit `64f7de68a738` | Go |
 | [HyperMeow](https://github.com/polymorfa/hypermeow) | commit `16af0ec7cff6` | Go |
