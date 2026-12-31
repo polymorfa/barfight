@@ -219,10 +219,10 @@ class Rounds(unittest.TestCase):
             self.assertEqual(json.load(open(f"{d}/site/data/results.json")), json.load(open(f))); self.assertEqual(subprocess.run([sys.executable, "-B", f"{ROOT}/publish.py", "--rebuild", "--runner", "ubuntu-24.04-arm", "--previous", f"{d}/none", "--out", f"{d}/x"], capture_output=True).returncode, 1); self.assertFalse(os.path.exists(f"{d}/x"))
 
 
-# the unreleased builds of Baileys that are switched on: {number: commit}
-BUILDS = {x["build"]: x["commit"] for k, x in bench.PINS["libraries"].items() if x["source"] == "git" and k in {bench.CFG["configs"][c]["lib"] for c in publish.need()}}
+# the unreleased builds of Baileys that are switched on: {name on the page: commit}
+BUILDS = {publish.name(k, publish.version(k)).split(" ", 1)[1]: x["commit"] for k, x in bench.PINS["libraries"].items() if x["source"] == "git" and k in {bench.CFG["configs"][c]["lib"] for c in publish.need()}}
 NEWEST = next(bench.CFG["configs"][c]["lib"] for c in publish.need() if bench.CFG["configs"][c].get("upcoming"))  # the build on the page
-PLAIN, PREVIOUS = bench.CFG["compare"][0]  # the same build with default settings, and an earlier one: only for the report
+PLAIN, PREVIOUS = list(dict.fromkeys(c["extra"] for c in bench.CFG["configs"].values() if "extra" in c))[-2:]  # measured only for the report
 BAILEYS = tuple(k for k in dict.fromkeys(bench.CFG["configs"][c]["lib"] for c in bench.configs("conns-250")) if k.startswith("baileys"))
 
 
@@ -324,13 +324,13 @@ class Page(unittest.TestCase):
         p = page(rounds, libs=libs); text = json.dumps(p); self.assertNotIn(PREVIOUS, text); self.assertNotIn(PLAIN, text); self.assertEqual({e["config"] for e in p["history"]}, publish.need())
 
     def test_an_unreleased_build_is_marked_and_links_to_its_commit(self):
-        p = page(everything()); s, v = publish.shown(p); self.assertEqual({(r["lib"], r["rt"]) for r in s[1]["rows"] if r["up"]}, {(f"Baileys 7.4.0 build {n}", r) for n in BUILDS for r in ("Node", "Bun")})
-        self.assertEqual([(x["ver"], x["up"], x["url"]) for x in v if x["up"]], [(f"7.4.0 build {n}", c[:7], f"https://github.com/WhiskeySockets/Baileys/commit/{c[:12]}") for n, c in BUILDS.items()]); self.assertEqual(set(BUILDS), {bench.PINS["libraries"][NEWEST]["build"]})
+        p = page(everything()); s, v = publish.shown(p); self.assertEqual({(r["lib"], r["rt"]) for r in s[1]["rows"] if r["up"]}, {(f"Baileys {n}", r) for n in BUILDS for r in ("Node", "Bun")})
+        self.assertEqual([(x["ver"], x["up"], x["url"]) for x in v if x["up"]], [(n, c[:7], f"https://github.com/WhiskeySockets/Baileys/commit/{c[:12]}") for n, c in BUILDS.items()]); self.assertEqual([f"Baileys {n}" for n in BUILDS], [publish.name(NEWEST, publish.version(NEWEST))])
 
     def test_two_builds_stand_beside_each_other_and_the_published_one_keeps_its_id(self):
         """The results of build 1 were published under the name baileys-7.4.0. Only the name on the page says which build it is."""
         self.assertEqual([publish.name(k, "7.4.0+b60d64ce32d5") for k in ("baileys-7.4.0", "baileys-7.4.0-build-2")], ["Baileys 7.4.0 build 1", "Baileys 7.4.0 build 2"]); self.assertEqual(publish.name("baileys-7.3.0", "7.3.0"), "Baileys 7.3.0")
-        rows = publish.shown(page(everything()))[0][0]["rows"]; self.assertEqual([r["lib"] for r in rows if r["up"]], [f"Baileys 7.4.0 build {max(BUILDS)}"] * 2); self.assertEqual(len({(r["lib"], r["rt"]) for r in rows}), len(rows))
+        rows = publish.shown(page(everything()))[0][0]["rows"]; self.assertEqual([r["lib"] for r in rows if r["up"]], [f"Baileys {n}" for n in BUILDS] * 2); self.assertEqual(len({(r["lib"], r["rt"]) for r in rows}), len(rows))
 
     def test_an_unreleased_build_that_loses_messages_is_not_published(self):
         old = page(everything()); old["history"] = [e for e in old["history"] if e["library"] != NEWEST]
@@ -343,11 +343,11 @@ class Page(unittest.TestCase):
         """Results with and without it are different series: each is a library of its own, and only the one with the setting carries it."""
         with unittest.mock.patch.dict(bench.CFG["configs"][f"{NEWEST}-node"], opts=["fewer-secrets"]), unittest.mock.patch.dict(bench.CFG["configs"][f"{NEWEST}-bun"], opts=["fewer-secrets"]): p = page(everything())
         self.assertEqual({e["config"] for e in p["history"] if "settings" in e}, {f"{NEWEST}-node", f"{NEWEST}-bun", "zapo-native-node", "zapo-native-bun"})
-        v = {(x["lib"], x["ver"]): x["set"] for x in publish.shown(p)[1]}; self.assertIn("fewer-secrets", v["Baileys", f"7.4.0 build {max(BUILDS)}"]); self.assertFalse([k for k, x in v.items() if "fewer-secrets" in x and k != ("Baileys", f"7.4.0 build {max(BUILDS)}")]); self.assertEqual(v["Zapo", "1.14.0"], ["no-native-module"])
+        v = {(x["lib"], x["ver"]): x["set"] for x in publish.shown(p)[1]}; self.assertIn("fewer-secrets", v["Baileys", next(iter(BUILDS))]); self.assertFalse([k for k, x in v.items() if "fewer-secrets" in x and k != ("Baileys", next(iter(BUILDS)))]); self.assertEqual(v["Zapo", "1.14.0"], ["no-native-module"])
         self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-3", "baileys-7.4.0-build-4"})
 
     def test_versions_on_the_page_are_the_measured_ones(self):
-        v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), *(("Baileys", f"7.4.0 build {n}") for n in BUILDS), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})
+        v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), *(("Baileys", n) for n in BUILDS), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})
         self.assertEqual(v["Zapo", "1.14.0"]["url"], "https://www.npmjs.com/package/zapo-js/v/1.14.0"); self.assertEqual(v["whatsmeow", "64f7de6"]["url"], "https://github.com/tulir/whatsmeow/commit/64f7de68a738"); self.assertEqual(v["Baileys", "7.3.0"]["rts"], ["Node", "Bun"])
 
     def test_rows_link_to_the_run_that_measured_them(self):

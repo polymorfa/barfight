@@ -199,15 +199,15 @@ class Wave(unittest.TestCase):
         with unittest.mock.patch.dict(bench.CFG["secondWave"], metrics=["dmP50"]): self.assertEqual(self.second(busy), []); self.assertEqual({j["need"] for j in self.second(wild)}, {6})
 
     def test_a_new_build_is_compared_directly_with_the_one_before(self):
-        (mid, old), (new, _) = bench.CFG["compare"][:2]; libs = bench.choice("usual"); R = []
+        (mid, old), *others = bench.CFG["compare"]; libs = bench.choice("usual"); R = []
         for k in range(6):
             r = {**fake({}), "cell": "conns-250", "round": k}; r["runs"] = [{**r["runs"][0], "config": f"{b}-{rt}", "phases": {}, "metrics": {**{m: 10 * (3 + k) for m in bench.METRICS}, **more}} for b, more in ((old, {}), (mid, {"connectS": 14 * (3 + k), "peakMB": 10.2 * (3 + k), "idleMB": 8 * (3 + k), "dmP99": 10 * (3 + k) * (3 if k % 2 else .5)})) for rt in ("node", "bun")]; R.append(r)
         rows = {(rt, k): (g, lo, hi) for _, rt, k, g, lo, hi, _ in bench.against(R, mid, old)}; self.assertAlmostEqual(rows["node", "connectS"][0], 1.4); text = "\n".join(bench.versus(R)); worse = text.split("**Worse")[1].split("**Better")[0]
         self.assertIn("| 250 | node | Connect all | +40.0 % |", worse); self.assertNotIn("Peak memory", worse); self.assertNotIn("p99", worse); self.assertNotIn("Idle", worse); self.assertIn("Idle memory | -20.0 %", text.split("**Better")[1])  # 2% is the same, and a wild value is chance
-        self.assertLess(text.index("**Worse"), text.index("**Better")); self.assertNotIn(f"## {new} against", text)  # only what was measured
+        self.assertLess(text.index("**Worse"), text.index("**Better")); self.assertFalse([new for new, _ in others if new != mid and f"## {new} against" in text])  # only what was measured
         self.assertIn("Too few rounds", "\n".join(bench.versus(R[:2]))); self.assertNotIn("Worse", "\n".join(bench.versus(R[:2])))
         R[0]["runs"][0]["phases"] = {"dm": {"overloaded": True}}; self.assertEqual({n for _, rt, k, *_, n in bench.against(R, mid, old) if (rt, k) == ("node", "dmP50")}, {5})
-        self.assertEqual(set(bench.configs("conns-250")) & {f"{b}-{rt}" for b in (mid, old) for rt in ("node", "bun")}, set()); self.assertIn(old, libs)
+        self.assertEqual(set(bench.configs("conns-250")) & {f"{old}-{rt}" for rt in ("node", "bun")}, set()); self.assertIn(old, libs)
 
     def test_the_range(self): self.assertAlmostEqual(bench.half_range([1, 1.1, .9, 1, 1.05, .95]), .0772, 3); self.assertEqual(bench.half_range([1]), bench.math.inf); self.assertEqual(bench.half_range([2, 2, 2]), 0)
 
