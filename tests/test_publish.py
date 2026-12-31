@@ -359,7 +359,7 @@ class Page(unittest.TestCase):
         with unittest.mock.patch.dict(bench.CFG["configs"][f"{NEWEST}-node"], opts=["fewer-secrets"]), unittest.mock.patch.dict(bench.CFG["configs"][f"{NEWEST}-bun"], opts=["fewer-secrets"]): p = page(everything())
         self.assertEqual({e["config"] for e in p["history"] if "settings" in e}, {f"{NEWEST}-node", f"{NEWEST}-bun", "zapo-native-node", "zapo-native-bun"})
         v = {(x["lib"], x["ver"]): x["set"] for x in publish.shown(p)[1]}; self.assertIn("fewer-secrets", v["Baileys", next(iter(BUILDS))]); self.assertFalse([k for k, x in v.items() if "fewer-secrets" in x and k != ("Baileys", next(iter(BUILDS)))]); self.assertEqual(v["Zapo", "1.14.0"], ["no-native-module"])
-        self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-3", "baileys-7.4.0-build-4"})
+        self.assertEqual({c["lib"] for c in bench.CFG["configs"].values() if "fewer-secrets" in c.get("opts", [])}, {"baileys-7.4.0-build-3", "baileys-7.4.0-build-4", "baileys-7.4.0-final"})
 
     def test_versions_on_the_page_are_the_measured_ones(self):
         v = {(x["lib"], x["ver"]): x for x in publish.shown(page(everything()))[1]}; self.assertEqual(set(v), {("Baileys", "7.3.0"), *(("Baileys", n) for n in BUILDS), ("Baileys", "7.0.0-rc14"), ("Zapo", "1.14.0"), ("HyperMeow", "16af0ec"), ("whatsmeow", "64f7de6"), ("whatsapp-rust", "0.9.0")})
